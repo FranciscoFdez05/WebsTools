@@ -1,6 +1,6 @@
-from flask import Blueprint, jsonify, render_template, request
+from flask import Blueprint, Response, jsonify, render_template, request
 
-from . import logic
+from . import bip39, logic
 
 criptografiaBp = Blueprint("criptografia", __name__, url_prefix="/criptografia")
 
@@ -63,6 +63,26 @@ TOOLS = {
         "campos": [
             {"nombre": "token", "tipo": "textarea", "etiqueta": "Token JWT"},
             {"nombre": "secretoOClavePublica", "tipo": "textarea", "etiqueta": "Secreto HMAC o clave publica RSA (opcional)"},
+        ],
+    },
+    "generar-bip39": {
+        "nombre": "Generador de Frases BIP39",
+        "descripcion": "Genera frases BIP39 con entropia adicional, sus puntos, semilla, contrasena y clave",
+        "campos": [
+            {"nombre": "numeroPalabras", "tipo": "select", "etiqueta": "Palabras por frase", "opciones": list(bip39.PALABRAS_POR_FRASE)},
+            {"nombre": "cantidad", "tipo": "select", "etiqueta": "Cantidad de frases", "opciones": list(bip39.CANTIDADES_FRASES)},
+            {"nombre": "idioma", "tipo": "select", "etiqueta": "Idioma de las palabras", "opciones": list(bip39.IDIOMAS), "defecto": bip39.IDIOMA_POR_DEFECTO},
+            {"nombre": "entropiaExtra", "tipo": "textarea", "etiqueta": "Entropia adicional (opcional: tiradas de dados, monedas o texto libre)"},
+            {"nombre": "passphrase", "tipo": "text", "etiqueta": "Passphrase BIP39 (opcional: cambia la semilla, la contrasena y la clave)"},
+        ],
+    },
+    "leer-puntos-bip39": {
+        "nombre": "Lector de Puntos BIP39",
+        "descripcion": "Rellena los puntos de cada palabra y obtiene la frase BIP39 y su validez",
+        "campos": [
+            {"nombre": "numeroPalabras", "tipo": "select", "etiqueta": "Palabras por frase", "opciones": list(bip39.PALABRAS_POR_FRASE)},
+            {"nombre": "idioma", "tipo": "select", "etiqueta": "Idioma de las palabras", "opciones": list(bip39.IDIOMAS), "defecto": bip39.IDIOMA_POR_DEFECTO},
+            {"nombre": "numeros", "tipo": "text", "etiqueta": "Numeros de palabra (se rellena con los puntos o se escribe a mano, de 1 a 2048)", "requerido": True},
         ],
     },
     "generar-certificado": {
@@ -160,6 +180,55 @@ def apiJwtInspector():
         return jsonify(logic.inspeccionarJwt(datos.get("token", ""), datos.get("secretoOClavePublica", "")))
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
+
+
+def _respuestaSinCache(datos: dict) -> Response:
+    """Serializa un resultado con secretos e impide que el navegador o un proxy lo guarden."""
+    respuesta = jsonify(datos)
+    respuesta.headers["Cache-Control"] = "no-store"
+    return respuesta
+
+
+@criptografiaBp.route("/api/generar-bip39", methods=["POST"])
+def apiGenerarBip39() -> Response | tuple[Response, int]:
+    """Genera frases BIP39 con los parametros y la entropia enviados por el cliente."""
+    datos = request.get_json(silent=True) or request.form
+    aportes = {
+        "usuario": datos.get("entropiaExtra", ""),
+        "navegador": datos.get("entropiaNavegador", ""),
+        "movimiento": datos.get("entropiaMovimiento", ""),
+    }
+    try:
+        return _respuestaSinCache(bip39.generarFrases(
+            datos.get("numeroPalabras", 12),
+            datos.get("cantidad", 1),
+            datos.get("idioma", bip39.IDIOMA_POR_DEFECTO),
+            aportes,
+            datos.get("passphrase", ""),
+        ))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@criptografiaBp.route("/api/leer-puntos-bip39", methods=["POST"])
+def apiLeerPuntosBip39() -> Response | tuple[Response, int]:
+    """Traduce los numeros de palabra de una rejilla de puntos a su frase BIP39."""
+    datos = request.get_json(silent=True) or request.form
+    try:
+        return _respuestaSinCache(bip39.leerPuntos(datos.get("numeros", ""), datos.get("idioma", bip39.IDIOMA_POR_DEFECTO)))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+# Fuera de /api/ a proposito: el diccionario es publico, no ejecuta ninguna herramienta y el
+# lector lo necesita para traducir los puntos al vuelo sin gastar cupo del limitador
+@criptografiaBp.route("/bip39-palabras/<idioma>")
+def palabrasBip39(idioma: str) -> Response | tuple[Response, int]:
+    """Devuelve el diccionario BIP39 de un idioma."""
+    try:
+        return jsonify({"idioma": idioma, "palabras": bip39.obtenerPalabras(idioma)})
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 404
 
 
 @criptografiaBp.route("/api/generar-certificado", methods=["POST"])

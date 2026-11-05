@@ -241,7 +241,9 @@ document.addEventListener("DOMContentLoaded", () => {
             pintar(crearElemento("pre", "bloqueTexto bloqueJson", ultimaRespuesta.texto));
             return;
         }
-        pintar(crearValor(ultimaRespuesta.valor));
+        // una herramienta con presentacion propia registra aqui su funcion (ver bip39.js)
+        const renderizador = (window.renderizadoresResultado || {})[formulario.dataset.toolSlug];
+        pintar(renderizador ? renderizador(ultimaRespuesta.valor) : crearValor(ultimaRespuesta.valor));
     }
 
     // --- acciones ---------------------------------------------------------

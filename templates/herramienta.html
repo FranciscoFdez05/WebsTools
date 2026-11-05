@@ -15,6 +15,10 @@
      data-categoria="{{ nombreCategoria(categoriaSlug) }}"
      data-url="{{ request.path }}"></div>
 
+{% if toolSlug in ("generar-bip39", "leer-puntos-bip39") %}
+<p class="avisoBip39"><strong>No uses esta herramienta para carteras con fondos reales.</strong> La frase pasa por el servidor y, sin HTTPS, viaja sin cifrar por la red. Para una cartera, genera la semilla en un dispositivo dedicado y sin conexion.</p>
+{% endif %}
+
 <div class="diseñoHerramienta">
     <form id="formHerramienta" class="formHerramienta" novalidate
           data-api-url="/{{ categoriaSlug }}/api/{{ toolSlug }}" data-tool-slug="{{ toolSlug }}">
@@ -75,6 +79,17 @@
     </section>
 </div>
 
+{% if toolSlug == "leer-puntos-bip39" %}
+<section class="panelLote" id="panelDiccionarioBip39">
+    <details id="detallesDiccionarioBip39">
+        <summary class="tituloLote">Diccionario completo con sus puntos</summary>
+        <input type="search" id="filtroDiccionarioBip39" class="entradaBuscador filtroDiccionarioBip39"
+               placeholder="Filtrar por palabra o numero" aria-label="Filtrar el diccionario" autocomplete="off" spellcheck="false">
+        <div id="listaDiccionarioBip39"></div>
+    </details>
+</section>
+{% endif %}
+
 {% if toolSlug == "probador-api" %}
 <section class="panelLote" id="panelLote">
     <h2 class="tituloLote">Envio en lote</h2>
@@ -121,6 +136,9 @@
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/herramienta.js') }}"></script>
+{% if toolSlug in ("generar-bip39", "leer-puntos-bip39") %}
+<script src="{{ url_for('static', filename='js/bip39.js') }}"></script>
+{% endif %}
 {% if toolSlug == "probador-api" %}
 <script src="{{ url_for('static', filename='js/probador-api.js') }}"></script>
 {% endif %}

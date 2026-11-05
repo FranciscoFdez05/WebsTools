@@ -4,6 +4,23 @@ Todos los cambios reseñables de WebsTools. El formato sigue
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa
 [versionado semantico](https://semver.org/lang/es/).
 
+## [1.5.0] - 2026-11-05
+
+Frases BIP39 en Criptografia: generarlas, verlas como puntos y leerlas desde los puntos.
+
+### Anadido
+
+- **Generador de Frases BIP39**: de 1 a 10 frases de 12, 15, 18, 21 o 24 palabras, en ingles
+  (por defecto) o espanol. A `os.urandom` se le puede sumar entropia del navegador, tiradas de
+  dados, monedas, texto libre y movimiento del raton; todo se mezcla con SHA-256, asi que un aporte
+  malo no debilita el resultado. Cada frase incluye sus puntos, la entropia, la semilla BIP39 con
+  passphrase opcional y una contrasena y una clave de 256 bits derivadas con HKDF, que no son
+  estandar BIP39 y una cartera no reproduce.
+- **Lector de Puntos BIP39**: al marcar los puntos se ve cada palabra al momento y, al ejecutar,
+  la frase y si su checksum es valido. Incluye el diccionario completo con sus puntos y un filtro.
+- Ambas herramientas avisan de que no deben usarse para carteras con fondos reales, porque la
+  frase pasa por el servidor. Sus respuestas llevan `Cache-Control: no-store`.
+
 ## [1.4.1] - 2026-10-13
 
 Version y actualizacion a un clic desde la cabecera.

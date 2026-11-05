@@ -7,7 +7,7 @@
 [![python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue)](https://www.python.org/)
 [![licencia](https://img.shields.io/badge/licencia-MIT-green)](LICENSE)
 
-Navaja suiza web para ciberseguridad y administracion de sistemas: **77 herramientas** de
+Navaja suiza web para ciberseguridad y administracion de sistemas: **79 herramientas** de
 analisis de archivos, criptografia, OSINT, redes, texto y utilidades, reunidas en una sola
 interfaz. Se despliega con un unico comando en un servidor de la red local —con Docker o como
 servicio de systemd en Ubuntu Server— y queda accesible desde el navegador de cualquier
@@ -38,7 +38,7 @@ dispositivo de la LAN, sin instalar nada en los clientes.
 | Ocultar Archivo en Imagen | Esteganografia LSB: esconde una imagen o cualquier archivo dentro de otra imagen, con contrasena opcional |
 | Extraer Archivo de Imagen | Recupera el archivo oculto con su nombre original |
 
-### 🔐 Criptografia (9)
+### 🔐 Criptografia (11)
 
 | Herramienta | Descripcion |
 | --- | --- |
@@ -50,6 +50,8 @@ dispositivo de la LAN, sin instalar nada en los clientes.
 | Descifrar RSA | Descifra un texto con una clave privada RSA (OAEP-SHA256) |
 | Generar HMAC | Calcula el HMAC de un texto con una clave secreta |
 | JWT Inspector | Decodifica un JWT y valida su firma si se aporta la clave o secreto |
+| Generador de Frases BIP39 | De 1 a 10 frases de 12 a 24 palabras en ingles o espanol, con entropia adicional, puntos, semilla, contrasena y clave |
+| Lector de Puntos BIP39 | Rellena los puntos de cada palabra y obtiene la frase y su validez; incluye el diccionario con sus puntos |
 | Generar Certificado Autofirmado | Certificado X.509 autofirmado junto a su clave privada |
 
 ### 🔎 OSINT (19)
@@ -302,6 +304,33 @@ cualquier valor lo copia al portapapeles -util para hashes, claves y tokens-, **
 y la respuesta cruda de la API. Las herramientas que generan un archivo lo descargan solas y
 dejan en el panel su nombre, tamano, una previsualizacion si es una imagen y un enlace para
 volver a descargarlo.
+
+### Frases BIP39
+
+**No uses estas herramientas para carteras con fondos reales**: la frase pasa por el servidor y,
+sin HTTPS, viaja sin cifrar por la red. Para una cartera, genera la semilla en un dispositivo
+dedicado y sin conexion.
+
+**Generador de Frases BIP39** (Criptografia) crea de 1 a 10 frases de 12, 15, 18, 21 o 24
+palabras, en ingles (por defecto) o espanol. Siempre usa `os.urandom` del servidor, y se le puede
+sumar entropia con el campo de texto (tiradas de dados, monedas o texto libre) y con la zona de
+captura (movimiento del raton e instante de las pulsaciones, nunca la tecla). Todo se mezcla con
+SHA-256, de modo que un aporte malo no debilita el resultado. El resultado dice que fuentes se han
+usado, pero no estima sus bits, porque no se pueden medir de forma fiable.
+
+Cada frase incluye sus puntos, la entropia, la semilla BIP39 y, derivadas de la semilla con HKDF,
+una contrasena de 24 caracteres y una clave de 256 bits en Hex y Base64 (valida para Cifrar
+AES-GCM). La contrasena y la clave **no son estandar BIP39**: se regeneran con esta herramienta,
+la misma frase y la misma passphrase, pero una cartera no las reproduce. La passphrase cambia la
+semilla y todo lo derivado de ella.
+
+**Lector de Puntos BIP39** hace el camino inverso: al marcar los puntos se ve cada palabra al
+momento y, al ejecutar, la frase y si su checksum es valido. Tambien admite escribir los numeros a
+mano e incluye el diccionario completo con sus puntos y un filtro por palabra o numero.
+
+Cada palabra se codifica con su numero en el diccionario (de 1 a 2048) sobre 12 puntos que valen
+1, 2, 4, 8... 2048 de izquierda a derecha: `abandon` es 1 (primer punto) y `actual` es 24
+(puntos 8 y 16).
 
 ### Actualizar WebsTools a una version nueva
 

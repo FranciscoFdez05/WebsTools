@@ -1393,3 +1393,190 @@ body.paginaHerramienta .descripcionHerramienta {
         width: 100%;
     }
 }
+
+/* --- herramientas BIP39 -------------------------------------------------- */
+
+.avisoBip39 {
+    width: 100%;
+    max-width: 1180px;
+    margin: 1rem auto 0;
+    padding: 0.7rem 1rem;
+    border: 1px solid var(--advertencia);
+    border-left-width: 3px;
+    border-radius: 8px;
+    background-color: var(--advertencia-soft);
+    font-size: 0.88rem;
+}
+
+.cuadriculaBip39 {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 0.9rem 1.2rem;
+    margin: 0.9rem 0;
+}
+
+.cabeceraPalabraBip39 {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.4rem;
+    margin-bottom: 0.25rem;
+}
+
+.posicionBip39 {
+    color: var(--text-muted);
+    font-size: 0.75rem;
+}
+
+.textoPalabraBip39--vacio {
+    color: var(--text-muted);
+}
+
+.textoPalabraBip39--error {
+    color: var(--danger);
+}
+
+.puntosBip39 {
+    display: flex;
+    gap: 3px;
+}
+
+.puntoBip39 {
+    flex: none;
+    width: 13px;
+    height: 13px;
+    border: 1px solid var(--text-muted);
+    border-radius: 50%;
+}
+
+.puntoBip39--activo {
+    border-color: var(--accent);
+    background-color: var(--accent);
+    box-shadow: inset 0 0 0 2px var(--bg-card);
+}
+
+.editorBip39 {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+}
+
+.filasEditorBip39 {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+}
+
+/* .formHerramienta button da a todo boton aspecto de boton de accion y hay que anularlo aqui */
+.formHerramienta button.puntoBip39 {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    background-color: transparent;
+    border: 1px solid var(--text-muted);
+    border-radius: 50%;
+    box-shadow: none;
+    transform: none;
+}
+
+.formHerramienta button.puntoBip39:hover {
+    border-color: var(--accent);
+    background-color: var(--accent-soft);
+    box-shadow: none;
+}
+
+.formHerramienta button.puntoBip39:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.formHerramienta button.puntoBip39--activo,
+.formHerramienta button.puntoBip39--activo:hover {
+    border-color: var(--accent);
+    background-color: var(--accent);
+    box-shadow: inset 0 0 0 3px var(--bg-card);
+}
+
+.campoEntropiaBip39 {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.etiquetaEntropiaBip39 {
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.zonaEntropiaBip39 {
+    padding: 1.4rem 1rem;
+    border: 1px dashed var(--border-hover);
+    border-radius: 7px;
+    background-color: var(--bg-input);
+    color: var(--text-muted);
+    font-size: 0.82rem;
+    text-align: center;
+    /* sin esto, en una pantalla tactil el gesto desplaza la pagina y no llegan las muestras */
+    touch-action: none;
+    user-select: none;
+}
+
+.zonaEntropiaBip39:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.barraEntropiaBip39 {
+    height: 6px;
+    border-radius: 3px;
+    background-color: var(--border);
+    overflow: hidden;
+}
+
+.progresoEntropiaBip39 {
+    width: 0;
+    height: 100%;
+    background-color: var(--accent);
+    transition: width var(--transicion);
+}
+
+.fraseBip39 {
+    margin-top: 1.2rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+}
+
+.tituloFraseBip39 {
+    margin: 0 0 0.6rem;
+    font-size: 1.05rem;
+}
+
+#detallesDiccionarioBip39 summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.filtroDiccionarioBip39 {
+    display: block;
+    width: 100%;
+    max-width: 360px;
+    margin: 1rem 0;
+}
+
+.letraBip39 {
+    margin: 1.3rem 0 0;
+    font-size: 1.6rem;
+    text-align: center;
+}
+
+/* los 12 puntos de 22px no caben en el formulario de un movil estrecho */
+@media (max-width: 400px) {
+    .formHerramienta button.puntoBip39 {
+        width: 18px;
+        height: 18px;
+    }
+
+    .filasEditorBip39 .puntosBip39 {
+        gap: 2px;
+    }
+}
