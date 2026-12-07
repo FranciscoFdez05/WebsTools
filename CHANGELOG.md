@@ -6,6 +6,15 @@ Todos los cambios reseñables de WebsTools. El formato sigue
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-07
+
+### Corregido
+
+- **URL Directa de Video (VLC)**: con pistas separadas (video y audio) el video se abria sin
+  sonido al pegarlo en *Abrir medio > Red*, que solo admite una URL. La respuesta incluye
+  `opcionVlcAudio` (`:input-slave=<URL del audio>`) para pegarlo en *Mostrar mas opciones >
+  Opciones adicionales*.
+
 ## [1.6.0] - 2026-12-07
 
 HTTPS gestionado desde Ajustes, con Caddy delante (solo Docker), y menu de actualizacion nuevo.

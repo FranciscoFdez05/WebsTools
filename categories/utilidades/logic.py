@@ -548,8 +548,12 @@ def obtenerUrlDirecta(url, calidad):
     # con pistas separadas la primera URL es solo video; VLC necesita el audio como pista esclava
     if len(urlsDirectas) > 1:
         comandoVlc = f'vlc "{urlsDirectas[0]}" --input-slave="{urlsDirectas[1]}"'
+        # el dialogo "Abrir medio > Red" de VLC solo admite una URL; el audio se anade
+        # pegando esta opcion en "Mostrar mas opciones > Opciones adicionales"
+        opcionVlcAudio = f":input-slave={urlsDirectas[1]}"
     else:
         comandoVlc = f'vlc "{urlsDirectas[0]}"'
+        opcionVlcAudio = ""
 
     return {
         "titulo": info.get("title", ""),
@@ -561,6 +565,7 @@ def obtenerUrlDirecta(url, calidad):
         "urlDirecta": urlsDirectas[0],
         "urlsDirectas": urlsDirectas,
         "comandoVlc": comandoVlc,
+        "opcionVlcAudio": opcionVlcAudio,
     }
 
 

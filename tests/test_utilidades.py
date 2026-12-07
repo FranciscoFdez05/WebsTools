@@ -372,6 +372,7 @@ def test_obtenerUrlDirecta(monkeypatch):
     assert resultado["urlDirecta"] == "https://cdn.example.com/video.mp4"
     assert resultado["urlsDirectas"] == ["https://cdn.example.com/video.mp4"]
     assert resultado["titulo"] == "Video de prueba"
+    assert resultado["opcionVlcAudio"] == ""
 
 
 def test_obtenerUrlDirecta_pistas_separadas(monkeypatch):
@@ -391,6 +392,7 @@ def test_obtenerUrlDirecta_pistas_separadas(monkeypatch):
     assert resultado["pistasSeparadas"] is True
     assert resultado["urlsDirectas"] == ["https://cdn.example.com/video.mp4", "https://cdn.example.com/audio.m4a"]
     assert "--input-slave=\"https://cdn.example.com/audio.m4a\"" in resultado["comandoVlc"]
+    assert resultado["opcionVlcAudio"] == ":input-slave=https://cdn.example.com/audio.m4a"
 
 
 def test_obtenerUrlDirecta_formato_con_fallback_a_pistas_separadas(monkeypatch):
