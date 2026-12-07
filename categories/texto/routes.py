@@ -1,4 +1,6 @@
-from flask import Blueprint, jsonify, render_template, request
+from flask import Blueprint, jsonify, render_template
+
+from entrada import leerDatos
 
 from . import logic
 
@@ -81,7 +83,7 @@ def herramienta(toolSlug):
 
 @textoBp.route("/api/codificar", methods=["POST"])
 def apiCodificar():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.codificar(datos.get("texto", ""), datos.get("formato", "base64")))
     except ValueError as error:
@@ -90,7 +92,7 @@ def apiCodificar():
 
 @textoBp.route("/api/decodificar", methods=["POST"])
 def apiDecodificar():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.decodificar(datos.get("texto", ""), datos.get("formato", "base64")))
     except ValueError as error:
@@ -99,7 +101,7 @@ def apiDecodificar():
 
 @textoBp.route("/api/jwt-decoder", methods=["POST"])
 def apiJwtDecoder():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.decodificarJwt(datos.get("token", "")))
     except ValueError as error:
@@ -108,7 +110,7 @@ def apiJwtDecoder():
 
 @textoBp.route("/api/generar-uuid", methods=["POST"])
 def apiGenerarUuid():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.generarUuid(datos.get("version", "4")))
     except ValueError as error:
@@ -117,7 +119,7 @@ def apiGenerarUuid():
 
 @textoBp.route("/api/generar-contrasena", methods=["POST"])
 def apiGenerarContrasena():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.generarContrasena(
             datos.get("longitud", 16),
@@ -132,7 +134,7 @@ def apiGenerarContrasena():
 
 @textoBp.route("/api/generar-passphrase", methods=["POST"])
 def apiGenerarPassphrase():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.generarPassphrase(datos.get("numPalabras", 5), datos.get("separador", "-")))
     except ValueError as error:
@@ -141,7 +143,7 @@ def apiGenerarPassphrase():
 
 @textoBp.route("/api/comprobar-fortaleza", methods=["POST"])
 def apiComprobarFortaleza():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.comprobarFortalezaContrasena(datos.get("contrasena", "")))
     except ValueError as error:
@@ -150,7 +152,7 @@ def apiComprobarFortaleza():
 
 @textoBp.route("/api/comparar-textos", methods=["POST"])
 def apiCompararTextos():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.compararTextos(datos.get("textoA", ""), datos.get("textoB", "")))
     except ValueError as error:

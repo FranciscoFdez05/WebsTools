@@ -12,6 +12,10 @@ import uuid
 
 import zxcvbn
 
+# zxcvbn crece de forma superlineal con la longitud (400 caracteres repetitivos ~10 s): se
+# analiza solo el comienzo, que es donde esta la informacion util para puntuar una contrasena
+LONGITUD_MAXIMA_ANALISIS = 100
+
 FORMATOS_SOPORTADOS = ("base64", "url", "html", "hex", "binario", "ascii")
 VERSIONES_UUID_SOPORTADAS = ("1", "4")
 SIMBOLOS_CONTRASENA = "!@#$%^&*()-_=+[]{}"
@@ -97,13 +101,14 @@ def comprobarFortalezaContrasena(contrasena):
     if not contrasena:
         raise ValueError("Indica una contrasena")
     # se usa la libreria zxcvbn (puerto puro Python de la libreria de Dropbox)
-    resultado = zxcvbn.zxcvbn(contrasena)
+    resultado = zxcvbn.zxcvbn(contrasena[:LONGITUD_MAXIMA_ANALISIS])
     return {
         "puntuacion": resultado["score"],
         "tiempoCrackeoOffline": resultado["crack_times_display"]["offline_fast_hashing_1e10_per_second"],
         "tiempoCrackeoOnline": resultado["crack_times_display"]["online_no_throttling_10_per_second"],
         "advertencia": resultado["feedback"]["warning"] or None,
         "sugerencias": resultado["feedback"]["suggestions"],
+        "analizadaParcialmente": len(contrasena) > LONGITUD_MAXIMA_ANALISIS,
     }
 
 

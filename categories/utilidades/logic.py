@@ -5,6 +5,7 @@ import http.client
 import io
 import ipaddress
 import json
+import math
 import os
 import random
 import re
@@ -16,6 +17,7 @@ import subprocess
 import tempfile
 import time
 import urllib.parse
+import warnings
 import zipfile
 
 import httpx
@@ -23,6 +25,10 @@ import qrcode
 import yt_dlp
 from PIL import Image
 from pyzbar import pyzbar
+
+# mismo tope que en archivos: leerQr decodifica imagenes subidas por el usuario
+Image.MAX_IMAGE_PIXELS = 40_000_000
+warnings.filterwarnings("error", category=Image.DecompressionBombWarning)
 
 FORMATOS_CLAVE_API = ("hex", "base64", "urlsafe")
 
@@ -49,6 +55,9 @@ TIMEOUT_CONEXION_DESCARGA_SEGUNDOS = 5
 TIMEOUT_LECTURA_DESCARGA_SEGUNDOS = 15
 MAX_REDIRECCIONES_DESCARGA = 2
 TAMANO_CHUNK_DESCARGA_BYTES = 65536
+# el timeout de lectura es por llamada: un servidor que gotea un byte cada pocos segundos lo
+# esquivaba y retenia el hilo de gunicorn; este plazo limita la descarga entera
+PLAZO_TOTAL_DESCARGA_SEGUNDOS = 60
 
 RANGOS_BLOQUEADOS_IPV4 = ("127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16")
 RANGOS_BLOQUEADOS_IPV6 = ("::1/128", "fc00::/7")
@@ -127,17 +136,27 @@ def _convertirTemperatura(valor, origen, destino):
     return {"categoria": "temperatura", "valor": valor, "unidadOrigen": origen, "unidadDestino": destino, "resultado": resultado}
 
 
+def _comprobarResultadoFinito(conversion):
+    """Rechaza una conversion cuyo resultado desborda a infinito (p. ej. 1e308 tb a b)."""
+    if not math.isfinite(conversion["resultado"]):
+        raise ValueError("El resultado es demasiado grande para representarlo")
+    return conversion
+
+
 def convertirUnidades(categoria, valor, unidadOrigen, unidadDestino):
     categoria = categoria.strip().lower()
     try:
         valor = float(valor)
     except (TypeError, ValueError):
         raise ValueError("Valor invalido")
+    # nan e inf no son JSON valido: jsonify los emitiria como NaN/Infinity y el navegador no los lee
+    if not math.isfinite(valor):
+        raise ValueError("Valor invalido: debe ser un numero finito")
     unidadOrigen = unidadOrigen.strip().lower()
     unidadDestino = unidadDestino.strip().lower()
 
     if categoria == "temperatura":
-        return _convertirTemperatura(valor, unidadOrigen, unidadDestino)
+        return _comprobarResultadoFinito(_convertirTemperatura(valor, unidadOrigen, unidadDestino))
 
     factores = CATEGORIAS_UNIDADES.get(categoria)
     if factores is None:
@@ -148,7 +167,9 @@ def convertirUnidades(categoria, valor, unidadOrigen, unidadDestino):
 
     valorBase = valor * factores[unidadOrigen]
     resultado = valorBase / factores[unidadDestino]
-    return {"categoria": categoria, "valor": valor, "unidadOrigen": unidadOrigen, "unidadDestino": unidadDestino, "resultado": resultado}
+    return _comprobarResultadoFinito(
+        {"categoria": categoria, "valor": valor, "unidadOrigen": unidadOrigen, "unidadDestino": unidadDestino, "resultado": resultado}
+    )
 
 
 def generarClaveApi(longitudBytes, formato):
@@ -239,13 +260,18 @@ def _descargarUnaVez(url):
     if not host:
         raise ValueError("La URL no tiene un host valido")
     try:
+        # http.client codifica la peticion en ASCII: un host o una ruta con unicode daba
+        # "'ascii' codec can't encode", asi que el host va en IDNA y la ruta en porcentaje
+        host = host.encode("idna").decode("ascii")
         puerto = partes.port or (443 if partes.scheme == "https" else 80)
+    except UnicodeError:
+        raise ValueError("El host de la URL no es valido")
     except ValueError as error:
         raise ValueError(f"Puerto invalido en la URL: {error}")
 
-    ruta = partes.path or "/"
+    ruta = urllib.parse.quote(partes.path or "/", safe="/%:@!$&'()*+,;=-._~")
     if partes.query:
-        ruta += f"?{partes.query}"
+        ruta += "?" + urllib.parse.quote(partes.query, safe="%&=+/?:@!$'()*,;-._~")
 
     sock = _conectarSocketSeguro(host, puerto, partes.scheme == "https")
     conexion = http.client.HTTPConnection(host, puerto, timeout=TIMEOUT_LECTURA_DESCARGA_SEGUNDOS)
@@ -270,11 +296,14 @@ def _descargarUnaVez(url):
             raise ValueError(f"El archivo supera el limite maximo de {TAMANO_MAXIMO_DESCARGA_BYTES} bytes")
 
         contenido = bytearray()
+        limiteTiempo = time.monotonic() + PLAZO_TOTAL_DESCARGA_SEGUNDOS
         while True:
             trozo = respuesta.read(TAMANO_CHUNK_DESCARGA_BYTES)
             if not trozo:
                 break
             contenido.extend(trozo)
+            if time.monotonic() > limiteTiempo:
+                raise ValueError(f"La descarga supero el plazo maximo de {PLAZO_TOTAL_DESCARGA_SEGUNDOS} segundos")
             if len(contenido) > TAMANO_MAXIMO_DESCARGA_BYTES:
                 raise ValueError(f"El archivo supera el limite maximo de {TAMANO_MAXIMO_DESCARGA_BYTES} bytes")
 
@@ -478,10 +507,17 @@ def obtenerUrlDirecta(url, calidad):
     url = _validarUrlDescarga(url)
     calidad = (calidad or "mejor").strip().lower()
     altura = _alturaDesdeCalidadDescarga(calidad)
+    # muchos videos de YouTube ya no ofrecen ningun formato combinado (video+audio en un solo
+    # stream), solo pistas separadas; sin el fallback a bestvideo+bestaudio yt-dlp falla con
+    # "Requested format is not available"
     if altura is None:
-        formatoYtDlp = "best[ext=mp4]/best"
+        formatoYtDlp = "best[ext=mp4]/best/bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio"
     else:
-        formatoYtDlp = f"best[ext=mp4][height<={altura}]/best[height<={altura}]/best"
+        formatoYtDlp = (
+            f"best[ext=mp4][height<={altura}]/best[height<={altura}]"
+            f"/bestvideo[ext=mp4][height<={altura}]+bestaudio[ext=m4a]"
+            f"/bestvideo[height<={altura}]+bestaudio/best/bestvideo+bestaudio"
+        )
 
     opciones = {
         "format": formatoYtDlp,
@@ -509,14 +545,22 @@ def obtenerUrlDirecta(url, calidad):
     if not urlsDirectas:
         raise ValueError("El extractor no devolvio ninguna URL directa")
 
+    # con pistas separadas la primera URL es solo video; VLC necesita el audio como pista esclava
+    if len(urlsDirectas) > 1:
+        comandoVlc = f'vlc "{urlsDirectas[0]}" --input-slave="{urlsDirectas[1]}"'
+    else:
+        comandoVlc = f'vlc "{urlsDirectas[0]}"'
+
     return {
         "titulo": info.get("title", ""),
         "duracionSegundos": info.get("duration"),
         "formatoSeleccionado": info.get("format", ""),
         "extension": info.get("ext", ""),
         "calidad": calidad,
+        "pistasSeparadas": len(urlsDirectas) > 1,
         "urlDirecta": urlsDirectas[0],
         "urlsDirectas": urlsDirectas,
+        "comandoVlc": comandoVlc,
     }
 
 
@@ -552,7 +596,8 @@ def descargarMedia(url, formato, calidad):
         try:
             with yt_dlp.YoutubeDL(opciones) as ydl:
                 info = ydl.extract_info(url, download=True)
-        except yt_dlp.utils.DownloadError as error:
+        except yt_dlp.utils.YoutubeDLError as error:
+            # YoutubeDLError es la base de DownloadError, ExtractorError, PostProcessingError...
             raise ValueError(f"No se pudo descargar: {error}")
 
         archivosGenerados = glob.glob(os.path.join(directorioTemporal, "*"))
@@ -566,7 +611,7 @@ def descargarMedia(url, formato, calidad):
         with open(rutaArchivo, "rb") as archivo:
             contenido = archivo.read()
 
-        titulo = info.get("title", "descarga") if isinstance(info, dict) else "descarga"
+        titulo = (info.get("title") if isinstance(info, dict) else None) or "descarga"
         nombreArchivo = re.sub(r"[^\w\-. ]", "_", titulo).strip()[:80] or "descarga"
         extension = "mp3" if formato == "mp3" else "mp4"
         return {
@@ -621,6 +666,9 @@ def descargarPaginaWeb(url, modo):
             "wget", url,
             "--no-verbose",
             "--tries=1",
+            # wget volveria a resolver el DNS y seguiria las redirecciones por su cuenta: una
+            # respuesta 302 a una IP interna saltaria la validacion hecha arriba (SSRF)
+            "--max-redirect=0",
             f"--timeout={TIMEOUT_CONEXION_DESCARGA_WEB_SEGUNDOS}",
             f"--quota={TAMANO_MAXIMO_DESCARGA_WEB_BYTES}",
             "-e", "robots=off",
@@ -669,8 +717,9 @@ UBICACIONES_CLAVE_API = ("authorization-bearer", "x-api-key", "basica", "query-p
 METODOS_PROBADOR_API = ("GET", "POST")
 TIMEOUT_PROBADOR_API_SEGUNDOS = 10
 MAX_BYTES_RESPUESTA_PROBADOR_API = 2 * 1024 * 1024
+PLAZO_TOTAL_PROBADOR_API_SEGUNDOS = 30
 USER_AGENT_PROBADOR_API = "WebTools-ProbadorApi/1.0"
-CABECERAS_RELEVANTES_PROBADOR_API = ("retry-after", "www-authenticate", "content-type")
+CABECERAS_RELEVANTES_PROBADOR_API = ("retry-after", "www-authenticate", "content-type", "location")
 
 
 def _construirAutenticacionProbadorApi(ubicacionClave, claveApi, claveSecreta):
@@ -700,6 +749,11 @@ CLAVES_MENSAJE_ERROR_CUERPO = ("error_description", "error_message", "message", 
 def _interpretarEstadoProbadorApi(codigoEstado):
     if 200 <= codigoEstado < 300:
         return "exito", True, "La clave respondio correctamente"
+    if 300 <= codigoEstado < 400:
+        return "redireccion", None, (
+            f"El endpoint redirige (HTTP {codigoEstado}). No se sigue para no reenviar la clave a "
+            "otro destino: prueba con la URL final"
+        )
     if codigoEstado == 401:
         return "rechazada", False, "La clave fue rechazada: no esta autenticada (401 Unauthorized)"
     if codigoEstado == 403:
@@ -751,8 +805,9 @@ def probarApi(url, claveApi, claveSecreta, ubicacionClave, metodo):
     headers["User-Agent"] = USER_AGENT_PROBADOR_API
 
     inicio = time.time()
+    limiteTiempo = time.monotonic() + PLAZO_TOTAL_PROBADOR_API_SEGUNDOS
     try:
-        with httpx.Client(timeout=TIMEOUT_PROBADOR_API_SEGUNDOS, follow_redirects=True, headers=headers) as cliente:
+        with httpx.Client(timeout=TIMEOUT_PROBADOR_API_SEGUNDOS, follow_redirects=False, headers=headers) as cliente:
             with cliente.stream(metodo, url, params=params or None, auth=auth) as respuesta:
                 trozos = []
                 leidos = 0
@@ -761,12 +816,14 @@ def probarApi(url, claveApi, claveSecreta, ubicacionClave, metodo):
                     leidos += len(trozo)
                     if leidos >= MAX_BYTES_RESPUESTA_PROBADOR_API:
                         break
+                    if time.monotonic() > limiteTiempo:
+                        raise ValueError(f"La respuesta supero el plazo maximo de {PLAZO_TOTAL_PROBADOR_API_SEGUNDOS} segundos")
                 cuerpoBytes = b"".join(trozos)[:MAX_BYTES_RESPUESTA_PROBADOR_API]
                 codigoEstado = respuesta.status_code
                 urlFinal = str(respuesta.url)
                 codificacion = respuesta.charset_encoding or "utf-8"
                 cabeceras = dict(respuesta.headers)
-    except httpx.HTTPError as error:
+    except (httpx.HTTPError, httpx.InvalidURL) as error:
         raise ValueError(f"No se pudo conectar con el endpoint: {error}")
     duracionMs = round((time.time() - inicio) * 1000)
 

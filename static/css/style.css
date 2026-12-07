@@ -737,6 +737,69 @@ body.paginaHerramienta .descripcionHerramienta {
     text-decoration: underline;
 }
 
+/* --- seccion HTTPS en ajustes ------------------------------------------- */
+
+.bloqueHttps {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    margin-top: 1.2rem;
+}
+
+.bloqueHttps .estadoAjustes {
+    margin-top: 0;
+}
+
+.filaPuertos {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.8rem;
+}
+
+.filaPuertos .campoFormulario {
+    width: 8rem;
+}
+
+.enlaceBoton {
+    display: inline-flex;
+    align-items: center;
+}
+
+.bloqueHttps textarea[readonly] {
+    opacity: 0.7;
+}
+
+.listaPruebaHttps {
+    margin: 0;
+    padding-left: 1.2rem;
+    font-size: 0.88rem;
+}
+
+.pruebaHttps--ok {
+    color: var(--exito);
+}
+
+.pruebaHttps--error {
+    color: var(--danger);
+}
+
+.instruccionesCa {
+    font-size: 0.88rem;
+    color: var(--text-muted);
+}
+
+.instruccionesCa summary {
+    cursor: pointer;
+    color: var(--accent);
+}
+
+.instruccionesCa code {
+    background-color: var(--bg-input);
+    border-radius: 4px;
+    padding: 0.1rem 0.35rem;
+}
+
 .pie {
     display: flex;
     flex-wrap: wrap;

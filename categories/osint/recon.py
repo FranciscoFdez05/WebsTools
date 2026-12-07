@@ -13,13 +13,14 @@ pesadas llevan un limite de peticiones propio en app.py.
 
 import concurrent.futures
 import json
+import logging
 import os
 import re
 import socket
 import time
 import urllib.parse
-import gzip
 import urllib.request
+import zlib
 import xml.etree.ElementTree as ElementTree
 
 import dns.exception
@@ -32,7 +33,10 @@ import trio
 from bs4 import BeautifulSoup, Comment
 from holehe.core import get_functions, import_submodules, launch_module
 
+from categories.utilidades import logic as logicUtilidades
 from config import Config
+
+logger = logging.getLogger(__name__)
 
 # los sitios devuelven otra cosa (o un captcha) a los clientes que no parecen un navegador
 USER_AGENT_NAVEGADOR = (
@@ -43,6 +47,11 @@ USER_AGENT_NAVEGADOR = (
 # paginas y sitemaps se descargan enteros para analizarlos; se corta aqui para que una URL
 # que apunte a un archivo enorme no llene la memoria del servidor
 MAX_BYTES_DESCARGA = 3 * 1024 * 1024
+# plazo para la descarga entera: el timeout de httpx es por lectura y un servidor que gotea
+# bytes lo esquiva indefinidamente
+PLAZO_TOTAL_DESCARGA_SEGUNDOS = 30
+# un sitemap .gz de pocos KB puede expandirse a gigabytes (bomba de descompresion)
+MAX_BYTES_SITEMAP_DESCOMPRIMIDO = 10 * 1024 * 1024
 
 EXPRESION_EMAIL = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
 EXPRESION_EMAILS_EN_TEXTO = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
@@ -61,11 +70,42 @@ def _normalizarUrl(url):
     return urllib.parse.urlunsplit(partes)
 
 
+def verificarHostPermitido(host):
+    """Rechaza un host que resuelva a una IP privada, de loopback o reservada (SSRF).
+
+    Reutiliza la lista de rangos bloqueados del descargador de URLs. No hace nada si
+    config.ini tiene [osint] permitirRedesInternas = true.
+
+    Args:
+        host: Nombre de host o IP a comprobar.
+
+    Raises:
+        ValueError: Si el host no resuelve o apunta a una direccion no permitida.
+    """
+    if Config.osintPermitirRedesInternas:
+        return
+    logicUtilidades._resolverIpSegura(host)
+
+
+def _validarSalto(peticion):
+    # hook de httpx: se ejecuta antes de cada peticion, tambien las que siguen una redireccion,
+    # asi que un 302 hacia http://127.0.0.1/ o 169.254.169.254 no llega a salir
+    verificarHostPermitido(peticion.url.host)
+
+
 def _descargar(url, timeout=None, seguirRedirecciones=True):
-    """GET de una URL con el cuerpo limitado a MAX_BYTES_DESCARGA. Devuelve (respuesta, bytes)."""
+    """GET de una URL con el cuerpo limitado a MAX_BYTES_DESCARGA. Devuelve (respuesta, bytes).
+
+    Valida el destino de cada salto contra las redes internas y corta la descarga al superar
+    PLAZO_TOTAL_DESCARGA_SEGUNDOS.
+    """
     timeout = timeout or Config.osintTimeoutSegundos
+    limiteTiempo = time.monotonic() + PLAZO_TOTAL_DESCARGA_SEGUNDOS
     try:
-        with httpx.Client(timeout=timeout, follow_redirects=seguirRedirecciones, headers={"User-Agent": USER_AGENT_NAVEGADOR}) as cliente:
+        with httpx.Client(
+            timeout=timeout, follow_redirects=seguirRedirecciones, headers={"User-Agent": USER_AGENT_NAVEGADOR},
+            event_hooks={"request": [_validarSalto]},
+        ) as cliente:
             with cliente.stream("GET", url) as respuesta:
                 trozos = []
                 leidos = 0
@@ -74,8 +114,10 @@ def _descargar(url, timeout=None, seguirRedirecciones=True):
                     leidos += len(trozo)
                     if leidos >= MAX_BYTES_DESCARGA:
                         break
+                    if time.monotonic() > limiteTiempo:
+                        raise ValueError(f"La descarga de {url} supero el plazo maximo de {PLAZO_TOTAL_DESCARGA_SEGUNDOS} s")
                 return respuesta, b"".join(trozos)[:MAX_BYTES_DESCARGA]
-    except httpx.HTTPError as error:
+    except (httpx.HTTPError, httpx.InvalidURL) as error:
         raise ValueError(f"No se pudo conectar con {url}: {error}")
 
 
@@ -94,6 +136,7 @@ def _decodificar(respuesta, cuerpo):
 # y Sherlock corrige las reglas casi cada semana
 RUTA_SITIOS_SHERLOCK = os.path.join(os.path.dirname(__file__), "sherlock_sites.json")
 CACHE_SITIOS_SEGUNDOS = 24 * 3600
+CACHE_FALLO_SEGUNDOS = 300
 _cacheSitiosSherlock = {"sitios": None, "origen": None, "expira": 0.0}
 
 # "populares": lo que interesa en la mayoria de busquedas, en una fraccion del tiempo que
@@ -150,8 +193,11 @@ def _cargarSitiosSherlock():
             with urllib.request.urlopen(peticion, timeout=Config.osintTimeoutSegundos) as respuesta:
                 sitios = json.loads(respuesta.read().decode("utf-8"))
             origen = Config.sherlockSitiosUrl
-        except Exception:
+        except (OSError, ValueError) as error:
+            # URLError/HTTPError/timeout son OSError; JSON o UTF-8 invalidos son ValueError
+            logger.warning("No se pudo descargar la lista de sitios de Sherlock (%s); se usa la copia local", error)
             sitios = None
+    descargaFallida = bool(Config.sherlockSitiosUrl) and not isinstance(sitios, dict)
     if not isinstance(sitios, dict):
         with open(RUTA_SITIOS_SHERLOCK, encoding="utf-8") as archivo:
             sitios = json.load(archivo)
@@ -161,7 +207,10 @@ def _cargarSitiosSherlock():
     for nombre, ajustes in AJUSTES_LOCALES_SHERLOCK.items():
         if nombre in sitios:
             sitios[nombre] = {**sitios[nombre], **ajustes, "headers": {**sitios[nombre].get("headers", {}), **ajustes.get("headers", {})}}
-    _cacheSitiosSherlock.update(sitios=sitios, origen=origen, expira=ahora + CACHE_SITIOS_SEGUNDOS)
+    # tras un fallo se reintenta pronto: cachear la copia local un dia entero dejaba la lista
+    # desactualizada aunque GitHub volviera a responder a los pocos segundos
+    duracionCache = CACHE_FALLO_SEGUNDOS if descargaFallida else CACHE_SITIOS_SEGUNDOS
+    _cacheSitiosSherlock.update(sitios=sitios, origen=origen, expira=ahora + duracionCache)
     return sitios, origen
 
 
@@ -213,8 +262,12 @@ def _comprobarSitioSherlock(cliente, nombre, reglas, usuario):
     resultado = {"sitio": nombre, "url": urlPerfil}
 
     expresion = reglas.get("regexCheck")
-    if expresion and not re.match(expresion, usuario):
-        return {**resultado, "estado": "no aplica", "detalle": "el sitio no admite ese formato de usuario"}
+    if expresion:
+        try:
+            if not re.match(expresion, usuario):
+                return {**resultado, "estado": "no aplica", "detalle": "el sitio no admite ese formato de usuario"}
+        except re.error as error:
+            return {**resultado, "estado": "error", "detalle": f"regexCheck invalida: {error}"}
 
     porRedireccion = reglas["errorType"] == "response_url"
     metodo = reglas.get("request_method")
@@ -236,7 +289,7 @@ def _comprobarSitioSherlock(cliente, nombre, reglas, usuario):
             # si el sitio redirige a los usuarios inexistentes, seguir la redireccion lo ocultaria
             follow_redirects=not porRedireccion,
         )
-    except httpx.HTTPError as error:
+    except (httpx.HTTPError, httpx.InvalidURL) as error:
         return {**resultado, "estado": "error", "detalle": type(error).__name__}
 
     texto = respuesta.text if metodo != "HEAD" else ""
@@ -245,8 +298,24 @@ def _comprobarSitioSherlock(cliente, nombre, reglas, usuario):
     if any(huella in texto for huella in HUELLAS_WAF) or (respuesta.status_code in CODIGOS_BLOQUEO and reglas["errorType"] != "status_code"):
         return {**resultado, "estado": "bloqueado", "detalle": f"HTTP {respuesta.status_code}"}
 
-    encontrado = evaluarRespuestaSherlock(reglas, respuesta.status_code, texto)
+    try:
+        encontrado = evaluarRespuestaSherlock(reglas, respuesta.status_code, texto)
+    except ValueError as error:
+        return {**resultado, "estado": "error", "detalle": str(error)}
     return {**resultado, "estado": "encontrado" if encontrado else "libre", "detalle": f"HTTP {respuesta.status_code}"}
+
+
+def _comprobarSitioAislado(cliente, nombre, reglas, usuario):
+    """Comprueba un sitio sin dejar que una regla mal formada tumbe la busqueda entera.
+
+    Las reglas vienen de un JSON descargado de GitHub: una entrada rota (campo ausente, tipo
+    inesperado) debe quedar como un sitio con error y no como un 500 para todos los demas.
+    """
+    try:
+        return _comprobarSitioSherlock(cliente, nombre, reglas, usuario)
+    except (KeyError, TypeError, ValueError, AttributeError) as error:
+        logger.warning("Regla de Sherlock invalida para %s: %r", nombre, error)
+        return {"sitio": nombre, "url": reglas.get("url", "") if isinstance(reglas, dict) else "", "estado": "error", "detalle": type(error).__name__}
 
 
 def buscarUsuario(usuario, alcance="populares"):
@@ -272,7 +341,7 @@ def buscarUsuario(usuario, alcance="populares"):
     with httpx.Client(timeout=TIMEOUT_SHERLOCK_SEGUNDOS) as cliente:
         with concurrent.futures.ThreadPoolExecutor(max_workers=HILOS_SHERLOCK) as ejecutor:
             resultados = list(ejecutor.map(
-                lambda entrada: _comprobarSitioSherlock(cliente, entrada[0], entrada[1], usuario),
+                lambda entrada: _comprobarSitioAislado(cliente, entrada[0], entrada[1], usuario),
                 seleccion.items(),
             ))
 
@@ -451,7 +520,7 @@ PUERTOS_COMUNES = {
     8443: "https-alt", 8888: "http-alt", 9000: "http-alt", 9090: "http-alt", 9200: "elasticsearch",
     11211: "memcached", 27017: "mongodb",
 }
-MAX_PUERTOS_ESCANEO = 1024
+MAX_PUERTOS_ESCANEO = Config.maxPuertos
 HILOS_ESCANEO = 100
 TIMEOUT_PUERTO_SEGUNDOS = 1.0
 
@@ -735,6 +804,31 @@ def parsearRobots(texto):
     return grupos, sitemaps
 
 
+def _descomprimirGzip(datos, maximo):
+    """Descomprime un gzip sin pasar de ``maximo`` bytes.
+
+    Args:
+        datos: Contenido comprimido.
+        maximo: Tamano maximo descomprimido permitido.
+
+    Returns:
+        Los bytes descomprimidos.
+
+    Raises:
+        ValueError: Si lo descomprimido supera el maximo.
+        zlib.error: Si el gzip esta corrupto.
+        EOFError: Si el gzip esta truncado.
+    """
+    descompresor = zlib.decompressobj(wbits=31)
+    # max_length acota la memoria que se reserva en cada llamada
+    resultado = descompresor.decompress(datos, maximo + 1)
+    if len(resultado) > maximo:
+        raise ValueError("el sitemap descomprimido es demasiado grande")
+    if not descompresor.eof:
+        raise EOFError("gzip truncado")
+    return resultado
+
+
 def _leerSitemap(url, leidos, urls, pendientes):
     try:
         respuesta, cuerpo = _descargar(url)
@@ -743,9 +837,9 @@ def _leerSitemap(url, leidos, urls, pendientes):
             return
         # los sitemaps grandes se publican como .xml.gz
         if cuerpo[:2] == b"\x1f\x8b":
-            cuerpo = gzip.decompress(cuerpo)
+            cuerpo = _descomprimirGzip(cuerpo, MAX_BYTES_SITEMAP_DESCOMPRIMIDO)
         raiz = ElementTree.fromstring(cuerpo)
-    except (ValueError, OSError, ElementTree.ParseError) as error:
+    except (ValueError, OSError, EOFError, zlib.error, ElementTree.ParseError) as error:
         leidos.append({"sitemap": url, "leido": False, "urls": 0, "detalle": f"no es un sitemap valido ({str(error)[:80]})"})
         return
 

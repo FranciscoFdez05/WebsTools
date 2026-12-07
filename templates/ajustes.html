@@ -72,8 +72,86 @@
 
     <p class="estadoAjustes" id="estadoHerramientas"></p>
 </section>
+
+<section class="seccionAjustes" id="seccionHttps"
+         data-estado-url="{{ url_for('tls.apiEstado') }}"
+         data-preparar-url="{{ url_for('tls.apiPreparar') }}"
+         data-cambiar-url="{{ url_for('tls.apiCambiar') }}"
+         data-comprobacion-url="{{ url_for('tls.apiComprobacion') }}"
+         data-prueba-url="{{ url_for('tls.apiPrueba') }}"
+         data-puertos-url="{{ url_for('tls.apiPuertos') }}"
+         data-prueba-puerto-url="{{ url_for('tls.apiPruebaPuerto') }}"
+         data-ca-url="{{ url_for('tls.apiCa') }}">
+    <div class="cabeceraSeccionAjustes">
+        <div class="textoSeccionAjustes">
+            <h2>HTTPS</h2>
+            <p>Caddy, el proxy que va delante de WebsTools, emite un certificado con su propia autoridad (CA).
+                El orden es: elegir los nombres, emitir el certificado, instalar la CA en cada aparato,
+                comprobar que se fia de ella y, por ultimo, activar. El puerto HTTP sigue siempre en claro
+                como acceso de rescate.</p>
+        </div>
+    </div>
+
+    <p class="estadoAjustes" id="estadoHttps">Consultando el estado del HTTPS...</p>
+
+    <div class="bloqueHttps" id="bloqueHttpsGestion" hidden>
+        <h3 class="tituloNotas">Puertos</h3>
+        <div class="filaPuertos">
+            <div class="campoFormulario">
+                <label for="puertoHttp">HTTP</label>
+                <input type="number" id="puertoHttp" min="1024" max="65535" step="1">
+            </div>
+            <div class="campoFormulario">
+                <label for="puertoHttps">HTTPS</label>
+                <input type="number" id="puertoHttps" min="1024" max="65535" step="1">
+            </div>
+            <div class="accionesSeccionAjustes">
+                <button type="button" id="botonGuardarPuertos" class="botonSecundario">Guardar puertos</button>
+                <button type="button" id="botonAplicarPuertos" class="botonSecundario" hidden>Aplicar ahora</button>
+                <button type="button" id="botonProbarPuerto" class="botonSecundario">Probar puerto HTTPS</button>
+            </div>
+        </div>
+        <p class="estadoAjustes" id="estadoPuertos"></p>
+
+        <h3 class="tituloNotas">Nombres del certificado</h3>
+        <div class="campoFormulario">
+            <label for="nombresHttps">Direcciones por las que se entra (IP de la LAN, nombre del servidor...),
+                una por linea. localhost y 127.0.0.1 van siempre.</label>
+            <textarea id="nombresHttps" rows="3" spellcheck="false"></textarea>
+        </div>
+        <div class="accionesSeccionAjustes">
+            <button type="button" id="botonEmitirCertificado" class="botonSecundario">1. Emitir el certificado</button>
+            <a class="botonSecundario enlaceBoton" id="enlaceDescargarCa" hidden>2. Descargar la CA</a>
+            <button type="button" id="botonComprobarAparato" class="botonSecundario" hidden>3. Comprobar en este aparato</button>
+            <button type="button" id="botonProbarCertificado" class="botonSecundario" hidden>Probar desde el servidor</button>
+            <button type="button" id="botonActivarHttps" class="botonAccion" hidden>4. Activar HTTPS</button>
+            <button type="button" id="botonDesactivarHttps" class="botonSecundario" hidden>Desactivar HTTPS</button>
+        </div>
+        <p class="estadoAjustes" id="estadoCertificado"></p>
+        <ul class="listaPruebaHttps" id="listaPruebaHttps" hidden></ul>
+
+        <details class="instruccionesCa">
+            <summary>Como instalar la CA en cada aparato</summary>
+            <ul>
+                <li><strong>Windows</strong>: en una consola de administrador,
+                    <code>certutil -addstore -f Root WebsTools-CA.crt</code>, o doble clic &gt; Instalar
+                    certificado &gt; Equipo local &gt; Entidades de certificacion raiz de confianza.</li>
+                <li><strong>macOS</strong>: doble clic para abrirlo en Acceso a Llaveros, y en el certificado
+                    marcar <em>Confiar siempre</em>.</li>
+                <li><strong>iOS</strong>: abrir la descarga en Safari, instalar el perfil en Ajustes &gt; Perfil
+                    descargado y despues activarlo en Ajustes &gt; General &gt; Informacion &gt; Ajustes de
+                    confianza de certificados.</li>
+                <li><strong>Android</strong>: Ajustes &gt; Seguridad &gt; Mas ajustes &gt; Cifrado y credenciales
+                    &gt; Instalar un certificado &gt; Certificado de CA.</li>
+                <li><strong>Firefox</strong> usa su propio almacen: Ajustes &gt; Privacidad y seguridad &gt; Ver
+                    certificados &gt; Autoridades &gt; Importar.</li>
+            </ul>
+        </details>
+    </div>
+</section>
 {% endblock %}
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/ajustes.js') }}"></script>
+<script src="{{ url_for('static', filename='js/https.js') }}"></script>
 {% endblock %}

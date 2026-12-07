@@ -9,6 +9,7 @@ import shutil
 import sqlite3
 import subprocess
 import tempfile
+import warnings
 import zlib
 from collections import Counter
 
@@ -18,6 +19,17 @@ try:
     from pypdf import PdfReader
 except ImportError:
     PdfReader = None
+
+# una imagen de pocos KB puede declarar decenas de miles de pixeles por lado y agotar la memoria
+# al decodificarla; Pillow avisa a partir de este tope y falla al doble, y aqui el aviso tambien
+# se convierte en error para que el limite sea firme
+MAX_PIXELES_IMAGEN = 40_000_000
+Image.MAX_IMAGE_PIXELS = MAX_PIXELES_IMAGEN
+warnings.filterwarnings("error", category=Image.DecompressionBombWarning)
+
+# exiftool interpreta "TAG<=FICHERO" y "TAG<RUTA" leyendo archivos del servidor: la etiqueta
+# solo puede llevar caracteres de nombre de etiqueta
+EXPRESION_ETIQUETA_EXIFTOOL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9:_-]*$")
 
 ALGORITMOS_HASH = ("md5", "sha1", "sha256", "sha512")
 LONGITUD_MAXIMA_STRINGS = 500
@@ -44,6 +56,14 @@ def _ejecutarExiftool(argumentos):
         return subprocess.run(["exiftool", *argumentos], capture_output=True, timeout=TIMEOUT_EXIFTOOL_SEGUNDOS, check=False)
     except subprocess.TimeoutExpired:
         raise ValueError("exiftool tardo demasiado en procesar el archivo")
+
+
+def _metadatosDeSalida(salida):
+    """Primer objeto del JSON de exiftool, o ValueError si la salida esta vacia o no es JSON."""
+    try:
+        return json.loads(salida.decode(errors="replace"))[0]
+    except (ValueError, IndexError, TypeError, KeyError):
+        raise ValueError("exiftool no devolvio metadatos legibles para este archivo")
 
 
 def _extensionImagen(imagen, nombreDeclarado=""):
@@ -182,7 +202,7 @@ def _verMetadatosImagen(fileBytes, nombreDeclarado=""):
         resultado = _ejecutarExiftool(["-json", "-G0:1", rutaTemporal])
         if resultado.returncode != 0:
             raise ValueError(f"exiftool no pudo leer los metadatos: {resultado.stderr.decode(errors='replace').strip()}")
-        metadatos = json.loads(resultado.stdout.decode(errors="replace"))[0]
+        metadatos = _metadatosDeSalida(resultado.stdout)
         metadatos.pop("SourceFile", None)
     finally:
         os.unlink(rutaTemporal)
@@ -205,7 +225,7 @@ def _verMetadatosPdf(fileBytes):
         resultado = _ejecutarExiftool(["-json", "-G0:1", rutaTemporal])
         if resultado.returncode != 0:
             raise ValueError(f"exiftool no pudo leer los metadatos: {resultado.stderr.decode(errors='replace').strip()}")
-        metadatos = json.loads(resultado.stdout.decode(errors="replace"))[0]
+        metadatos = _metadatosDeSalida(resultado.stdout)
         metadatos.pop("SourceFile", None)
     finally:
         os.unlink(rutaTemporal)
@@ -264,6 +284,32 @@ def _eliminarMetadatosPdf(fileBytes):
     return contenido, "pdf"
 
 
+def _argumentosEtiquetas(cambios):
+    """Convierte {etiqueta: valor} en argumentos -etiqueta=valor seguros para exiftool.
+
+    Args:
+        cambios: Diccionario recibido del usuario.
+
+    Returns:
+        Lista de argumentos para exiftool.
+
+    Raises:
+        ValueError: Si una etiqueta tiene caracteres no permitidos o un valor es una
+            estructura o empieza por <, = o @ (exiftool lo leeria como referencia a un archivo).
+    """
+    argumentos = []
+    for etiqueta, valor in cambios.items():
+        if not EXPRESION_ETIQUETA_EXIFTOOL.match(etiqueta):
+            raise ValueError(f"Etiqueta no valida: '{etiqueta}'. Solo letras, numeros y : _ -")
+        if isinstance(valor, (dict, list)):
+            raise ValueError(f"El valor de '{etiqueta}' debe ser un texto o un numero")
+        valor = str(valor)
+        if valor.startswith(("<", "=", "@")):
+            raise ValueError(f"El valor de '{etiqueta}' no puede empezar por <, = o @")
+        argumentos.append(f"-{etiqueta}={valor}")
+    return argumentos
+
+
 def editarMetadatosImagen(fileBytes, metadatosJson, nombreDeclarado=""):
     if not fileBytes:
         raise ValueError("El archivo esta vacio")
@@ -285,7 +331,7 @@ def editarMetadatosImagen(fileBytes, metadatosJson, nombreDeclarado=""):
         temporal.write(fileBytes)
         rutaTemporal = temporal.name
     try:
-        argumentosEtiquetas = [f"-{etiqueta}={valor}" for etiqueta, valor in cambios.items()]
+        argumentosEtiquetas = _argumentosEtiquetas(cambios)
         resultado = _ejecutarExiftool([*argumentosEtiquetas, "-overwrite_original", rutaTemporal])
         if resultado.returncode != 0:
             raise ValueError(f"exiftool no pudo editar los metadatos: {resultado.stderr.decode(errors='replace').strip()}")

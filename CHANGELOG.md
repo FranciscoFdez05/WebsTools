@@ -4,6 +4,28 @@ Todos los cambios reseñables de WebsTools. El formato sigue
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa
 [versionado semantico](https://semver.org/lang/es/).
 
+## [Unreleased]
+
+HTTPS gestionado desde Ajustes, con Caddy delante (solo Docker).
+
+### Anadido
+
+- **Ajustes > HTTPS**: emitir el certificado con la CA interna de Caddy, descargar la CA,
+  comprobar desde cada aparato que se fia de ella, probar cada nombre desde el servidor y
+  activar o desactivar el HTTPS sin reiniciar nada. El puerto HTTP sigue siempre en claro.
+- Contenedor `webtools-caddy` en `docker-compose.yml`, con su propia CA en el volumen
+  `caddy_data` y la API de admin solo en la red interna de Compose.
+- Puertos HTTP y HTTPS configurables desde Ajustes; se aplican al recrear los contenedores
+  (`docker-up.sh`, `docker-update.sh` o la actualizacion completa). `tools/puertos.py` reune la
+  regla de prioridad.
+
+### Cambiado
+
+- Puertos por defecto: `8580` para HTTP (antes `8500`) y `8543` para HTTPS. **Al actualizar,
+  entra por el puerto nuevo** y abre los dos en el firewall.
+- El contenedor `webtools` ya no publica puertos: se entra siempre por Caddy, y la app confia en
+  el `X-Forwarded-For` que pone el proxy para que el limitador cuente por cliente.
+
 ## [1.5.0] - 2026-11-05
 
 Frases BIP39 en Criptografia: generarlas, verlas como puntos y leerlas desde los puntos.

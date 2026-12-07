@@ -14,6 +14,8 @@ from cryptography.x509.oid import NameOID
 
 TAMANOS_RSA = (2048, 3072, 4096)
 TAMANOS_AES = (128, 192, 256)
+# 100 anos: mas alla timedelta/datetime desbordan (OverflowError) y no tiene sentido practico
+MAX_DIAS_VALIDEZ_CERTIFICADO = 36500
 ALGORITMOS_HMAC = ("sha256", "sha1", "sha512")
 
 # algoritmos JWT soportados para verificacion de firma (HMAC y RSA con PKCS1v15)
@@ -216,12 +218,20 @@ def generarCertificadoAutofirmado(nombreComun, diasValidez, tamanoClave):
         raise ValueError("Dias de validez invalidos")
     if diasValidez <= 0:
         raise ValueError("Los dias de validez deben ser mayores que 0")
+    if diasValidez > MAX_DIAS_VALIDEZ_CERTIFICADO:
+        raise ValueError(f"Los dias de validez no pueden superar {MAX_DIAS_VALIDEZ_CERTIFICADO}")
     try:
         tamanoClave = int(tamanoClave)
     except (TypeError, ValueError):
         raise ValueError("Tamano de clave invalido")
     if tamanoClave not in TAMANOS_RSA:
         raise ValueError(f"Tamano de clave no soportado: {tamanoClave}")
+
+    try:
+        # el SAN de tipo DNS solo admite ASCII: un nombre con acentos va en su forma punycode (IDNA)
+        nombreDns = nombreComun.encode("idna").decode("ascii")
+    except UnicodeError:
+        raise ValueError("El nombre comun no es un nombre de dominio valido")
 
     clavePrivada = rsa.generate_private_key(public_exponent=65537, key_size=tamanoClave)
     nombre = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, nombreComun)])
@@ -234,7 +244,7 @@ def generarCertificadoAutofirmado(nombreComun, diasValidez, tamanoClave):
         .serial_number(x509.random_serial_number())
         .not_valid_before(ahora)
         .not_valid_after(ahora + datetime.timedelta(days=diasValidez))
-        .add_extension(x509.SubjectAlternativeName([x509.DNSName(nombreComun)]), critical=False)
+        .add_extension(x509.SubjectAlternativeName([x509.DNSName(nombreDns)]), critical=False)
         .sign(clavePrivada, hashes.SHA256())
     )
 

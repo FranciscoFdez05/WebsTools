@@ -16,6 +16,7 @@ from catalogo import (
     recargarHerramientas,
 )
 from config import Config, claveEsInsegura
+from entrada import EntradaInvalida
 from version import VERSION
 
 
@@ -57,6 +58,8 @@ from categories.texto.routes import textoBp
 from categories.redes.routes import redesBp
 from categories.utilidades.routes import utilidadesBp
 from categories.json_prog.routes import jsonProgBp
+from tls import convergerEnSegundoPlano
+from tls_routes import VISTAS_TLS, tlsBp
 
 # mensajes propios para lo que mas se ve desde el navegador: los de Werkzeug son genericos y en ingles
 MENSAJES_ERROR = {
@@ -73,7 +76,10 @@ MENSAJES_ERROR = {
 
 def _obtenerIpCliente():
     forwardedFor = request.headers.get("X-Forwarded-For", "") if Config.confiarXForwardedFor else ""
-    return forwardedFor.split(",")[0].strip() if forwardedFor else request.remote_addr
+    # el ultimo elemento es el que anade el proxy de confianza; el primero lo escribe el cliente
+    # y cambiandolo en cada llamada evitaria el limite de peticiones
+    ultimo = forwardedFor.split(",")[-1].strip()
+    return ultimo or request.remote_addr
 
 
 # Vistas que solo se abren con la contrasena de ajustes: la pagina, las acciones que cambian
@@ -84,7 +90,7 @@ def _obtenerIpCliente():
 VISTAS_PROTEGIDAS = {
     "ajustes", "apiActualizarHerramientas", "apiActualizarApp",
     "apiActualizarAppCompleta", "apiActualizacionEstado",
-}
+} | VISTAS_TLS
 
 
 def _passwordCorrecta(enviada):
@@ -101,7 +107,7 @@ def _esRutaApi():
 # limite global por IP para todas las herramientas; OSINT usa un limite mas estricto por ser mas sensible a abuso
 limiter = Limiter(
     key_func=_obtenerIpCliente,
-    default_limits=["20 per minute"],
+    default_limits=[Config.rateLimitDefecto],
     storage_uri=Config.rateLimitStorageUri,
 )
 
@@ -140,7 +146,7 @@ def createApp():
     app.jinja_env.globals["nombreCategoria"] = nombreCategoria
 
     limiter.init_app(app)
-    limiter.limit("15 per minute")(osintBp)
+    limiter.limit(Config.rateLimitOsint)(osintBp)
 
     app.register_blueprint(archivosBp)
     app.register_blueprint(criptografiaBp)
@@ -149,6 +155,11 @@ def createApp():
     app.register_blueprint(redesBp)
     app.register_blueprint(utilidadesBp)
     app.register_blueprint(jsonProgBp)
+
+    # el panel HTTPS hace varias consultas al abrir Ajustes y al probar; limite propio para
+    # no gastar el cupo de las herramientas
+    limiter.limit("30 per minute")(tlsBp)
+    app.register_blueprint(tlsBp)
 
     # descargas de video/audio y de paginas web son costosas en CPU/red/disco; limite mas
     # estricto que el resto de utilidades
@@ -159,7 +170,7 @@ def createApp():
     # hasta 1024 puertos): pocas por minuto bastan para usarlas y evitan que una sola IP
     # tenga al servidor ocupado en eso todo el rato
     for vista in ("osint.apiBuscarUsuario", "osint.apiComprobarEmail", "osint.apiEscanerPuertos"):
-        limiter.limit("3 per minute")(app.view_functions[vista])
+        limiter.limit(Config.rateLimitPesadas)(app.view_functions[vista])
 
     # Las herramientas se consumen por fetch desde el navegador y esperan JSON. Sin esto, un
     # 429 del limitador, una subida demasiado grande o un fallo inesperado llegaban como la
@@ -180,6 +191,12 @@ def createApp():
         if error.code == 429:
             respuesta.headers["Retry-After"] = str(segundos)
         return respuesta
+
+    @app.errorhandler(EntradaInvalida)
+    def manejarEntradaInvalida(error):
+        # cuerpo JSON que no es un objeto, valores que no son texto o campos demasiado largos:
+        # es culpa de quien llama y se corrige, no un fallo de la herramienta
+        return jsonify({"error": str(error), "codigo": 400}), 400
 
     @app.errorhandler(Exception)
     def manejarErrorInesperado(error):
@@ -279,6 +296,8 @@ def createApp():
 
 
 app = createApp()
+# reaplica en Caddy el HTTPS guardado (solo con Docker); en un hilo para no retrasar el arranque
+convergerEnSegundoPlano()
 
 if __name__ == "__main__":
     app.run(host=Config.host, port=Config.port, debug=Config.debug)

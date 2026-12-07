@@ -17,21 +17,50 @@ def decimalAIp(decimal):
         raise ValueError("Valor decimal invalido para una IPv4")
 
 
+def _rangoDeHosts(red):
+    """Primer host, ultimo host y numero de hosts utilizables de una red, sin recorrerla.
+
+    list(red.hosts()) con un /8 o un IPv6 /64 agotaba CPU y memoria, asi que se calcula con
+    aritmetica sobre las direcciones. Los /31 y /32 de IPv4 (RFC 3021) y los /127 y /128 de
+    IPv6 (RFC 6164) no reservan direcciones de red ni de broadcast: todas son utilizables.
+
+    Args:
+        red: Red IPv4 o IPv6 ya validada.
+
+    Returns:
+        Tupla (primerHost, ultimoHost, cantidad) con None en los extremos si no hay hosts.
+    """
+    inicio = int(red.network_address)
+    fin = int(red.broadcast_address)
+    direccionMaxima = red.max_prefixlen
+    if red.prefixlen >= direccionMaxima - 1:
+        primero, ultimo = inicio, fin
+    elif red.version == 4:
+        primero, ultimo = inicio + 1, fin - 1
+    else:
+        # IPv6 no tiene broadcast: solo se reserva la direccion de red (anycast del router)
+        primero, ultimo = inicio + 1, fin
+
+    if ultimo < primero:
+        return None, None, 0
+    return type(red.network_address)(primero), type(red.network_address)(ultimo), ultimo - primero + 1
+
+
 def calcularSubred(cidr):
     try:
         red = ipaddress.ip_network(cidr, strict=False)
     except ValueError as error:
         raise ValueError(f"CIDR invalido: {error}")
 
-    hosts = list(red.hosts())
+    primerHost, ultimoHost, numHosts = _rangoDeHosts(red)
     return {
         "direccionRed": str(red.network_address),
         "mascara": str(red.netmask),
         "broadcast": str(red.broadcast_address),
         "prefijo": red.prefixlen,
-        "numHostsUtilizables": max(red.num_addresses - 2, 0) if red.version == 4 else red.num_addresses,
-        "primerHost": str(hosts[0]) if hosts else None,
-        "ultimoHost": str(hosts[-1]) if hosts else None,
+        "numHostsUtilizables": numHosts,
+        "primerHost": str(primerHost) if primerHost is not None else None,
+        "ultimoHost": str(ultimoHost) if ultimoHost is not None else None,
         "version": red.version,
     }
 
@@ -49,7 +78,7 @@ def calcularWildcard(cidr):
         red = ipaddress.ip_network(cidr, strict=False)
     except ValueError as error:
         raise ValueError(f"CIDR invalido: {error}")
-    wildcard = ipaddress.IPv4Address(int(red.hostmask))
+    wildcard = type(red.network_address)(int(red.hostmask))
     return {"cidr": str(red), "mascara": str(red.netmask), "wildcard": str(wildcard)}
 
 

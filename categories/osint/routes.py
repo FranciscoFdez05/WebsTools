@@ -1,4 +1,6 @@
-from flask import Blueprint, jsonify, render_template, request
+from flask import Blueprint, jsonify, render_template
+
+from entrada import leerDatos
 
 from . import logic, recon
 
@@ -133,7 +135,7 @@ def herramienta(toolSlug):
 
 @osintBp.route("/api/whois", methods=["POST"])
 def apiWhois():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.whoisLookup(datos.get("dominio", "")))
     except ValueError as error:
@@ -142,7 +144,7 @@ def apiWhois():
 
 @osintBp.route("/api/dns-lookup", methods=["POST"])
 def apiDnsLookup():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.dnsLookup(datos.get("dominio", ""), datos.get("tipoRegistro", "A")))
     except ValueError as error:
@@ -151,7 +153,7 @@ def apiDnsLookup():
 
 @osintBp.route("/api/reverse-dns", methods=["POST"])
 def apiReverseDns():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.reverseDnsLookup(datos.get("ip", "")))
     except ValueError as error:
@@ -160,7 +162,7 @@ def apiReverseDns():
 
 @osintBp.route("/api/geolocalizacion", methods=["POST"])
 def apiGeolocalizacion():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.geolocalizarIp(datos.get("ip", "")))
     except ValueError as error:
@@ -169,7 +171,7 @@ def apiGeolocalizacion():
 
 @osintBp.route("/api/spf", methods=["POST"])
 def apiSpf():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.comprobarSpf(datos.get("dominio", "")))
     except ValueError as error:
@@ -178,7 +180,7 @@ def apiSpf():
 
 @osintBp.route("/api/dkim", methods=["POST"])
 def apiDkim():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.comprobarDkim(datos.get("dominio", ""), datos.get("selector", "default")))
     except ValueError as error:
@@ -187,7 +189,7 @@ def apiDkim():
 
 @osintBp.route("/api/dmarc", methods=["POST"])
 def apiDmarc():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.comprobarDmarc(datos.get("dominio", "")))
     except ValueError as error:
@@ -196,7 +198,7 @@ def apiDmarc():
 
 @osintBp.route("/api/asn-lookup", methods=["POST"])
 def apiAsnLookup():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.buscarAsn(datos.get("ip", "")))
     except ValueError as error:
@@ -205,7 +207,7 @@ def apiAsnLookup():
 
 @osintBp.route("/api/cloudflare-ip", methods=["POST"])
 def apiCloudflareIp():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.esIpCloudflare(datos.get("ip", "")))
     except ValueError as error:
@@ -214,7 +216,7 @@ def apiCloudflareIp():
 
 @osintBp.route("/api/subdominios", methods=["POST"])
 def apiSubdominios():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.buscarSubdominios(datos.get("dominio", "")))
     except ValueError as error:
@@ -223,7 +225,7 @@ def apiSubdominios():
 
 @osintBp.route("/api/dns-propagation", methods=["POST"])
 def apiDnsPropagation():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.comprobarPropagacionDns(datos.get("dominio", ""), datos.get("tipoRegistro", "A")))
     except ValueError as error:
@@ -232,7 +234,7 @@ def apiDnsPropagation():
 
 @osintBp.route("/api/buscar-usuario", methods=["POST"])
 def apiBuscarUsuario():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(recon.buscarUsuario(datos.get("usuario", ""), datos.get("alcance", "populares")))
     except ValueError as error:
@@ -241,7 +243,7 @@ def apiBuscarUsuario():
 
 @osintBp.route("/api/comprobar-email", methods=["POST"])
 def apiComprobarEmail():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(recon.comprobarEmail(datos.get("email", "")))
     except ValueError as error:
@@ -250,7 +252,7 @@ def apiComprobarEmail():
 
 @osintBp.route("/api/cabeceras-http", methods=["POST"])
 def apiCabecerasHttp():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(recon.analizarCabecerasHttp(datos.get("url", "")))
     except ValueError as error:
@@ -259,16 +261,20 @@ def apiCabecerasHttp():
 
 @osintBp.route("/api/escaner-puertos", methods=["POST"])
 def apiEscanerPuertos():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
-        return jsonify(recon.escanearPuertos(datos.get("host", ""), datos.get("puertos", "")))
+        host = datos.get("host", "").strip()
+        if host:
+            # el escaner abre conexiones desde el servidor: sin esto sirve para sondear su red interna
+            recon.verificarHostPermitido(host)
+        return jsonify(recon.escanearPuertos(host, datos.get("puertos", "")))
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
 
 
 @osintBp.route("/api/transferencia-zona", methods=["POST"])
 def apiTransferenciaZona():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(recon.comprobarTransferenciaZona(datos.get("dominio", "")))
     except ValueError as error:
@@ -277,7 +283,7 @@ def apiTransferenciaZona():
 
 @osintBp.route("/api/wayback", methods=["POST"])
 def apiWayback():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(recon.consultarWayback(datos.get("url", "")))
     except ValueError as error:
@@ -286,7 +292,7 @@ def apiWayback():
 
 @osintBp.route("/api/extraer-datos-web", methods=["POST"])
 def apiExtraerDatosWeb():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(recon.extraerDatosPagina(datos.get("url", "")))
     except ValueError as error:
@@ -295,7 +301,7 @@ def apiExtraerDatosWeb():
 
 @osintBp.route("/api/robots-sitemap", methods=["POST"])
 def apiRobotsSitemap():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(recon.analizarRobotsSitemap(datos.get("url", "")))
     except ValueError as error:

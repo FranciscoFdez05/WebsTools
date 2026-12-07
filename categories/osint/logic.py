@@ -36,6 +36,27 @@ RESOLVERS_PUBLICOS = {
 }
 
 
+def _validarIp(ip):
+    """Devuelve la IP normalizada o lanza ValueError si no es una IPv4/IPv6 valida.
+
+    Se valida antes de interpolarla en una URL: con "1.1.1.1/../x?" o "1.1.1.1#" se podia
+    alterar la ruta o la consulta enviadas al servicio de geolocalizacion.
+
+    Args:
+        ip: Texto con la direccion.
+
+    Returns:
+        La direccion en su forma canonica.
+
+    Raises:
+        ValueError: Si el texto no es una direccion IP.
+    """
+    try:
+        return str(ipaddress.ip_address(ip))
+    except ValueError:
+        raise ValueError("Direccion IP invalida")
+
+
 def whoisLookup(dominio):
     dominio = dominio.strip()
     if not dominio:
@@ -80,6 +101,7 @@ def reverseDnsLookup(ip):
     ip = ip.strip()
     if not ip:
         raise ValueError("Indica una IP")
+    ip = _validarIp(ip)
     try:
         nombreHost, _, _ = socket.gethostbyaddr(ip)
         return {"ip": ip, "nombreHost": nombreHost}
@@ -93,6 +115,7 @@ def geolocalizarIp(ip):
     ip = ip.strip()
     if not ip:
         raise ValueError("Indica una IP")
+    ip = _validarIp(ip)
     url = f"{Config.geolocalizacionUrl}{ip}?fields=status,message,country,regionName,city,lat,lon,isp,org,as,query"
     try:
         with urllib.request.urlopen(url, timeout=Config.osintTimeoutSegundos) as respuesta:
@@ -181,6 +204,7 @@ def buscarAsn(ip):
     ip = ip.strip()
     if not ip:
         raise ValueError("Indica una IP")
+    ip = _validarIp(ip)
     url = f"{Config.geolocalizacionUrl}{ip}?fields=status,message,as,asname,isp,org,query"
     try:
         with urllib.request.urlopen(url, timeout=Config.osintTimeoutSegundos) as respuesta:
@@ -229,11 +253,22 @@ def buscarSubdominios(dominio):
     except Exception as error:
         raise ValueError(f"No se pudo consultar crt.sh: {error}")
 
+    if not isinstance(datos, list):
+        raise ValueError("crt.sh devolvio una respuesta inesperada")
+
     subdominios = set()
     for entrada in datos:
-        for linea in entrada.get("name_value", "").split("\n"):
+        valores = entrada.get("name_value") if isinstance(entrada, dict) else None
+        if not isinstance(valores, str):
+            continue
+        for linea in valores.split("\n"):
             linea = linea.strip().lower()
-            if linea and linea.endswith(dominio):
+            # los certificados comodin vienen como "*.dominio": se quita el prefijo para
+            # listar el nombre base; y se exige el punto delante para no aceptar
+            # "evilexample.com" como subdominio de "example.com"
+            if linea.startswith("*."):
+                linea = linea[2:]
+            if linea and (linea == dominio or linea.endswith(f".{dominio}")):
                 subdominios.add(linea)
 
     return {"dominio": dominio, "totalEncontrados": len(subdominios), "subdominios": sorted(subdominios)}

@@ -179,8 +179,8 @@ dispositivo de la LAN, sin instalar nada en los clientes.
 
 ---
 
-Un servidor Linux en la LAN, con el puerto elegido (por defecto el `8500`) libre y abierto en
-el firewall, y una de estas dos cosas:
+Un servidor Linux en la LAN, con los puertos elegidos (por defecto `8580` para HTTP y `8543` para HTTPS)
+libres y abiertos en el firewall, y una de estas dos cosas:
 
 - **Con Docker:** Docker y el plugin Docker Compose v2, mas **Python 3** en el host, unicamente
   para que `docker-up.sh` lea `config.ini` y genere la clave.
@@ -282,13 +282,14 @@ Abre en el navegador de cualquier movil, portatil o tablet de la misma red:
 http://<ip-del-servidor>:<puerto>
 ```
 
-Por ejemplo `http://192.168.1.50:8500`. La IP exacta te la imprime `docker-up.sh` al terminar.
+Por ejemplo `http://192.168.1.50:8580`. La IP exacta te la imprime `docker-up.sh` al terminar.
 No hay que instalar nada en el dispositivo cliente.
 
 Si desde el servidor funciona pero desde otro equipo no, casi siempre es el firewall:
 
 ```bash
-sudo ufw allow 8500/tcp
+sudo ufw allow 8580/tcp
+sudo ufw allow 8543/tcp    # HTTPS, si lo vas a activar
 ```
 
 ### La pantalla de una herramienta
@@ -444,25 +445,66 @@ docker compose restart webtools     # Docker
 sudo systemctl restart webstools    # install.sh
 ```
 
-### Cambiar el puerto
+### HTTPS (solo Docker)
 
-Edita **solo** el valor `port` de la seccion `[server]` en `config.ini` y vuelve a lanzar el script:
+El stack de Docker trae un contenedor **Caddy** (`webtools-caddy`) delante de la aplicacion. Es
+quien publica los puertos y quien termina el TLS con su propia autoridad de certificacion (CA):
+
+| Puerto | Por defecto | Que sirve |
+| --- | --- | --- |
+| HTTP | `8580` | La aplicacion en claro. Sigue asi tambien con el HTTPS activo: es el acceso de rescate si el certificado deja de valer |
+| HTTPS | `8543` | Nada hasta emitir el certificado; despues, una pagina de prueba; y al activarlo, la aplicacion |
+
+Se gestiona entero desde **Ajustes > HTTPS**, sin reiniciar nada, en este orden:
+
+1. **Nombres**: las direcciones por las que se entra (la IP de la LAN viene propuesta).
+   `localhost` y `127.0.0.1` van siempre. Al entrar por IP solo valida una (la de la LAN):
+   para las demas usa un nombre.
+2. **Emitir el certificado**: Caddy lo emite y crea la CA. El puerto HTTP no cambia.
+3. **Descargar la CA** e instalarla en cada aparato (el panel explica como en Windows, macOS,
+   iOS, Android y Firefox).
+4. **Comprobar en este aparato**: abre la pagina de prueba del puerto HTTPS y dice si el
+   navegador se fia del certificado. **Probar desde el servidor** valida cada nombre contra la
+   CA y muestra cuando caduca.
+5. **Activar HTTPS**: el puerto HTTPS pasa a servir la aplicacion en
+   `https://<ip-del-servidor>:8543`. Se rechaza si el certificado no cubre la direccion por la
+   que estas entrando.
+
+El estado se guarda en `data/tls/estado.json` (no versionado) y la CA en el volumen
+`caddy_data`: recrear los contenedores no obliga a reinstalarla. La API de admin de Caddy
+(`:2019`) solo es accesible dentro de la red de Compose. Todas las rutas `/api/tls/*` y la
+descarga de la CA quedan detras de la contrasena de Ajustes si la has puesto.
+
+El Caddy es propio de WebsTools y no se comparte con otros stacks: la app carga la
+configuracion entera con `POST /load`, y en un Caddy compartido borraria los sitios de los
+demas. Por eso cada stack tiene su propia CA que instalar en los aparatos.
+
+Con `install.sh` (sin Docker) no hay Caddy: el panel solo lo indica, y si quieres HTTPS tienes
+que poner delante tu propio proxy inverso.
+
+### Cambiar los puertos
+
+Desde **Ajustes > HTTPS > Puertos**. Lo elegido se guarda en `data/tls/estado.json` y gana a
+`config.ini`, pero Docker solo publica puertos al crear los contenedores, asi que queda
+*pendiente* hasta que se recrean: con **Aplicar ahora** (lanza la actualizacion completa, que
+necesita el vigilante instalado) o ejecutando `./docker-up.sh` o `./docker-update.sh` en el
+servidor. Con el HTTPS activo, su puerto no se puede cambiar (los aparatos ya apuntan a el);
+el HTTP si.
+
+Los valores por defecto estan en `config.ini`:
 
 ```ini
 [server]
-host = 0.0.0.0
-port = 8500
-debug = false
+port = 8580
+
+[https]
+puerto = 8543
 ```
 
-```bash
-./docker-up.sh    # Docker
-./install.sh      # install.sh: vuelve a generar el servicio con el puerto nuevo
-```
-
-`config.ini` es la unica fuente del puerto — no lo definas a mano en `.env`, en
-`docker-compose.yml`, en el servicio de systemd ni como variable de entorno suelta, o los
-valores se desincronizaran.
+La regla de prioridad (Ajustes > `config.ini` > 8580/8543) vive en `tools/puertos.py`, que es
+lo que usan `docker-up.sh` y `docker-update.sh` para exportar `PORT` y `CADDY_HTTPS_PORT`. No
+los definas a mano en `.env` ni en `docker-compose.yml`. Con `install.sh` el puerto sale de
+`[server] port` y se aplica volviendo a ejecutar `./install.sh`.
 
 ### Otros ajustes de `config.ini`
 
@@ -483,6 +525,7 @@ valores se desincronizaran.
 
 ```bash
 docker compose logs -f webtools    # ver los logs en vivo
+docker compose logs -f caddy       # logs del proxy (emisiones, POST /load)
 docker compose restart webtools    # reiniciar
 docker compose down                # parar y eliminar el contenedor
 docker compose ps                  # estado, incluida la salud del healthcheck

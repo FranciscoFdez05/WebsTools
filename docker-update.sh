@@ -180,9 +180,18 @@ fi
 # ── 3. Puerto ─────────────────────────────────────────────────────────────────
 # Igual que en docker-up.sh y con la misma capa de configuracion que la app,
 # para que el mapeo de Docker y el puerto real no puedan desincronizarse.
-PORT=$(run_py "import configparser;c=configparser.ConfigParser();c.read('config.ini');print(c.getint('server','port',fallback=8500))") || PORT=""
-[ -n "$PORT" ] || PORT=8500
-export PORT
+# Los elegidos en Ajustes > HTTPS (data/tls/estado.json) ganan a config.ini; la regla
+# vive en tools/puertos.py. Es tambien como se aplica un cambio de puerto hecho desde la web.
+PUERTOS=$(run_py "import runpy,sys;sys.argv=['tools/puertos.py','.'];runpy.run_path('tools/puertos.py',run_name='__main__')") || PUERTOS=""
+case "$PUERTOS" in
+    *" "*) PORT=${PUERTOS% *}; CADDY_HTTPS_PORT=${PUERTOS#* } ;;
+    *)     PORT=8580; CADDY_HTTPS_PORT=8543 ;;
+esac
+export PORT CADDY_HTTPS_PORT
+# la IP de la LAN se recalcula en cada actualizacion: recrear el contenedor sin ella dejaria
+# al panel de HTTPS sin poder proponerla
+WEBTOOLS_LAN_IP=$(hostname -I 2>/dev/null | awk '{print $1}')
+export WEBTOOLS_LAN_IP
 export WEBSTOOLS_VERSION="$VERSION_NUEVA"
 
 # ── 4. Construir y levantar ───────────────────────────────────────────────────
@@ -214,7 +223,7 @@ printf '\n'
 if [ "$sano" -eq 1 ]; then
     paso "Actualizacion correcta"
     comprobar_salud || true
-    printf '\n\nVersion %s en marcha en el puerto %s.\n' "$VERSION_NUEVA" "$PORT"
+    printf '\n\nVersion %s en marcha: HTTP en el puerto %s, HTTPS en el %s.\n' "$VERSION_NUEVA" "$PORT" "$CADDY_HTTPS_PORT"
     exit 0
 fi
 

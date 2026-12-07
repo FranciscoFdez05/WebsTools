@@ -2,6 +2,8 @@ import urllib.parse
 
 from flask import Blueprint, Response, jsonify, render_template, request
 
+from entrada import leerDatos
+
 from . import logic
 
 utilidadesBp = Blueprint("utilidades", __name__, url_prefix="/utilidades")
@@ -153,7 +155,7 @@ def herramienta(toolSlug):
 
 @utilidadesBp.route("/api/timestamp-fecha", methods=["POST"])
 def apiTimestampFecha():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         if datos.get("timestampUnix"):
             return jsonify(logic.timestampAFecha(datos.get("timestampUnix")))
@@ -166,7 +168,7 @@ def apiTimestampFecha():
 
 @utilidadesBp.route("/api/unix-time", methods=["POST"])
 def apiUnixTime():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.convertirUnixTime(datos.get("valor"), datos.get("unidad", "segundos")))
     except ValueError as error:
@@ -175,7 +177,7 @@ def apiUnixTime():
 
 @utilidadesBp.route("/api/conversor-unidades", methods=["POST"])
 def apiConversorUnidades():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.convertirUnidades(
             datos.get("categoria", ""), datos.get("valor", ""), datos.get("unidadOrigen", ""), datos.get("unidadDestino", "")
@@ -186,7 +188,7 @@ def apiConversorUnidades():
 
 @utilidadesBp.route("/api/generador-clave-api", methods=["POST"])
 def apiGeneradorClaveApi():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.generarClaveApi(datos.get("longitudBytes") or 32, datos.get("formato", "hex")))
     except ValueError as error:
@@ -195,24 +197,29 @@ def apiGeneradorClaveApi():
 
 @utilidadesBp.route("/api/internet-downloader", methods=["POST"])
 def apiInternetDownloader():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         resultado = logic.descargarUrlSegura(datos.get("url", ""))
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
 
     rutaUrl = urllib.parse.urlparse(resultado["urlFinal"]).path
-    nombreArchivo = rutaUrl.rsplit("/", 1)[-1] or "descarga"
+    nombreArchivo = urllib.parse.unquote(rutaUrl.rsplit("/", 1)[-1]) or "descarga"
+    # las cabeceras HTTP son latin-1: el nombre real viaja en filename* (RFC 6266) y el
+    # filename ASCII es solo el respaldo, sin comillas ni saltos de linea que rompan la cabecera
+    nombreAscii = "".join(c if c.isascii() and (c.isalnum() or c in "._-") else "_" for c in nombreArchivo)
     return Response(
         resultado["contenido"],
         mimetype=resultado["tipoContenido"] or "application/octet-stream",
-        headers={"Content-Disposition": f'attachment; filename="{nombreArchivo}"'},
+        headers={
+            "Content-Disposition": f"attachment; filename=\"{nombreAscii}\"; filename*=UTF-8''{urllib.parse.quote(nombreArchivo)}"
+        },
     )
 
 
 @utilidadesBp.route("/api/qr-generator", methods=["POST"])
 def apiQrGenerator():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         imagenPng = logic.generarQr(datos.get("texto", ""))
     except ValueError as error:
@@ -233,7 +240,7 @@ def apiQrReader():
 
 @utilidadesBp.route("/api/lorem-ipsum", methods=["POST"])
 def apiLoremIpsum():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.generarLoremIpsum(datos.get("numParrafos", 3), datos.get("numFrasesPorParrafo", 5)))
     except ValueError as error:
@@ -242,7 +249,7 @@ def apiLoremIpsum():
 
 @utilidadesBp.route("/api/nombres-aleatorios", methods=["POST"])
 def apiNombresAleatorios():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.generarNombresAleatorios(datos.get("cantidad", 5), datos.get("genero", "aleatorio")))
     except ValueError as error:
@@ -251,7 +258,7 @@ def apiNombresAleatorios():
 
 @utilidadesBp.route("/api/generador-user-agent", methods=["POST"])
 def apiGeneradorUserAgent():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.generarUserAgent(datos.get("navegador", "aleatorio")))
     except ValueError as error:
@@ -260,7 +267,7 @@ def apiGeneradorUserAgent():
 
 @utilidadesBp.route("/api/url-directa-video", methods=["POST"])
 def apiUrlDirectaVideo():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.obtenerUrlDirecta(datos.get("url", ""), datos.get("calidad", "mejor")))
     except ValueError as error:
@@ -269,7 +276,7 @@ def apiUrlDirectaVideo():
 
 @utilidadesBp.route("/api/descargador-video", methods=["POST"])
 def apiDescargadorVideo():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         resultado = logic.descargarMedia(datos.get("url", ""), datos.get("formato", "mp4"), datos.get("calidad", "mejor"))
     except ValueError as error:
@@ -283,7 +290,7 @@ def apiDescargadorVideo():
 
 @utilidadesBp.route("/api/descargador-paginas-web", methods=["POST"])
 def apiDescargadorPaginasWeb():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         resultado = logic.descargarPaginaWeb(datos.get("url", ""), datos.get("modo", "pagina"))
     except ValueError as error:
@@ -297,7 +304,7 @@ def apiDescargadorPaginasWeb():
 
 @utilidadesBp.route("/api/probador-api", methods=["POST"])
 def apiProbadorApi():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.probarApi(
             datos.get("url", ""),

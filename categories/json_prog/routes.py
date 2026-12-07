@@ -1,4 +1,6 @@
-from flask import Blueprint, jsonify, render_template, request
+from flask import Blueprint, jsonify, render_template
+
+from entrada import leerDatos
 
 from . import logic
 
@@ -66,7 +68,7 @@ def herramienta(toolSlug):
 
 @jsonProgBp.route("/api/formatear", methods=["POST"])
 def apiFormatear():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.formatearJson(datos.get("textoJson", "")))
     except ValueError as error:
@@ -75,13 +77,13 @@ def apiFormatear():
 
 @jsonProgBp.route("/api/validar", methods=["POST"])
 def apiValidar():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     return jsonify(logic.validarJson(datos.get("textoJson", "")))
 
 
 @jsonProgBp.route("/api/minificar", methods=["POST"])
 def apiMinificar():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.minificarJson(datos.get("textoJson", "")))
     except ValueError as error:
@@ -90,7 +92,7 @@ def apiMinificar():
 
 @jsonProgBp.route("/api/beautify-xml", methods=["POST"])
 def apiBeautifyXml():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.beautifyXml(datos.get("textoXml", "")))
     except ValueError as error:
@@ -99,7 +101,7 @@ def apiBeautifyXml():
 
 @jsonProgBp.route("/api/beautify-html", methods=["POST"])
 def apiBeautifyHtml():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.beautifyHtml(datos.get("textoHtml", "")))
     except ValueError as error:
@@ -108,7 +110,7 @@ def apiBeautifyHtml():
 
 @jsonProgBp.route("/api/beautify-css", methods=["POST"])
 def apiBeautifyCss():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.beautifyCss(datos.get("textoCss", "")))
     except ValueError as error:
@@ -117,7 +119,7 @@ def apiBeautifyCss():
 
 @jsonProgBp.route("/api/beautify-js", methods=["POST"])
 def apiBeautifyJs():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.beautifyJavascript(datos.get("textoJs", "")))
     except ValueError as error:
@@ -126,7 +128,7 @@ def apiBeautifyJs():
 
 @jsonProgBp.route("/api/ofuscar-js", methods=["POST"])
 def apiOfuscarJs():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.ofuscarJavascript(datos.get("textoJs", ""), datos.get("tecnica", "charcode")))
     except ValueError as error:

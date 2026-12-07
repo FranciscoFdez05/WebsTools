@@ -1,4 +1,6 @@
-from flask import Blueprint, jsonify, render_template, request
+from flask import Blueprint, jsonify, render_template
+
+from entrada import leerDatos
 
 from . import logic
 
@@ -64,7 +66,7 @@ def herramienta(toolSlug):
 
 @redesBp.route("/api/ip-decimal", methods=["POST"])
 def apiIpDecimal():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         if datos.get("ip"):
             return jsonify(logic.ipADecimal(datos.get("ip")))
@@ -77,7 +79,7 @@ def apiIpDecimal():
 
 @redesBp.route("/api/cidr", methods=["POST"])
 def apiCidr():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.calcularSubred(datos.get("cidr", "")))
     except ValueError as error:
@@ -86,7 +88,7 @@ def apiCidr():
 
 @redesBp.route("/api/subredes", methods=["POST"])
 def apiSubredes():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.calcularSubred(datos.get("cidr", "")))
     except ValueError as error:
@@ -95,13 +97,13 @@ def apiSubredes():
 
 @redesBp.route("/api/validar-ip", methods=["POST"])
 def apiValidarIp():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     return jsonify(logic.validarIp(datos.get("ip", "")))
 
 
 @redesBp.route("/api/wildcard", methods=["POST"])
 def apiWildcard():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.calcularWildcard(datos.get("cidr", "")))
     except ValueError as error:
@@ -115,7 +117,7 @@ def apiMacAleatoria():
 
 @redesBp.route("/api/ipv4-ipv6", methods=["POST"])
 def apiIpv4Ipv6():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         if datos.get("ipv4"):
             return jsonify(logic.ipv4AIpv6(datos.get("ipv4")))

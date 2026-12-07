@@ -1,4 +1,6 @@
-from flask import Blueprint, Response, jsonify, render_template, request
+from flask import Blueprint, Response, jsonify, render_template
+
+from entrada import leerDatos
 
 from . import bip39, logic
 
@@ -112,7 +114,7 @@ def herramienta(toolSlug):
 
 @criptografiaBp.route("/api/generar-rsa", methods=["POST"])
 def apiGenerarRsa():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.generarClaveRsa(datos.get("tamano", 2048)))
     except ValueError as error:
@@ -121,7 +123,7 @@ def apiGenerarRsa():
 
 @criptografiaBp.route("/api/generar-aes", methods=["POST"])
 def apiGenerarAes():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.generarClaveAes(datos.get("tamano", 256)))
     except ValueError as error:
@@ -130,7 +132,7 @@ def apiGenerarAes():
 
 @criptografiaBp.route("/api/aes-cifrar", methods=["POST"])
 def apiAesCifrar():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.cifrarAes(datos.get("texto", ""), datos.get("claveBase64", "")))
     except ValueError as error:
@@ -139,7 +141,7 @@ def apiAesCifrar():
 
 @criptografiaBp.route("/api/aes-descifrar", methods=["POST"])
 def apiAesDescifrar():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.descifrarAes(datos.get("claveBase64", ""), datos.get("nonceBase64", ""), datos.get("textoCifradoBase64", "")))
     except ValueError as error:
@@ -148,7 +150,7 @@ def apiAesDescifrar():
 
 @criptografiaBp.route("/api/rsa-cifrar", methods=["POST"])
 def apiRsaCifrar():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.cifrarRsa(datos.get("texto", ""), datos.get("clavePublicaPem", "")))
     except ValueError as error:
@@ -157,7 +159,7 @@ def apiRsaCifrar():
 
 @criptografiaBp.route("/api/rsa-descifrar", methods=["POST"])
 def apiRsaDescifrar():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.descifrarRsa(datos.get("textoCifradoBase64", ""), datos.get("clavePrivadaPem", "")))
     except ValueError as error:
@@ -166,7 +168,7 @@ def apiRsaDescifrar():
 
 @criptografiaBp.route("/api/generar-hmac", methods=["POST"])
 def apiGenerarHmac():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.generarHmac(datos.get("texto", ""), datos.get("claveSecreta", ""), datos.get("algoritmo", "sha256")))
     except ValueError as error:
@@ -175,7 +177,7 @@ def apiGenerarHmac():
 
 @criptografiaBp.route("/api/jwt-inspector", methods=["POST"])
 def apiJwtInspector():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.inspeccionarJwt(datos.get("token", ""), datos.get("secretoOClavePublica", "")))
     except ValueError as error:
@@ -192,7 +194,7 @@ def _respuestaSinCache(datos: dict) -> Response:
 @criptografiaBp.route("/api/generar-bip39", methods=["POST"])
 def apiGenerarBip39() -> Response | tuple[Response, int]:
     """Genera frases BIP39 con los parametros y la entropia enviados por el cliente."""
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos(conservarTipos=True)
     aportes = {
         "usuario": datos.get("entropiaExtra", ""),
         "navegador": datos.get("entropiaNavegador", ""),
@@ -213,7 +215,7 @@ def apiGenerarBip39() -> Response | tuple[Response, int]:
 @criptografiaBp.route("/api/leer-puntos-bip39", methods=["POST"])
 def apiLeerPuntosBip39() -> Response | tuple[Response, int]:
     """Traduce los numeros de palabra de una rejilla de puntos a su frase BIP39."""
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos(conservarTipos=True)
     try:
         return _respuestaSinCache(bip39.leerPuntos(datos.get("numeros", ""), datos.get("idioma", bip39.IDIOMA_POR_DEFECTO)))
     except ValueError as error:
@@ -233,7 +235,7 @@ def palabrasBip39(idioma: str) -> Response | tuple[Response, int]:
 
 @criptografiaBp.route("/api/generar-certificado", methods=["POST"])
 def apiGenerarCertificado():
-    datos = request.get_json(silent=True) or request.form
+    datos = leerDatos()
     try:
         return jsonify(logic.generarCertificadoAutofirmado(datos.get("nombreComun", ""), datos.get("diasValidez", 365), datos.get("tamanoClave", 2048)))
     except ValueError as error:

@@ -183,7 +183,7 @@ chmod 600 .env
 # ── 6. Puerto ─────────────────────────────────────────────────────────────────
 # config.ini es la unica fuente del puerto, tambien aqui: se lee con la misma capa que la app
 HOST="$(.venv/bin/python -c "import configparser;c=configparser.ConfigParser();c.read('config.ini');print(c.get('server','host',fallback='0.0.0.0'))")"
-PORT="$(.venv/bin/python -c "import configparser;c=configparser.ConfigParser();c.read('config.ini');print(c.getint('server','port',fallback=8500))")"
+PORT="$(.venv/bin/python -c "import configparser;c=configparser.ConfigParser();c.read('config.ini');print(c.getint('server','port',fallback=8580))")"
 
 # ── 7. Servicio de systemd ────────────────────────────────────────────────────
 paso "Registrando el servicio $SERVICIO"

@@ -374,6 +374,38 @@ def test_obtenerUrlDirecta(monkeypatch):
     assert resultado["titulo"] == "Video de prueba"
 
 
+def test_obtenerUrlDirecta_pistas_separadas(monkeypatch):
+    class PistasSeparadas(_YoutubeDlSimulado):
+        def extract_info(self, url, download=False):
+            return {
+                "title": "Sin formato combinado",
+                "format": "299+140",
+                "requested_formats": [
+                    {"url": "https://cdn.example.com/video.mp4"},
+                    {"url": "https://cdn.example.com/audio.m4a"},
+                ],
+            }
+
+    monkeypatch.setattr(logic.yt_dlp, "YoutubeDL", PistasSeparadas)
+    resultado = logic.obtenerUrlDirecta("https://youtu.be/hej5Houejpc", "mejor")
+    assert resultado["pistasSeparadas"] is True
+    assert resultado["urlsDirectas"] == ["https://cdn.example.com/video.mp4", "https://cdn.example.com/audio.m4a"]
+    assert "--input-slave=\"https://cdn.example.com/audio.m4a\"" in resultado["comandoVlc"]
+
+
+def test_obtenerUrlDirecta_formato_con_fallback_a_pistas_separadas(monkeypatch):
+    opcionesUsadas = {}
+
+    class CapturaOpciones(_YoutubeDlSimulado):
+        def __init__(self, opciones):
+            super().__init__(opciones)
+            opcionesUsadas.update(opciones)
+
+    monkeypatch.setattr(logic.yt_dlp, "YoutubeDL", CapturaOpciones)
+    logic.obtenerUrlDirecta("https://youtu.be/hej5Houejpc", "720p")
+    assert "bestvideo[height<=720]+bestaudio" in opcionesUsadas["format"]
+
+
 def test_obtenerUrlDirecta_dominio_no_permitido():
     with pytest.raises(ValueError):
         logic.obtenerUrlDirecta("https://ejemplo-no-permitido.com/video", "mejor")

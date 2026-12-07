@@ -6,12 +6,11 @@ services:
     # arranca, en vez de reconstruir desde el codigo viejo.
     image: webstools:${WEBSTOOLS_VERSION:-latest}
     container_name: webtools
-    ports:
-      # host:contenedor -- PORT viene del entorno (exportado por docker-up.sh
-      # a partir de [server] port en config.ini, unica fuente del puerto).
-      # Fijo (no efimero) y sin especificar IP de host, asi Docker lo publica en 0.0.0.0
-      # (todas las interfaces), accesible desde otros dispositivos de la LAN
-      - "${PORT:-8500}:${PORT:-8500}"
+    # Sin `ports`: a la aplicacion solo se llega a traves de Caddy, que publica los
+    # puertos en el host. Publicarlo tambien aqui seria una segunda puerta en claro
+    # por la que saltarse el proxy (y el limitador recibiria IPs sin pasar por el).
+    expose:
+      - "${PORT:-8580}"
     volumes:
       # El clon del host montado sobre el codigo de la imagen. Sin esto, el "git pull" del
       # boton de actualizar solo tocaria la capa del contenedor: se perderia al recrearlo y
@@ -21,8 +20,23 @@ services:
     environment:
       - FLASK_DEBUG=${FLASK_DEBUG:-0}
       - SECRET_KEY=${SECRET_KEY:?Falta SECRET_KEY, ejecuta ./docker-up.sh en vez de docker compose directamente}
-      - WEBTOOLS_PORT=${PORT:-8500}
+      - WEBTOOLS_PORT=${PORT:-8580}
       - AJUSTES_PASSWORD=${AJUSTES_PASSWORD:-}
+      # Siempre hay un proxy delante (caddy), que pone la IP real del cliente en
+      # X-Forwarded-For. Sin esto el limitador veria a todos los clientes con la IP de
+      # Caddy y compartirian un mismo cupo. Va aqui y no en config.ini porque sin Docker
+      # no hay proxy y confiar en esa cabecera regalaria saltarse el limite.
+      - WEBTOOLS_CONFIAR_X_FORWARDED_FOR=true
+      # API de admin de Caddy dentro de la red de Compose: por donde Ajustes > HTTPS
+      # emite el certificado y enciende o apaga el HTTPS.
+      - CADDY_ADMIN_URL=http://caddy:2019
+      # Puerto HTTPS publicado ahora. El elegido en Ajustes lo exportan docker-up.sh y
+      # docker-update.sh desde data/tls/estado.json; tiene que coincidir con el de caddy.
+      - CADDY_HTTPS_PORT=${CADDY_HTTPS_PORT:-8543}
+      # IP del servidor en la LAN, calculada por docker-up.sh en el host. Dentro del
+      # contenedor solo se ve la red de Compose, y es el nombre que hay que meter en el
+      # certificado para entrar desde el movil. Vacia no rompe nada.
+      - WEBTOOLS_LAN_IP=${WEBTOOLS_LAN_IP:-}
     restart: unless-stopped
     # restart: unless-stopped levanta la app si el proceso muere, pero no si se queda vivo
     # sin responder. Esto no la reinicia -- la politica de reinicio no mira la salud -- pero
@@ -35,3 +49,57 @@ services:
       # gunicorn tarda un momento en atar el puerto: sin esto el primer intento falla
       start_period: 20s
       retries: 3
+
+  # -- Proxy: la puerta de entrada, con o sin HTTPS --------------------------------
+  # Siempre levantado y siempre es el quien publica los puertos. Con el HTTPS apagado
+  # hace de pasarela en claro; al activarlo desde Ajustes, la app le carga por la API
+  # de admin una configuracion con `tls internal` y abre el HTTPS en su propio puerto.
+  # Propio de WebsTools y no compartido con otros stacks: la app carga la configuracion
+  # entera con POST /load, asi que un Caddy compartido perderia los sitios de los demas.
+  caddy:
+    container_name: webtools-caddy
+    image: caddy:2.11.7-alpine@sha256:eb4d35b7452d1ab6171fbdbe8d9275b2301dad6dad92115d91e19fb9b24d510f
+    restart: unless-stopped
+    depends_on:
+      - webtools
+    # --resume recupera la ultima configuracion cargada por la API de admin (guardada en
+    # /config). Sin esto, reiniciar el contenedor volveria al Caddyfile de arranque y el
+    # HTTPS desapareceria hasta que la app volviese a converger.
+    command: caddy run --config /etc/caddy/Caddyfile --adapter caddyfile --resume
+    mem_limit: 256m
+    pids_limit: 100
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      # host:contenedor -- PORT viene del entorno (exportado por docker-up.sh
+      # a partir de [server] port en config.ini, unica fuente del puerto).
+      # Fijo (no efimero) y sin especificar IP de host, asi Docker lo publica en 0.0.0.0
+      # (todas las interfaces), accesible desde otros dispositivos de la LAN
+      #
+      # HTTP, siempre en claro (tambien con el HTTPS activo: es el acceso de rescate si el
+      # certificado deja de valer). El puerto elegido en Ajustes gana al de config.ini.
+      - "${PORT:-8580}:${PORT:-8580}"
+      # HTTPS, en su propio puerto. Antes de activarlo sirve solo una pagina fija con el
+      # certificado ya emitido, para comprobar desde cada aparato que se fia de el.
+      - "${CADDY_HTTPS_PORT:-8543}:${CADDY_HTTPS_PORT:-8543}"
+    environment:
+      - PORT=${PORT:-8580}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # La CA interna y los certificados emitidos. Con un volumen anonimo cada recreacion
+      # generaria una CA nueva y habria que volver a instalarla en el movil y el portatil.
+      - caddy_data:/data
+      # La configuracion cargada en caliente, que es lo que recupera --resume.
+      - caddy_config:/config
+    healthcheck:
+      # Por el puerto HTTP, que nunca pasa a TLS; no por la API de admin, que apunta en el
+      # log cada peticion y escondia los POST /load que importan.
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:$${PORT}/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  caddy_data:
+  caddy_config:

@@ -27,8 +27,18 @@ if [ ! -f .env ] || grep -q '^SECRET_KEY=change-me-generate-a-real-one$' .env; t
     echo "Escrito .env con una SECRET_KEY nueva generada automaticamente."
 fi
 
-PORT=$($PY -c "import configparser;c=configparser.ConfigParser();c.read('config.ini');print(c.getint('server','port',fallback=8500))")
-export PORT
+# Puertos HTTP y HTTPS: los elegidos en Ajustes > HTTPS (data/tls/estado.json) ganan a
+# config.ini. La regla vive en tools/puertos.py, la misma que usa docker-update.sh.
+PUERTOS=$($PY tools/puertos.py)
+PORT=${PUERTOS% *}
+CADDY_HTTPS_PORT=${PUERTOS#* }
+export PORT CADDY_HTTPS_PORT
+
+# IP LAN del servidor: es la que tienen que usar los demas dispositivos de la red. Se
+# pasa al contenedor para que el panel de HTTPS la proponga como nombre del certificado.
+IP=$(hostname -I 2>/dev/null | awk '{print $1}')
+WEBTOOLS_LAN_IP="$IP"
+export WEBTOOLS_LAN_IP
 
 # La imagen se etiqueta con la version del codigo. Sin esto, la primera
 # actualizacion no encontraria imagen anterior a la que volver.
@@ -38,12 +48,11 @@ export WEBSTOOLS_VERSION
 
 docker compose up -d --build "$@"
 
-# IP LAN del servidor: es la que tienen que usar los demas dispositivos de la red.
-IP=$(hostname -I 2>/dev/null | awk '{print $1}')
 [ -n "$IP" ] || IP="<ip-del-servidor>"
 echo ""
 echo "WebsTools levantado. Accesible desde cualquier dispositivo de la LAN en:"
 echo "  http://$IP:$PORT"
+echo "  https://$IP:$CADDY_HTTPS_PORT   (cuando actives el HTTPS en Ajustes > HTTPS)"
 echo ""
-echo "Si no responde desde otro equipo, abre el puerto en el firewall del servidor:"
-echo "  sudo ufw allow $PORT/tcp"
+echo "Si no responde desde otro equipo, abre los puertos en el firewall del servidor:"
+echo "  sudo ufw allow $PORT/tcp && sudo ufw allow $CADDY_HTTPS_PORT/tcp"
