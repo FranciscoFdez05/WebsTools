@@ -133,7 +133,7 @@ function prepararActualizacionDeLaApp() {
             enlace.href = url;
             enlace.target = "_blank";
             enlace.rel = "noopener noreferrer";
-            enlace.textContent = "Ver la release en GitHub";
+            enlace.textContent = "Ver el CHANGELOG en GitHub";
             notas.append(enlace);
         }
         notas.hidden = false;

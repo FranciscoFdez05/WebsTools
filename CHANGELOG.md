@@ -6,7 +6,9 @@ Todos los cambios reseñables de WebsTools. El formato sigue
 
 ## [Unreleased]
 
-HTTPS gestionado desde Ajustes, con Caddy delante (solo Docker).
+## [1.6.0] - 2026-12-07
+
+HTTPS gestionado desde Ajustes, con Caddy delante (solo Docker), y menu de actualizacion nuevo.
 
 ### Anadido
 
@@ -18,13 +20,29 @@ HTTPS gestionado desde Ajustes, con Caddy delante (solo Docker).
 - Puertos HTTP y HTTPS configurables desde Ajustes; se aplican al recrear los contenedores
   (`docker-up.sh`, `docker-update.sh` o la actualizacion completa). `tools/puertos.py` reune la
   regla de prioridad.
+- **Ventana "Actualizar WebsTools"**: desde el popup de la version, "Actualizar ahora" abre una
+  ventana con la version instalada y la publicada, **que trae** (las secciones del CHANGELOG
+  posteriores a la instalada), el progreso de la actualizacion completa con el tiempo
+  transcurrido y un boton para recargar la pagina cuando termina.
+- Punto de aviso sobre la version de la cabecera cuando hay una publicada mas nueva.
+- `[actualizaciones] rama` y `cacheSegundos` en `config.ini`.
 
 ### Cambiado
+
+- La version publicada se lee del `version.py` de la rama configurada (por defecto `main`) en
+  vez de la ultima release de GitHub. Es lo que trae de verdad la actualizacion (`git pull`) y ya
+  no hace falta crear una release a mano. La respuesta se guarda en `data/tmp/` una hora (cinco
+  minutos si fallo); "Comprobar versiones" salta esa cache.
 
 - Puertos por defecto: `8580` para HTTP (antes `8500`) y `8543` para HTTPS. **Al actualizar,
   entra por el puerto nuevo** y abre los dos en el firewall.
 - El contenedor `webtools` ya no publica puertos: se entra siempre por Caddy, y la app confia en
   el `X-Forwarded-For` que pone el proxy para que el limitador cuente por cliente.
+
+### Corregido
+
+- El popup de la version decia "El repositorio todavia no tiene ninguna release publicada" y no
+  dejaba actualizar: el repositorio publica etiquetas, no releases, y GitHub respondia 404.
 
 ## [1.5.0] - 2026-11-05
 

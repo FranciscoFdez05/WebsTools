@@ -1,6 +1,5 @@
 import json
 import time
-import urllib.error
 from datetime import datetime
 
 import pytest
@@ -9,30 +8,22 @@ import actualizador
 from version import VERSION
 
 
-class RespuestaFalsa:
-    """Sustituto de lo que devuelve urlopen: solo hace falta que json.load lo pueda leer."""
+class ConsultorFalso:
+    """Sustituto de ConsultorVersionRemota: devuelve lo que se le diga y apunta si se forzo."""
 
-    def __init__(self, contenido):
-        self._contenido = json.dumps(contenido)
+    def __init__(self, **respuesta):
+        self.respuesta = {"publicada": None, "error": None, "novedades": [], "comprobado": None, **respuesta}
+        self.forzado = None
 
-    def read(self):
-        return self._contenido.encode()
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *args):
-        return False
+    def consultar(self, forzar=False):
+        self.forzado = forzar
+        return self.respuesta
 
 
 @pytest.fixture
 def repoActualizable(monkeypatch):
     monkeypatch.setattr(actualizador, "estadoRepositorio", lambda: {"puedeAplicar": True, "motivo": "", "rama": "main"})
     monkeypatch.setattr(actualizador.Config, "permitirAplicarActualizacion", True)
-
-
-def simularRelease(monkeypatch, **campos):
-    monkeypatch.setattr(actualizador.urllib.request, "urlopen", lambda *a, **k: RespuestaFalsa(campos))
 
 
 @pytest.mark.parametrize(
@@ -51,64 +42,63 @@ def test_esMasNueva(remota, instalada, esperado):
     assert actualizador.esMasNueva(remota, instalada) is esperado
 
 
-def test_comprobarActualizacion_detectaVersionNueva(monkeypatch, repoActualizable):
-    simularRelease(
-        monkeypatch,
-        tag_name="v99.0.0",
-        html_url="https://github.com/ejemplo/repo/releases/tag/v99.0.0",
-        published_at="2026-01-15T10:00:00Z",
-        body="  Novedades  ",
-    )
+def test_comprobarActualizacion_detectaVersionNueva(repoActualizable):
+    novedades = [{"version": "99.0.0", "fecha": "2026-01-15", "texto": "- Novedades"}]
+    consultor = ConsultorFalso(publicada="99.0.0", novedades=novedades, comprobado="2026-01-15T10:00:00")
 
-    info = actualizador.comprobarActualizacion()
+    info = actualizador.comprobarActualizacion(consultor=consultor)
 
     assert info["versionInstalada"] == VERSION
     assert info["versionDisponible"] == "99.0.0"
     assert info["hayActualizacion"] is True
     assert info["publicada"] == "2026-01-15"
-    assert info["notas"] == "Novedades"
+    assert info["novedades"] == novedades
+    assert "## v99.0.0 - 2026-01-15" in info["notas"]
     assert info["puedeAplicar"] is True
     assert info["error"] is None
+    assert consultor.forzado is False
 
 
-def test_comprobarActualizacion_versionAlDia(monkeypatch, repoActualizable):
-    simularRelease(monkeypatch, tag_name=f"v{VERSION}")
+def test_comprobarActualizacion_pasaElForzado(repoActualizable):
+    consultor = ConsultorFalso(publicada=VERSION)
 
-    info = actualizador.comprobarActualizacion()
+    actualizador.comprobarActualizacion(forzar=True, consultor=consultor)
+
+    assert consultor.forzado is True
+
+
+def test_comprobarActualizacion_versionAlDia(repoActualizable):
+    info = actualizador.comprobarActualizacion(consultor=ConsultorFalso(publicada=VERSION))
 
     assert info["hayActualizacion"] is False
     assert info["versionDisponible"] == VERSION
+    assert info["notas"] == ""
 
 
-def test_comprobarActualizacion_repoSinReleases(monkeypatch, repoActualizable):
-    def sin404(*args, **kwargs):
-        raise urllib.error.HTTPError("url", 404, "Not Found", {}, None)
+def test_comprobarActualizacion_sinVersionPublicada(repoActualizable):
+    consultor = ConsultorFalso(error="GitHub no encuentra el repositorio o la rama configurados.")
 
-    monkeypatch.setattr(actualizador.urllib.request, "urlopen", sin404)
-    info = actualizador.comprobarActualizacion()
+    info = actualizador.comprobarActualizacion(consultor=consultor)
 
-    # un repo sin releases no es un fallo del que alarmar, pero tampoco hay actualizacion
     assert info["hayActualizacion"] is False
-    assert "no tiene ninguna release" in info["error"]
-
-
-def test_comprobarActualizacion_githubCaido(monkeypatch, repoActualizable):
-    def reventar(*args, **kwargs):
-        raise TimeoutError("timed out")
-
-    monkeypatch.setattr(actualizador.urllib.request, "urlopen", reventar)
-    info = actualizador.comprobarActualizacion()
-
-    assert info["error"].startswith("No se pudo consultar GitHub")
+    assert info["versionDisponible"] is None
+    assert "no encuentra" in info["error"]
     assert info["versionInstalada"] == VERSION
+
+
+def test_comprobarActualizacion_errorConVersionConocida(repoActualizable):
+    # un corte de red no borra lo que ya se sabia: sigue habiendo version nueva
+    info = actualizador.comprobarActualizacion(consultor=ConsultorFalso(publicada="99.0.0", error="sin red"))
+
+    assert info["hayActualizacion"] is True
+    assert info["error"] == "sin red"
 
 
 def test_comprobarActualizacion_aplicarDesactivadoEnConfig(monkeypatch):
     monkeypatch.setattr(actualizador, "estadoRepositorio", lambda: {"puedeAplicar": True, "motivo": "", "rama": "main"})
     monkeypatch.setattr(actualizador.Config, "permitirAplicarActualizacion", False)
-    simularRelease(monkeypatch, tag_name="v99.0.0")
 
-    info = actualizador.comprobarActualizacion()
+    info = actualizador.comprobarActualizacion(consultor=ConsultorFalso(publicada="99.0.0"))
 
     assert info["hayActualizacion"] is True
     assert info["puedeAplicar"] is False

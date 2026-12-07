@@ -265,7 +265,8 @@ def createApp():
     @app.route("/api/ajustes/version")
     @limiter.limit("10 per minute")
     def apiVersion():
-        return jsonify(comprobarActualizacion())
+        # ?forzar=1 lo manda "Comprobar versiones": salta la cache de version_remota
+        return jsonify(comprobarActualizacion(forzar=request.args.get("forzar") == "1"))
 
     # traer y ejecutar codigo nuevo es lo mas sensible que hace la app: limite muy estricto
     @app.route("/api/ajustes/actualizar-app", methods=["POST"])

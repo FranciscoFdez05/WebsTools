@@ -3,7 +3,7 @@
 ---
 
 [![CI](https://github.com/FranciscoFdez05/WebsTools/actions/workflows/ci.yml/badge.svg)](https://github.com/FranciscoFdez05/WebsTools/actions/workflows/ci.yml)
-[![versión](https://img.shields.io/badge/versi%C3%B3n-1.5.0-blue)](https://github.com/FranciscoFdez05/WebsTools/releases)
+[![versión](https://img.shields.io/badge/versi%C3%B3n-1.6.0-blue)](https://github.com/FranciscoFdez05/WebsTools/releases)
 [![python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue)](https://www.python.org/)
 [![licencia](https://img.shields.io/badge/licencia-MIT-green)](LICENSE)
 
@@ -162,14 +162,15 @@ dispositivo de la LAN, sin instalar nada en los clientes.
 - ⚙️ **Configuracion centralizada** — puerto, limites de subida y timeouts en un unico `config.ini`.
 - 🔄 **Ajustes con recarga de herramientas** — desde `/ajustes` (icono ⚙️ de la cabecera) se
   relee el catalogo de herramientas desde disco sin reiniciar el servidor.
-- ⬆️ **Actualizacion desde la propia web** — `/ajustes` compara la version instalada con la
-  ultima release publicada en GitHub y, si hay una nueva, la trae con un `git pull` sin
-  entrar por SSH al servidor.
+- ⬆️ **Actualizacion desde la propia web** — la version de la cabecera abre un menu que compara
+  la instalada con la publicada en la rama de GitHub; "Actualizar ahora" abre una ventana con
+  lo que trae la version nueva (sacado del CHANGELOG) y el progreso de la actualizacion, sin
+  entrar por SSH al servidor. `/ajustes` ofrece lo mismo con mas detalle.
 - 🕘 **Herramientas recientes** — la pantalla principal recuerda las ultimas seis que has
   abierto y las deja a un clic. Se guardan en tu navegador, no en el servidor, asi que cada
   dispositivo tiene las suyas.
-- 🔔 **Aviso de version nueva** — si hay una release mas reciente aparece un indicador en la
-  cabecera de cualquier pagina, sin tener que entrar a mirar en ajustes.
+- 🔔 **Aviso de version nueva** — si hay una version publicada mas reciente aparece un
+  indicador en la cabecera de cualquier pagina, sin tener que entrar a mirar en ajustes.
 - 🔑 **Ajustes con contrasena opcional** — `ajustesPassword` protege la pantalla de ajustes y
   sus acciones, que son las que pueden cambiar el codigo que ejecuta el servidor.
 - 🔁 **Reinicio automatico y healthcheck** — el contenedor usa `restart: unless-stopped` y
@@ -365,7 +366,7 @@ Por el camino resuelve lo que hacia incomoda la actualizacion a mano:
 Con `--sin-pull` reconstruye y comprueba sin descargar nada, util para aplicar un cambio local.
 
 **Desde la web** hay ademas dos atajos en `/ajustes` (icono ⚙️), que compara la version
-instalada con la ultima release publicada y, si hay una nueva, muestra:
+instalada con la publicada en la rama de GitHub y, si hay una nueva, muestra:
 
 - **Traer cambios ahora**: hace el `git pull` sin entrar por SSH. Rapido, pero solo trae
   codigo — no reconstruye la imagen ni reinicia nada, asi que si la version nueva trae una
@@ -517,7 +518,9 @@ los definas a mano en `.env` ni en `docker-compose.yml`. Con `install.sh` el pue
 | `[osint] geolocalizacionUrl` | Servicio de geolocalizacion por IP |
 | `[osint] sherlockSitiosUrl` | De donde refresca Buscar Usuario la lista de sitios de Sherlock (una vez al dia). Vacia = usar solo la copia del repositorio |
 | `[proxy] confiarXForwardedFor` | Usar `X-Forwarded-For` como IP real del cliente. Ponlo en `true` **solo** si hay un proxy inverso delante; si no, cualquiera puede falsear la cabecera y saltarse el rate limit. Por eso viene en `false` |
-| `[actualizaciones] repoGithub` | Repositorio con cuya ultima release se compara la version instalada |
+| `[actualizaciones] repoGithub` | Repositorio con el que se compara la version instalada |
+| `[actualizaciones] rama` | Rama de la que se lee `version.py` (y el CHANGELOG para "Que trae"). Debe ser la misma que sigue el servidor con `git pull`. Por defecto `main` |
+| `[actualizaciones] cacheSegundos` | Cuanto se recuerda la respuesta de GitHub. La API sin token admite 60 consultas por hora; "Comprobar versiones" salta la cache |
 | `[actualizaciones] timeoutSegundos` | Timeout de la consulta a la API de GitHub |
 | `[actualizaciones] permitirAplicar` | Deja que el boton de Ajustes traiga la version nueva con `git pull`. En `false` solo avisa |
 
@@ -579,14 +582,16 @@ Para publicar:
    git push origin main --follow-tags
    ```
 
-5. Crea la **release** en GitHub, que es lo que la app consulta:
+5. Opcional: crea la **release** en GitHub para que quede en la pagina del repositorio:
 
    ```bash
    gh release create v1.3.0 --title "WebsTools 1.3.0" --notes-file CHANGELOG.md
    ```
 
-> ⚠️ La app compara contra **releases publicadas**, no contra etiquetas. Una etiqueta sin
-> release no hace que nadie vea la actualizacion.
+> ℹ️ La app no consulta releases ni etiquetas: lee `version.py` de la rama configurada
+> (`[actualizaciones] rama`). En cuanto el commit con la version nueva esta en `main`, los
+> servidores la ven (como mucho tras `cacheSegundos`, o al pulsar "Comprobar versiones").
+> Las novedades de "Que trae" salen de las secciones `## [x.y.z]` del CHANGELOG.
 
 La CI comprueba en cada etiqueta que el numero de la etiqueta, el de `version.py` y el del
 badge coinciden, para que no se publique una release cuyo numero no sea el que la aplicacion

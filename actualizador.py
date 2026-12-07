@@ -1,7 +1,7 @@
 """Comprobacion y aplicacion de actualizaciones de WebsTools desde GitHub.
 
-La comprobacion pregunta a la API de GitHub por la ultima release publicada del repositorio
-y la compara con la version local de version.py. Aplicarla es un "git pull --ff-only" sobre
+La comprobacion lee el version.py de la rama configurada en GitHub (ver version_remota.py)
+y lo compara con la version local. Aplicarla es un "git pull --ff-only" sobre
 el propio arbol de trabajo desde el que corre la app: por eso solo funciona si el despliegue
 es un clon de git (en Docker, con el repo montado en /app, ver docker-compose.yml; con
 install.sh, el propio clon desde el que corre el servicio) y nunca acepta remoto ni rama de
@@ -13,11 +13,10 @@ import re
 import shutil
 import subprocess
 import time
-import urllib.error
-import urllib.request
 from datetime import datetime
 from pathlib import Path
 
+import version_remota
 from catalogo import recargarHerramientas
 from config import Config
 from version import VERSION
@@ -118,60 +117,50 @@ def estadoRepositorio():
     return {"puedeAplicar": True, "motivo": "", "rama": rama}
 
 
-def _pedirUltimaRelease():
-    url = f"https://api.github.com/repos/{Config.repoGithub}/releases/latest"
-    peticion = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": f"WebsTools/{VERSION}",
-            "Accept": "application/vnd.github+json",
-        },
-    )
-    with urllib.request.urlopen(peticion, timeout=Config.actualizacionesTimeoutSegundos) as respuesta:
-        return json.load(respuesta)
+def _notasComoTexto(novedades):
+    # /ajustes pinta las notas como un bloque de texto: se unen las secciones nuevas
+    partes = []
+    for novedad in novedades:
+        fecha = f" - {novedad['fecha']}" if novedad.get("fecha") else ""
+        partes.append(f"## v{novedad['version']}{fecha}\n{novedad['texto']}")
+    return "\n\n".join(partes)[:MAX_CARACTERES_NOTAS]
 
 
-def comprobarActualizacion():
-    """Compara la version instalada con la ultima release publicada en GitHub."""
+def comprobarActualizacion(forzar=False, consultor=None):
+    """Compara la version instalada con la declarada en version.py de la rama de GitHub.
+
+    Args:
+        forzar: Saltar la cache de la consulta (boton "Comprobar versiones").
+        consultor: ConsultorVersionRemota a usar; inyectable para los tests.
+
+    Returns:
+        Diccionario con la version instalada y la publicada, si hay actualizacion, las
+        novedades del CHANGELOG, si se puede aplicar desde aqui y el error de la consulta.
+    """
     estado = estadoRepositorio()
+    remota = (consultor or version_remota.consultorPorDefecto).consultar(forzar=forzar)
+    publicada = remota.get("publicada")
+    novedades = remota.get("novedades") or []
+
     resultado = {
         "versionInstalada": VERSION,
-        "versionDisponible": None,
-        "hayActualizacion": False,
-        "url": f"https://github.com/{Config.repoGithub}/releases",
-        "publicada": None,
-        "notas": "",
+        "versionDisponible": publicada,
+        "hayActualizacion": esMasNueva(publicada, VERSION) if publicada else False,
+        "url": f"https://github.com/{Config.repoGithub}/blob/{Config.ramaGithub}/CHANGELOG.md",
+        "publicada": novedades[0].get("fecha") if novedades else None,
+        "notas": _notasComoTexto(novedades),
+        "novedades": novedades,
+        "comprobado": remota.get("comprobado"),
         "puedeAplicar": estado["puedeAplicar"] and Config.permitirAplicarActualizacion,
         "motivoNoAplicar": estado["motivo"],
         "rama": estado["rama"],
-        "error": None,
+        "error": remota.get("error"),
     }
 
     if estado["puedeAplicar"] and not Config.permitirAplicarActualizacion:
         resultado["motivoNoAplicar"] = (
             "Aplicar actualizaciones esta desactivado en config.ini ([actualizaciones] permitirAplicar)."
         )
-
-    try:
-        release = _pedirUltimaRelease()
-    except urllib.error.HTTPError as error:
-        # 404 es el caso normal de un repo sin releases todavia, no un fallo del que alarmar
-        resultado["error"] = (
-            "El repositorio todavia no tiene ninguna release publicada."
-            if error.code == 404
-            else f"GitHub respondio {error.code} al consultar la ultima release."
-        )
-        return resultado
-    except Exception as error:
-        resultado["error"] = f"No se pudo consultar GitHub: {type(error).__name__}: {error}"
-        return resultado
-
-    etiqueta = release.get("tag_name") or release.get("name") or ""
-    resultado["versionDisponible"] = etiqueta.lstrip("vV") or None
-    resultado["hayActualizacion"] = esMasNueva(resultado["versionDisponible"], VERSION)
-    resultado["url"] = release.get("html_url") or resultado["url"]
-    resultado["publicada"] = (release.get("published_at") or "")[:10] or None
-    resultado["notas"] = (release.get("body") or "").strip()[:MAX_CARACTERES_NOTAS]
     return resultado
 
 

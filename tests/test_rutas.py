@@ -189,7 +189,7 @@ def test_consultarLaVersionNoPidePassword(cliente, monkeypatch):
     import app as modulo
 
     monkeypatch.setattr(Config, "ajustesPassword", "secreta")
-    monkeypatch.setattr(modulo, "comprobarActualizacion", lambda: {"versionInstalada": "1.0.0"})
+    monkeypatch.setattr(modulo, "comprobarActualizacion", lambda forzar=False: {"versionInstalada": "1.0.0"})
 
     assert cliente.get("/api/ajustes/version").status_code == 200
 
@@ -241,3 +241,15 @@ def test_paginaDeHerramientaLlevaLosDatosDeRecientes(cliente):
 
     assert 'id="datosHerramienta"' in html
     assert 'data-categoria="Redes"' in html
+
+
+def test_consultarLaVersionForzadaSaltaLaCache(cliente, monkeypatch):
+    import app as modulo
+
+    llamadas = []
+    monkeypatch.setattr(modulo, "comprobarActualizacion", lambda forzar=False: llamadas.append(forzar) or {})
+
+    cliente.get("/api/ajustes/version")
+    cliente.get("/api/ajustes/version?forzar=1")
+
+    assert llamadas == [False, True]

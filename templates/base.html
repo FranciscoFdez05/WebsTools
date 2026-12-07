@@ -12,18 +12,21 @@
             <a href="{{ url_for('index') }}" class="logo">WebTools</a>
             <div class="contenedorVersion">
                 <button type="button" class="versionCabecera" id="botonVersion" title="Ver version y actualizar"
-                        aria-haspopup="dialog" aria-expanded="false">v{{ version }}</button>
+                        aria-haspopup="dialog" aria-expanded="false" aria-controls="popupVersion">v{{ version }}</button>
+                <!-- popup de la version: lo maneja static/js/actualizacion.js. "Actualizar ahora" no
+                     actualiza directamente: abre #ventanaActualizacion, donde se ve que trae antes de pulsar -->
                 <div class="popupVersion" id="popupVersion" role="dialog" aria-label="Version de WebsTools" hidden
-                     data-api-url="{{ url_for('apiVersion') }}"
-                     data-actualizar-url="{{ url_for('apiActualizarAppCompleta') }}"
-                     data-estado-url="{{ url_for('apiActualizacionEstado') }}">
+                     data-api-url="{{ url_for('apiVersion') }}">
                     <h2 class="tituloPopupVersion">WebsTools</h2>
                     <p class="filaPopupVersion">Version instalada: <strong>v{{ version }}</strong></p>
                     <p class="filaPopupVersion">Ultima publicada: <strong id="popupVersionUltima">-</strong>
                         <span class="etiquetaVersion" id="popupVersionEtiqueta" hidden></span></p>
+                    <p class="avisoPopupVersion" id="popupVersionAviso" hidden></p>
+                    <div class="accionesPopupVersion">
+                        <button type="button" class="botonSecundario botonSecundario--pequeno" id="popupVersionComprobar">Comprobar versiones</button>
+                        <button type="button" class="botonAccion botonAccion--pequeno" id="popupVersionActualizar" hidden>Actualizar ahora</button>
+                    </div>
                     <p class="estadoPopupVersion" id="popupVersionEstado"></p>
-                    <button type="button" class="botonAccion botonPopupVersion" id="popupVersionActualizar" hidden>Actualizar ahora</button>
-                    <button type="button" class="botonSecundario botonPopupVersion" id="popupVersionComprobar">Comprobar versiones</button>
                 </div>
             </div>
         </div>
@@ -43,6 +46,53 @@
     <footer class="pie">
         <a href="https://github.com/FranciscoFdez05" target="_blank" rel="noopener noreferrer">github.com/FranciscoFdez05</a>
     </footer>
+
+    <!-- ventana de actualizacion: version instalada -> publicada, que trae (CHANGELOG de la rama)
+         y como va la instalacion que hace el vigilante del host, todo a la vista a la vez -->
+    <div class="fondoVentana" id="ventanaActualizacion" hidden
+         data-api-url="{{ url_for('apiVersion') }}"
+         data-actualizar-url="{{ url_for('apiActualizarAppCompleta') }}"
+         data-estado-url="{{ url_for('apiActualizacionEstado') }}"
+         data-salud-url="{{ url_for('healthz') }}">
+        <div class="ventanaActualizacion" role="dialog" aria-modal="true" aria-labelledby="tituloVentanaActualizacion">
+            <div class="cabeceraVentana">
+                <h2 class="tituloVentana" id="tituloVentanaActualizacion">Actualizar WebsTools</h2>
+                <button type="button" class="cerrarVentana" id="ventanaActualizacionX" aria-label="Cerrar">&times;</button>
+            </div>
+
+            <div class="versionesActualizacion">
+                <div class="cajaVersion"><span>Instalada</span><strong id="ventanaVersionInstalada">v{{ version }}</strong></div>
+                <svg class="flechaVersion" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <div class="cajaVersion"><span>Publicada</span><strong id="ventanaVersionPublicada">-</strong></div>
+            </div>
+            <p class="resumenActualizacion" id="ventanaResumen"></p>
+
+            <div class="progresoActualizacion" id="ventanaProgreso" hidden>
+                <div class="barraProgreso" role="progressbar" aria-label="Actualizacion en curso"><div class="rellenoProgreso"></div></div>
+                <div class="filaProgreso">
+                    <span id="ventanaFase"></span>
+                    <span class="tiempoProgreso" id="ventanaTiempo"></span>
+                </div>
+            </div>
+
+            <p class="avisoVentana" id="ventanaAviso" hidden></p>
+
+            <div class="cajaNovedades" id="ventanaNovedadesCaja" hidden>
+                <h3 class="tituloNovedades">Que trae</h3>
+                <div class="novedades" id="ventanaNovedades"></div>
+            </div>
+
+            <p class="notaVentana">La actualizacion la hace el vigilante del servidor: trae los cambios, reconstruye,
+                reinicia y vuelve atras si la version nueva no arranca. Durante un par de minutos la web no responde.</p>
+
+            <div class="accionesVentana">
+                <button type="button" class="botonSecundario" id="ventanaCerrar">Cerrar</button>
+                <button type="button" class="botonSecundario" id="ventanaComprobar">Comprobar otra vez</button>
+                <button type="button" class="botonAccion" id="ventanaActualizar">Actualizar</button>
+                <button type="button" class="botonAccion" id="ventanaRecargar" hidden>Recargar la pagina</button>
+            </div>
+        </div>
+    </div>
 
     <script src="{{ url_for('static', filename='js/reloj.js') }}"></script>
     <script src="{{ url_for('static', filename='js/actualizacion.js') }}"></script>
