@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_tarjeta_herramienta.html" import tarjetaHerramienta %}
 
 {% block title %}{{ categoriaNombre }} - WebTools{% endblock %}
 
@@ -22,12 +23,9 @@
 {% if tools %}
 <div class="cuadriculaHerramientas" id="cuadriculaHerramientas">
     {% for toolSlug, tool in tools.items() %}
-    <a class="botonHerramienta"
-       data-buscable="{{ tool.nombre }} {{ tool.descripcion }} {{ toolSlug }}"
-       href="{{ url_for(categoriaSlug.replace('-', '_') ~ '.herramienta', toolSlug=toolSlug) }}">
-        <h3>{{ tool.nombre }}</h3>
-        <p>{{ tool.descripcion }}</p>
-    </a>
+    {{ tarjetaHerramienta(tool,
+                          url_for(categoriaSlug.replace('-', '_') ~ '.herramienta', toolSlug=toolSlug),
+                          tool.nombre ~ ' ' ~ tool.descripcion ~ ' ' ~ (tool.detalle or '') ~ ' ' ~ toolSlug) }}
     {% endfor %}
 </div>
 <p class="mensajeVacio" id="sinResultadosCategoria" hidden>Ninguna herramienta coincide con el filtro.</p>
@@ -38,4 +36,5 @@
 
 {% block scripts %}
 <script src="{{ urlEstatico('js/buscador.js') }}"></script>
+<script src="{{ urlEstatico('js/tarjetas.js') }}"></script>
 {% endblock %}

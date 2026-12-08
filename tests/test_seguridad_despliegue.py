@@ -104,10 +104,11 @@ def test_sec06_getCrossSiteNoSeBloquea(cliente):
 # --- SEC-06: Ajustes sin contrasena solo desde la propia maquina ----------------------------
 
 def test_sec06_ajustesSinPasswordDesdeLaRedRechazado(cliente, monkeypatch):
+    # ya no es un 403 seco: lleva a crear la contrasena, que exige el codigo del log
     monkeypatch.setattr(Config, "ajustesPassword", "")
     respuesta = cliente.get("/ajustes", environ_base={"REMOTE_ADDR": "192.168.1.20"})
-    assert respuesta.status_code == 403
-    assert "AJUSTES_PASSWORD" in respuesta.get_data(as_text=True)
+    assert respuesta.status_code == 302
+    assert "/ajustes/acceso" in respuesta.headers["Location"]
 
 
 def test_sec06_apiAjustesSinPasswordDesdeLaRedDevuelveJson(cliente, monkeypatch):
@@ -125,7 +126,7 @@ def test_sec06_ajustesSinPasswordDesdeLocalhostPermitido(cliente, monkeypatch):
 def test_sec06_ajustesConPasswordDesdeLaRed(cliente, monkeypatch):
     monkeypatch.setattr(Config, "ajustesPassword", "secreta")
     remoto = {"REMOTE_ADDR": "192.168.1.20"}
-    assert cliente.get("/ajustes", environ_base=remoto).status_code == 401
+    assert cliente.get("/ajustes", environ_base=remoto).status_code == 302
     assert cliente.get("/ajustes", environ_base=remoto, headers=_basic("secreta")).status_code == 200
 
 
@@ -175,7 +176,7 @@ def gestor(monkeypatch):
 def test_sec08_listadoNoPublicaIps(cliente, gestor):
     gestor.iniciar("ajeno", "mejor", "192.168.1.77", [{"url": "https://cdn/v.mp4"}])
     gestor.iniciar("propio", "mejor", "127.0.0.1", [{"url": "https://cdn/v.mp4"}])
-    streams = cliente.get("/utilidades/streams-vlc").get_json()["streams"]
+    streams = cliente.get("/descargas/streams-vlc").get_json()["streams"]
     assert all("ipCliente" not in stream for stream in streams)
     assert {stream["titulo"]: stream["propio"] for stream in streams} == {"ajeno": False, "propio": True}
 
@@ -183,14 +184,14 @@ def test_sec08_listadoNoPublicaIps(cliente, gestor):
 def test_sec08_noSePuedeFinalizarElStreamDeOtroEquipo(cliente, gestor, monkeypatch):
     monkeypatch.setattr(Config, "ajustesPassword", "")
     stream = gestor.iniciar("ajeno", "mejor", "192.168.1.77", [{"url": "https://cdn/v.mp4"}])
-    respuesta = cliente.post(f"/utilidades/api/streams-vlc/{stream.id}/finalizar", environ_base={"REMOTE_ADDR": "192.168.1.20"})
+    respuesta = cliente.post(f"/descargas/api/streams-vlc/{stream.id}/finalizar", environ_base={"REMOTE_ADDR": "192.168.1.20"})
     assert respuesta.status_code == 403
     assert gestor.ipDe(stream.id) == "192.168.1.77"
 
 
 def test_sec08_elPropioEquipoFinalizaSuStream(cliente, gestor):
     stream = gestor.iniciar("propio", "mejor", "192.168.1.20", [{"url": "https://cdn/v.mp4"}])
-    respuesta = cliente.post(f"/utilidades/api/streams-vlc/{stream.id}/finalizar", environ_base={"REMOTE_ADDR": "192.168.1.20"})
+    respuesta = cliente.post(f"/descargas/api/streams-vlc/{stream.id}/finalizar", environ_base={"REMOTE_ADDR": "192.168.1.20"})
     assert respuesta.status_code == 200
 
 
@@ -198,7 +199,7 @@ def test_sec08_conPasswordDeAjustesSeFinalizaCualquiera(cliente, gestor, monkeyp
     monkeypatch.setattr(Config, "ajustesPassword", "secreta")
     stream = gestor.iniciar("ajeno", "mejor", "192.168.1.77", [{"url": "https://cdn/v.mp4"}])
     respuesta = cliente.post(
-        f"/utilidades/api/streams-vlc/{stream.id}/finalizar", environ_base={"REMOTE_ADDR": "192.168.1.20"}, headers=_basic("secreta"),
+        f"/descargas/api/streams-vlc/{stream.id}/finalizar", environ_base={"REMOTE_ADDR": "192.168.1.20"}, headers=_basic("secreta"),
     )
     assert respuesta.status_code == 200
 
@@ -208,7 +209,7 @@ def test_sec08_conCupoLlenoNoSeExtraeElVideo(cliente, gestor, monkeypatch):
     monkeypatch.setattr(logicUtilidades, "extraerInfoVideo", lambda *argumentos, **claves: llamadas.append(argumentos))
     gestor.iniciar("a", "mejor", "ip", [{"url": "https://cdn/v.mp4"}])
     gestor.iniciar("b", "mejor", "ip", [{"url": "https://cdn/v.mp4"}])
-    respuesta = cliente.get("/utilidades/vlc?url=https://youtu.be/abc")
+    respuesta = cliente.get("/descargas/vlc?url=https://youtu.be/abc")
     assert respuesta.status_code == 503
     assert llamadas == []
 

@@ -10,11 +10,25 @@ TOOLS = {
     "whois": {
         "nombre": "WHOIS",
         "descripcion": "Consulta los datos de registro publico de un dominio",
+        "detalle": "Consulta el registro publico de un dominio: registrador, fechas de alta y caducidad, servidores de nombres y estado.",
+        "casosUso": [
+            "Saber cuando caduca un dominio",
+            "Investigar quien esta detras de un dominio sospechoso",
+            "Verificar los datos de tu propio dominio",
+        ],
+        "icono": '<rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="11" r="2"/><path d="M5 16c.5-1.5 1.6-2.2 3-2.2s2.5.7 3 2.2M14 10h5M14 13h4"/>',
         "campos": [{"nombre": "dominio", "tipo": "text", "etiqueta": "Dominio (ej. example.com)"}],
     },
     "dns-lookup": {
         "nombre": "DNS Lookup",
         "descripcion": "Consulta registros DNS de un dominio",
+        "detalle": "Consulta los registros DNS de un dominio (A, AAAA, MX, TXT, NS, CNAME y otros).",
+        "casosUso": [
+            "Comprobar a donde apunta un dominio",
+            "Revisar los servidores de correo de un dominio",
+            "Verificar registros TXT de validacion",
+        ],
+        "icono": '<rect x="3" y="3" width="18" height="5" rx="1"/><rect x="3" y="10" width="18" height="5" rx="1"/><path d="M6 5.5h.01M6 12.5h.01M5 19h7"/><circle cx="16" cy="18.5" r="2.5"/><path d="M17.8 20.3L20 22.5"/>',
         "campos": [
             {"nombre": "dominio", "tipo": "text", "etiqueta": "Dominio"},
             {"nombre": "tipoRegistro", "tipo": "select", "etiqueta": "Tipo de registro", "opciones": list(logic.TIPOS_REGISTRO_SOPORTADOS)},
@@ -23,21 +37,49 @@ TOOLS = {
     "reverse-dns": {
         "nombre": "Reverse DNS",
         "descripcion": "Obtiene el nombre de host asociado a una IP",
+        "detalle": "Busca el nombre de host asociado a una IP (registro PTR).",
+        "casosUso": [
+            "Identificar a quien pertenece una IP de tus logs",
+            "Verificar la configuracion de un servidor de correo",
+            "Descubrir hosts dentro de un rango",
+        ],
+        "icono": '<path d="M19.5 9A8 8 0 0 0 5 6.5M4.5 15a8 8 0 0 0 14.5 2.5"/><path d="M5 3v3.5h3.5M19 21v-3.5h-3.5"/><path d="M8.5 12h7"/>',
         "campos": [{"nombre": "ip", "tipo": "text", "etiqueta": "Direccion IP"}],
     },
     "geolocalizacion": {
         "nombre": "Geolocalizacion IP",
         "descripcion": "Obtiene la ubicacion aproximada de una direccion IP",
+        "detalle": "Consulta un servicio de geolocalizacion para obtener la ubicacion aproximada de una IP: pais, region, ciudad, coordenadas y proveedor.",
+        "casosUso": [
+            "Saber desde donde se conecta una IP de tus logs",
+            "Detectar accesos desde paises inesperados",
+            "Enriquecer informes de incidentes",
+        ],
+        "icono": '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
         "campos": [{"nombre": "ip", "tipo": "text", "etiqueta": "Direccion IP"}],
     },
     "spf": {
         "nombre": "Comprobar SPF",
         "descripcion": "Comprueba si un dominio tiene un registro SPF publicado",
+        "detalle": "Consulta el registro SPF de un dominio, que dice que servidores estan autorizados a enviar correo en su nombre.",
+        "casosUso": [
+            "Configurar el envio de correo de un dominio",
+            "Diagnosticar correos rechazados",
+            "Detectar dominios faciles de suplantar",
+        ],
+        "icono": '<rect x="2" y="5" width="16" height="12" rx="1.5"/><path d="M2.5 6l7.5 6 7.5-6"/><path d="M14.5 19l2 2 5-5"/>',
         "campos": [{"nombre": "dominio", "tipo": "text", "etiqueta": "Dominio"}],
     },
     "dkim": {
         "nombre": "Comprobar DKIM",
         "descripcion": "Comprueba si un dominio tiene un registro DKIM publicado para un selector",
+        "detalle": "Consulta si un dominio publica la clave DKIM de un selector, la que usan los servidores para verificar que sus correos estan firmados.",
+        "casosUso": [
+            "Configurar correctamente el correo de un dominio",
+            "Diagnosticar correos que acaban en spam",
+            "Auditar la proteccion contra suplantacion",
+        ],
+        "icono": '<rect x="2" y="5" width="16" height="12" rx="1.5"/><path d="M2.5 6l7.5 6 7.5-6"/><circle cx="17" cy="17" r="2.5"/><path d="M18.8 18.8L22 22M20.5 20.5l-1.2 1.2"/>',
         "campos": [
             {"nombre": "dominio", "tipo": "text", "etiqueta": "Dominio"},
             {"nombre": "selector", "tipo": "text", "etiqueta": "Selector (por defecto 'default')"},
@@ -46,26 +88,61 @@ TOOLS = {
     "dmarc": {
         "nombre": "Comprobar DMARC",
         "descripcion": "Comprueba si un dominio tiene un registro DMARC publicado",
+        "detalle": "Consulta la politica DMARC de un dominio: que deben hacer los receptores con los correos que fallan SPF o DKIM y a quien enviar los informes.",
+        "casosUso": [
+            "Comprobar si un dominio se puede suplantar facilmente",
+            "Revisar la configuracion antes de endurecer la politica",
+            "Auditorias de seguridad del correo",
+        ],
+        "icono": '<rect x="2" y="5" width="16" height="12" rx="1.5"/><path d="M2.5 6l7.5 6 7.5-6"/><path d="M18 13l3.5 1.5V17c0 2.3-1.5 4-3.5 4.7-2-.7-3.5-2.4-3.5-4.7v-2.5z"/>',
         "campos": [{"nombre": "dominio", "tipo": "text", "etiqueta": "Dominio"}],
     },
     "asn-lookup": {
         "nombre": "ASN Lookup",
         "descripcion": "Obtiene el sistema autonomo (ASN) al que pertenece una IP",
+        "detalle": "Indica a que sistema autonomo (ASN) pertenece una IP, es decir, que operador o empresa gestiona ese bloque de direcciones.",
+        "casosUso": [
+            "Identificar el proveedor detras de una IP sospechosa",
+            "Agrupar ataques por red de origen",
+            "Mapear la infraestructura de una organizacion",
+        ],
+        "icono": '<circle cx="12" cy="5" r="2.2"/><circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="18" r="2.2"/><path d="M11 7L6 16M13 7l5 9M7.2 18h9.6"/>',
         "campos": [{"nombre": "ip", "tipo": "text", "etiqueta": "Direccion IP"}],
     },
     "cloudflare-ip": {
         "nombre": "Comprobar IP Cloudflare",
         "descripcion": "Comprueba si una IP pertenece a los rangos publicados por Cloudflare",
+        "detalle": "Comprueba si una IP pertenece a los rangos publicados por Cloudflare, es decir, si es un proxy suyo y no el servidor real.",
+        "casosUso": [
+            "Saber si una web se esconde detras de Cloudflare",
+            "Interpretar logs donde aparecen IPs de Cloudflare",
+            "Configurar listas blancas de origen",
+        ],
+        "icono": '<path d="M7 18a4 4 0 0 1-.6-8 6 6 0 0 1 11.4 1.5A3.3 3.3 0 0 1 17.5 18z"/><g fill="currentColor" stroke="none"><circle cx="9.5" cy="14.5" r=".9"/><circle cx="12.5" cy="14.5" r=".9"/><circle cx="15.5" cy="14.5" r=".9"/></g>',
         "campos": [{"nombre": "ip", "tipo": "text", "etiqueta": "Direccion IP"}],
     },
     "subdominios": {
         "nombre": "Buscar Subdominios",
         "descripcion": "Busca subdominios conocidos a partir de certificados publicos (Certificate Transparency via crt.sh)",
+        "detalle": "Busca subdominios de un dominio en los registros publicos de Certificate Transparency (crt.sh), sin enviar trafico al objetivo.",
+        "casosUso": [
+            "Descubrir la superficie de ataque de una organizacion",
+            "Encontrar servicios olvidados o expuestos",
+            "Inventariar tus propios dominios",
+        ],
+        "icono": '<circle cx="6" cy="6" r="3"/><path d="M6 9v9h5M6 13h5"/><rect x="11" y="11" width="10" height="4" rx="1"/><rect x="11" y="16" width="10" height="4" rx="1"/>',
         "campos": [{"nombre": "dominio", "tipo": "text", "etiqueta": "Dominio (ej. example.com)"}],
     },
     "dns-propagation": {
         "nombre": "DNS Propagation",
         "descripcion": "Consulta un registro DNS contra varios resolvers publicos para comprobar su propagacion",
+        "detalle": "Pregunta el mismo registro DNS a varios resolvers publicos para ver si un cambio reciente ya se ha propagado.",
+        "casosUso": [
+            "Saber si un cambio de DNS ya es visible",
+            "Diagnosticar respuestas distintas segun el resolver",
+            "Planificar una migracion de servidor",
+        ],
+        "icono": '<circle cx="12" cy="12" r="1.5"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/>',
         "campos": [
             {"nombre": "dominio", "tipo": "text", "etiqueta": "Dominio"},
             {"nombre": "tipoRegistro", "tipo": "select", "etiqueta": "Tipo de registro", "opciones": list(logic.TIPOS_REGISTRO_SOPORTADOS)},
@@ -74,6 +151,13 @@ TOOLS = {
     "buscar-usuario": {
         "nombre": "Buscar Usuario (Sherlock)",
         "descripcion": "Busca un nombre de usuario en cientos de redes sociales y sitios web, con la lista de sitios del proyecto Sherlock",
+        "detalle": "Comprueba en cientos de redes sociales y webs si existe un perfil con un nombre de usuario, usando la lista de sitios del proyecto Sherlock.",
+        "casosUso": [
+            "Investigar la huella digital de una persona",
+            "Comprobar si tu usuario esta libre en otros sitios",
+            "Detectar suplantaciones de tu marca",
+        ],
+        "icono": '<circle cx="9" cy="8" r="4"/><path d="M2 20c0-3.5 3-6 7-6 1.2 0 2.3.2 3.2.6"/><circle cx="17" cy="16" r="3"/><path d="M19.2 18.2L22 21"/>',
         "campos": [
             {"nombre": "usuario", "tipo": "text", "etiqueta": "Nombre de usuario (ej. torvalds)"},
             {"nombre": "alcance", "tipo": "select", "etiqueta": "Sitios (populares: unos 80, rapido; todos: mas de 400, tarda medio minuto)", "opciones": list(recon.ALCANCES_SHERLOCK)},
@@ -82,16 +166,37 @@ TOOLS = {
     "comprobar-email": {
         "nombre": "Comprobar Email (Holehe)",
         "descripcion": "Comprueba en que servicios esta registrado un email sin avisar a su dueno, con los modulos de holehe",
+        "detalle": "Comprueba en que servicios hay una cuenta registrada con un email, usando los modulos de holehe y sin que el titular reciba ningun aviso.",
+        "casosUso": [
+            "Investigar la huella digital de una direccion",
+            "Saber en que sitios usaste tu correo",
+            "Verificar la identidad en una investigacion OSINT",
+        ],
+        "icono": '<circle cx="12" cy="12" r="3.5"/><path d="M15.5 8.5v4.5a2.5 2.5 0 0 0 5 0V12a8.5 8.5 0 1 0-3.5 6.9"/>',
         "campos": [{"nombre": "email", "tipo": "text", "etiqueta": "Email (ej. usuario@example.com)"}],
     },
     "cabeceras-http": {
         "nombre": "Analizar Cabeceras HTTP",
         "descripcion": "Cabeceras de respuesta de un sitio, redirecciones, cookies, tecnologias detectadas y cabeceras de seguridad que faltan",
+        "detalle": "Hace una peticion a la web y muestra las cabeceras de respuesta, la cadena de redirecciones, las cookies, las tecnologias detectadas y las cabeceras de seguridad que faltan.",
+        "casosUso": [
+            "Auditar la configuracion de seguridad de una web",
+            "Saber que servidor o framework usa un sitio",
+            "Depurar redirecciones y cookies",
+        ],
+        "icono": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 13h10M7 16.5h6"/><g fill="currentColor" stroke="none"><circle cx="6" cy="6.5" r=".8"/><circle cx="8.5" cy="6.5" r=".8"/></g>',
         "campos": [{"nombre": "url", "tipo": "text", "etiqueta": "URL (ej. https://example.com)"}],
     },
     "escaner-puertos": {
         "nombre": "Escaner de Puertos",
         "descripcion": "Comprueba que puertos TCP acepta conexiones un host: los mas habituales o los que indiques",
+        "detalle": "Intenta conectar por TCP a los puertos mas habituales de un host, o a los que indiques, y muestra cuales estan abiertos.",
+        "casosUso": [
+            "Comprobar que servicios expone un servidor propio",
+            "Verificar reglas de firewall",
+            "Detectar servicios olvidados en tu red",
+        ],
+        "icono": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6.4-6.4"/><circle cx="15.5" cy="15" r="1" fill="currentColor" stroke="none"/>',
         "campos": [
             {"nombre": "host", "tipo": "text", "etiqueta": "Host o IP (ej. 192.168.1.1)"},
             {"nombre": "puertos", "tipo": "text", "etiqueta": f"Puertos (vacio: {len(recon.PUERTOS_COMUNES)} habituales; o 22,80,8000-8100; maximo {recon.MAX_PUERTOS_ESCANEO})"},
@@ -100,21 +205,49 @@ TOOLS = {
     "transferencia-zona": {
         "nombre": "Transferencia de Zona DNS (AXFR)",
         "descripcion": "Pide la zona completa a cada servidor de nombres del dominio: si alguno la entrega, expone todos sus registros",
+        "detalle": "Pide la zona DNS completa (AXFR) a cada servidor de nombres del dominio. Si alguno la entrega, esta mal configurado y expone todos sus registros.",
+        "casosUso": [
+            "Auditar la configuracion de tus servidores DNS",
+            "Comprobar una vulnerabilidad clasica en un pentest",
+            "Descubrir todos los hosts de un dominio vulnerable",
+        ],
+        "icono": '<rect x="2" y="4" width="7" height="16" rx="1.5"/><rect x="15" y="4" width="7" height="16" rx="1.5"/><path d="M4.5 8h2M17.5 8h2M4.5 11h2M17.5 11h2"/><path d="M10 14h4.5M13 12.5l1.5 1.5-1.5 1.5"/>',
         "campos": [{"nombre": "dominio", "tipo": "text", "etiqueta": "Dominio (ej. zonetransfer.me)"}],
     },
     "wayback": {
         "nombre": "Wayback Machine",
         "descripcion": "Capturas historicas de una URL en archive.org: primera, ultimas y anos con capturas",
+        "detalle": "Consulta en archive.org las capturas historicas de una URL: la primera, las ultimas y los anos en los que hay copias.",
+        "casosUso": [
+            "Ver como era una web en el pasado",
+            "Recuperar contenido que ya se ha borrado",
+            "Investigar la historia de un dominio",
+        ],
+        "icono": '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>',
         "campos": [{"nombre": "url", "tipo": "text", "etiqueta": "URL (ej. example.com)"}],
     },
     "extraer-datos-web": {
         "nombre": "Extraer Datos de una Pagina",
         "descripcion": "Emails, telefonos, perfiles en redes sociales, dominios enlazados, scripts externos y comentarios HTML de una pagina",
+        "detalle": "Analiza una pagina y extrae emails, telefonos, perfiles en redes sociales, dominios enlazados, scripts externos y comentarios HTML.",
+        "casosUso": [
+            "Recopilar contactos de una organizacion",
+            "Encontrar dependencias externas de una web",
+            "Descubrir comentarios con informacion sensible",
+        ],
+        "icono": '<rect x="3" y="3" width="18" height="12" rx="2"/><path d="M3 7h18"/><path d="M12 10v8M9 15l3 3 3-3"/><path d="M6 21h12"/>',
         "campos": [{"nombre": "url", "tipo": "text", "etiqueta": "URL (ej. https://example.com)"}],
     },
     "robots-sitemap": {
         "nombre": "robots.txt y Sitemap",
         "descripcion": "Rutas que un sitio pide no indexar y URLs que publica en su sitemap",
+        "detalle": "Lee el robots.txt de un sitio, con las rutas que pide no indexar, y las URLs que publica en su sitemap.",
+        "casosUso": [
+            "Descubrir rutas que el sitio prefiere ocultar",
+            "Revisar el SEO de una web",
+            "Listar todas las paginas publicas de un sitio",
+        ],
+        "icono": '<rect x="5" y="8" width="14" height="11" rx="2"/><path d="M12 8V5.5"/><circle cx="12" cy="4" r="1.3"/><circle cx="9" cy="12.5" r="1.1"/><circle cx="15" cy="12.5" r="1.1"/><path d="M9.5 16h5M3 12v3M21 12v3"/>',
         "campos": [{"nombre": "url", "tipo": "text", "etiqueta": "Sitio (ej. example.com)"}],
     },
 }

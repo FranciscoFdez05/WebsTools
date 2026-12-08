@@ -6,6 +6,49 @@ Todos los cambios reseñables de WebsTools. El formato sigue
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-08
+
+Acceso a Ajustes con formulario y sesion, pantalla de Ajustes nueva, tarjetas de herramienta
+con icono, detalle y casos de uso, y categoria Descargas propia.
+
+**Al actualizar desde la 1.7.x:**
+
+- Ajustes ya no abre el dialogo de usuario y contrasena del navegador: redirige a
+  `/ajustes/acceso`. Los scripts que mandan la contrasena por HTTP Basic siguen funcionando.
+- Si cambias la contrasena desde la web, la de `.env` y `config.ini` deja de valer; para volver
+  a ella, borra `data/ajustes/password.json`.
+
+### Anadido
+
+- **Acceso a Ajustes con formulario y cookie**: la contrasena se pide en `/ajustes/acceso` en
+  vez del dialogo HTTP Basic, y el navegador la recuerda `[app] ajustesSesionDias` dias (30 por
+  defecto). Boton "Cerrar sesion" en Ajustes. HTTP Basic sigue valiendo para scripts.
+- **Crear la contrasena desde la red**: sin contrasena, Ajustes ya no responde 403 desde otro
+  equipo: ofrece crearla con un codigo de un solo uso que la app escribe en su log al arrancar.
+- **Cambiar la contrasena desde Ajustes**: se guarda como hash en `data/ajustes/password.json`
+  y gana a la de `.env` y `config.ini`; los demas navegadores tienen que volver a entrar.
+- **Tarjetas de herramienta con icono, detalle y casos de uso**: cada herramienta tiene su
+  icono, y al pasar el raton (o enfocarla con el teclado) la tarjeta se expande en la rejilla
+  con una descripcion mas larga y sus casos de uso. En pantallas tactiles se muestra la
+  descripcion corta. El buscador de la portada y el filtro de categoria buscan tambien en el
+  detalle.
+- `[app] ajustesSesionDias` en `config.ini`.
+
+### Cambiado
+
+- **Pantalla de Ajustes redisenada**: ventana con menu lateral y tres secciones (Sistema,
+  Conexion y Seguridad) en lugar de una pagina larga con todo seguido.
+- **HTTPS**: "Descargar CA" esta siempre visible; si aun no hay certificado, lo emite primero
+  y despues descarga la CA.
+- `docker-up.sh` e `install.sh` no generan contrasena en `.env` si ya hay una creada desde la
+  web.
+- **Categoria Descargas**: Descargador de Video/Audio, URL Directa de Video (VLC), Internet
+  Downloader y Descargador de Paginas Web salen de Utilidades a su propia categoria en
+  `/descargas/`. Las URLs antiguas de esas herramientas y `/utilidades/vlc` redirigen a las
+  nuevas.
+- Las tarjetas de categoria de la pantalla principal miden todas lo mismo: la ultima fila ya
+  no se estira.
+
 ## [1.7.0] - 2026-12-08
 
 Auditoria de seguridad, robustez y rendimiento de todas las herramientas, y cabecera nueva.

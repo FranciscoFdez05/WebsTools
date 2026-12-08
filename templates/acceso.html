@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block title %}Acceso a Ajustes - WebTools{% endblock %}
+
+{% block content %}
+<a class="enlaceVolver" href="{{ url_for('index') }}">&larr; Volver</a>
+<h1>Ajustes</h1>
+
+<section class="seccionAjustes formularioAcceso">
+    {% if crear %}
+    <div class="textoSeccionAjustes">
+        <h2>Crear la contrasena</h2>
+        <p>Ajustes todavia no tiene contrasena. Para crearla desde otro equipo hace falta el codigo de un solo
+            uso que la aplicacion ha escrito en el log del servidor (en Docker: <code>docker logs webtools</code>).</p>
+    </div>
+    {% else %}
+    <div class="textoSeccionAjustes">
+        <h2>Iniciar sesion</h2>
+        <p>Este navegador recordara la sesion durante {{ diasSesion }} dias.</p>
+    </div>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('accesoAjustes') }}">
+        <input type="hidden" name="siguiente" value="{{ siguiente }}">
+        {% if crear %}
+        <div class="campoFormulario">
+            <label for="codigo">Codigo del log</label>
+            <input type="text" id="codigo" name="codigo" autocomplete="one-time-code" spellcheck="false" required autofocus>
+        </div>
+        <div class="campoFormulario">
+            <label for="password">Contrasena nueva (minimo 8 caracteres)</label>
+            <input type="password" id="password" name="password" autocomplete="new-password" minlength="8" required>
+        </div>
+        <div class="campoFormulario">
+            <label for="repetida">Repite la contrasena</label>
+            <input type="password" id="repetida" name="repetida" autocomplete="new-password" minlength="8" required>
+        </div>
+        <button type="submit" class="botonAccion">Crear y entrar</button>
+        {% else %}
+        <input type="text" name="usuario" value="webstools" autocomplete="username" hidden>
+        <div class="campoFormulario">
+            <label for="password">Contrasena</label>
+            <input type="password" id="password" name="password" autocomplete="current-password" required autofocus>
+        </div>
+        <button type="submit" class="botonAccion">Entrar</button>
+        {% endif %}
+    </form>
+
+    {% if error %}
+    <p class="estadoAjustes estadoAjustes--error">{{ error }}</p>
+    {% endif %}
+</section>
+{% endblock %}

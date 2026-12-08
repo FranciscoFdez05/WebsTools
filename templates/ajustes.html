@@ -2,153 +2,258 @@
 
 {% block title %}Ajustes - WebTools{% endblock %}
 
+{% block bodyClass %}paginaAjustes{% endblock %}
+
 {% block content %}
-<a class="enlaceVolver" href="{{ url_for('index') }}">&larr; Volver</a>
-<h1>Ajustes</h1>
-
-<section class="seccionAjustes">
-    <div class="cabeceraSeccionAjustes">
-        <div class="textoSeccionAjustes">
-            <h2>Version</h2>
-            <p>Tienes instalada la version <strong class="versionInstalada">v{{ version }}</strong>. Se compara con
-                la ultima publicada en <a class="enlaceRepo" href="https://github.com/{{ repoGithub }}"
-                target="_blank" rel="noopener noreferrer">GitHub</a>; si hay una mas nueva se puede traer desde
-                aqui sin entrar por SSH al servidor.</p>
+<!-- dos columnas: menu lateral y un panel visible cada vez (static/js/ajustes.js). Los paneles
+     no llevan id a proposito: con #panel en la URL el navegador saltaria hasta el y esconderia la
+     cabecera de la ventana. Sin JS se ven todos seguidos -->
+<div class="ventanaAjustes">
+    <aside class="menuAjustes">
+        <div class="cabeceraMenuAjustes">
+            <h1 class="tituloMenuAjustes">Ajustes</h1>
+            <a class="cerrarAjustes" href="{{ url_for('index') }}" aria-label="Cerrar ajustes" title="Cerrar">
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            </a>
         </div>
-        <div class="accionesSeccionAjustes">
-            <button type="button" id="botonComprobarVersion" class="botonSecundario"
-                    data-api-url="{{ url_for('apiVersion') }}">Comprobar</button>
-            <button type="button" id="botonActualizarApp" class="botonSecundario"
-                    data-api-url="{{ url_for('apiActualizarApp') }}" hidden>Traer cambios ahora</button>
-            <button type="button" id="botonActualizacionCompleta" class="botonAccion"
-                    data-api-url="{{ url_for('apiActualizarAppCompleta') }}"
-                    data-estado-url="{{ url_for('apiActualizacionEstado') }}" hidden>Actualizacion completa</button>
+        <nav class="navAjustes" aria-label="Secciones de ajustes">
+            <a class="itemMenuAjustes" href="#sistema" data-panel="sistema">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M8 20h8M12 16v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                Sistema
+            </a>
+            <span class="separadorMenuAjustes" aria-hidden="true"></span>
+            <a class="itemMenuAjustes" href="#conexion" data-panel="conexion">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.6"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+                Conexion
+            </a>
+            <a class="itemMenuAjustes" href="#seguridad" data-panel="seguridad">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 5 6v5c0 4.4 3 8.3 7 10 4-1.7 7-5.6 7-10V6l-7-3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                Seguridad
+            </a>
+        </nav>
+    </aside>
+
+    <div class="cuerpoAjustes">
+        <div class="panelAjustes" data-panel="sistema">
+            <h2 class="tituloPanelAjustes">Sistema</h2>
+
+            <section class="seccionAjustes">
+                <div class="cabeceraSeccionAjustes">
+                    <span class="iconoSeccionAjustes" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </span>
+                    <div class="textoSeccionAjustes">
+                        <h3>Version</h3>
+                        <p>Tienes instalada la version <strong class="versionInstalada">v{{ version }}</strong>. Se compara con
+                            la ultima publicada en <a class="enlaceRepo" href="https://github.com/{{ repoGithub }}"
+                            target="_blank" rel="noopener noreferrer">GitHub</a>; si hay una mas nueva se puede traer desde
+                            aqui sin entrar por SSH al servidor.</p>
+                    </div>
+                </div>
+                <div class="cuerpoSeccionAjustes">
+                    <div class="accionesSeccionAjustes">
+                        <button type="button" id="botonComprobarVersion" class="botonSecundario"
+                                data-api-url="{{ url_for('apiVersion') }}">Comprobar</button>
+                        <button type="button" id="botonActualizarApp" class="botonSecundario"
+                                data-api-url="{{ url_for('apiActualizarApp') }}" hidden>Traer cambios ahora</button>
+                        <button type="button" id="botonActualizacionCompleta" class="botonAccion"
+                                data-api-url="{{ url_for('apiActualizarAppCompleta') }}"
+                                data-estado-url="{{ url_for('apiActualizacionEstado') }}" hidden>Actualizacion completa</button>
+                    </div>
+                    <p class="estadoAjustes" id="estadoVersion">Comprobando si hay actualizaciones...</p>
+                    <div class="notasVersion" id="notasVersion" hidden></div>
+                    <p class="estadoAjustes" id="estadoActualizacionCompleta" hidden></p>
+                    <pre class="bloqueTexto" id="logActualizacionCompleta" hidden></pre>
+                </div>
+            </section>
+
+            <section class="seccionAjustes">
+                <div class="cabeceraSeccionAjustes">
+                    <span class="iconoSeccionAjustes" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.6"/><rect x="13" y="4" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.6"/><rect x="4" y="13" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.6"/><rect x="13" y="13" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.6"/></svg>
+                    </span>
+                    <div class="textoSeccionAjustes">
+                        <h3>Herramientas</h3>
+                        <p>Relee el catalogo de herramientas desde disco sin reiniciar el servidor. Los cambios en
+                            nombres, descripciones y campos se aplican al instante; una herramienta con una ruta API
+                            nueva necesita reiniciar la aplicacion.</p>
+                    </div>
+                </div>
+                <div class="cuerpoSeccionAjustes">
+                    <table class="tablaAjustes" id="tablaCatalogo">
+                        <thead>
+                            <tr>
+                                <th>Categoria</th>
+                                <th>Herramientas</th>
+                                <th>Cambios</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for entrada in catalogo %}
+                            <tr data-slug="{{ entrada.slug }}">
+                                <td>{{ entrada.nombre }}</td>
+                                <td class="celdaTotal">{{ entrada.herramientas }}</td>
+                                <td class="celdaCambios">-</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td>Total</td>
+                                <td id="totalHerramientas">{{ catalogo | sum(attribute='herramientas') }}</td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                    <div class="accionesSeccionAjustes">
+                        <button type="button" id="botonActualizarHerramientas" class="botonAccion"
+                                data-api-url="{{ url_for('apiActualizarHerramientas') }}">Actualizar herramientas</button>
+                    </div>
+                    <p class="estadoAjustes" id="estadoHerramientas"></p>
+                </div>
+            </section>
+        </div>
+
+        <div class="panelAjustes" data-panel="conexion">
+            <h2 class="tituloPanelAjustes">Conexion</h2>
+
+            <section class="seccionAjustes" id="seccionHttps"
+                     data-estado-url="{{ url_for('tls.apiEstado') }}"
+                     data-preparar-url="{{ url_for('tls.apiPreparar') }}"
+                     data-cambiar-url="{{ url_for('tls.apiCambiar') }}"
+                     data-comprobacion-url="{{ url_for('tls.apiComprobacion') }}"
+                     data-prueba-url="{{ url_for('tls.apiPrueba') }}"
+                     data-puertos-url="{{ url_for('tls.apiPuertos') }}"
+                     data-prueba-puerto-url="{{ url_for('tls.apiPruebaPuerto') }}"
+                     data-ca-url="{{ url_for('tls.apiCa') }}">
+                <div class="cabeceraSeccionAjustes">
+                    <span class="iconoSeccionAjustes" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none"><rect x="5" y="10" width="14" height="10" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M8 10V7a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                    </span>
+                    <div class="textoSeccionAjustes">
+                        <h3>HTTPS</h3>
+                        <p>Caddy, el proxy que va delante de WebsTools, emite un certificado con su propia autoridad (CA).
+                            El orden es: elegir los nombres, emitir el certificado, instalar la CA en cada aparato,
+                            comprobar que se fia de ella y, por ultimo, activar. El puerto HTTP sigue siempre en claro
+                            como acceso de rescate.</p>
+                    </div>
+                </div>
+                <div class="cuerpoSeccionAjustes">
+                    <p class="estadoAjustes" id="estadoHttps">Consultando el estado del HTTPS...</p>
+                </div>
+
+                <div class="bloqueHttps" id="bloqueHttpsGestion" hidden>
+                    <div class="cuerpoSeccionAjustes">
+                        <h4 class="tituloNotas">Puertos</h4>
+                        <div class="filaPuertos">
+                            <div class="campoFormulario">
+                                <label for="puertoHttp">HTTP</label>
+                                <input type="number" id="puertoHttp" min="1024" max="65535" step="1">
+                            </div>
+                            <div class="campoFormulario">
+                                <label for="puertoHttps">HTTPS</label>
+                                <input type="number" id="puertoHttps" min="1024" max="65535" step="1">
+                            </div>
+                        </div>
+                        <div class="accionesSeccionAjustes">
+                            <button type="button" id="botonGuardarPuertos" class="botonAccion">Guardar puertos</button>
+                            <button type="button" id="botonAplicarPuertos" class="botonSecundario" hidden>Aplicar ahora</button>
+                            <button type="button" id="botonProbarPuerto" class="botonSecundario">Probar puerto HTTPS</button>
+                        </div>
+                        <p class="estadoAjustes" id="estadoPuertos"></p>
+                    </div>
+
+                    <div class="cuerpoSeccionAjustes">
+                        <h4 class="tituloNotas">Nombres del certificado</h4>
+                        <div class="campoFormulario">
+                            <label for="nombresHttps">Direcciones por las que se entra (IP de la LAN, nombre del servidor...),
+                                una por linea. localhost y 127.0.0.1 van siempre.</label>
+                            <textarea id="nombresHttps" rows="3" spellcheck="false"></textarea>
+                        </div>
+                        <div class="accionesSeccionAjustes">
+                            <button type="button" id="botonEmitirCertificado" class="botonSecundario">1. Emitir el certificado</button>
+                            <a class="botonSecundario enlaceBoton" id="enlaceDescargarCa" hidden>2. Descargar la CA</a>
+                            <button type="button" id="botonComprobarAparato" class="botonSecundario" hidden>3. Comprobar en este aparato</button>
+                            <button type="button" id="botonProbarCertificado" class="botonSecundario" hidden>Probar desde el servidor</button>
+                            <button type="button" id="botonActivarHttps" class="botonAccion" hidden>4. Activar HTTPS</button>
+                            <button type="button" id="botonDesactivarHttps" class="botonSecundario" hidden>Desactivar HTTPS</button>
+                        </div>
+                        <p class="estadoAjustes" id="estadoCertificado"></p>
+                        <ul class="listaPruebaHttps" id="listaPruebaHttps" hidden></ul>
+
+                        <details class="instruccionesCa">
+                            <summary>Como instalar la CA en cada aparato</summary>
+                            <ul>
+                                <li><strong>Windows</strong>: en una consola de administrador,
+                                    <code>certutil -addstore -f Root WebsTools-CA.crt</code>, o doble clic &gt; Instalar
+                                    certificado &gt; Equipo local &gt; Entidades de certificacion raiz de confianza.</li>
+                                <li><strong>macOS</strong>: doble clic para abrirlo en Acceso a Llaveros, y en el certificado
+                                    marcar <em>Confiar siempre</em>.</li>
+                                <li><strong>iOS</strong>: abrir la descarga en Safari, instalar el perfil en Ajustes &gt; Perfil
+                                    descargado y despues activarlo en Ajustes &gt; General &gt; Informacion &gt; Ajustes de
+                                    confianza de certificados.</li>
+                                <li><strong>Android</strong>: Ajustes &gt; Seguridad &gt; Mas ajustes &gt; Cifrado y credenciales
+                                    &gt; Instalar un certificado &gt; Certificado de CA.</li>
+                                <li><strong>Firefox</strong> usa su propio almacen: Ajustes &gt; Privacidad y seguridad &gt; Ver
+                                    certificados &gt; Autoridades &gt; Importar.</li>
+                            </ul>
+                        </details>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <div class="panelAjustes" data-panel="seguridad">
+            <h2 class="tituloPanelAjustes">Seguridad</h2>
+
+            <section class="seccionAjustes" id="seccionPassword">
+                <div class="cabeceraSeccionAjustes">
+                    <span class="iconoSeccionAjustes" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none"><circle cx="8" cy="15" r="4" stroke="currentColor" stroke-width="1.6"/><path d="m11 12 8-8m-3 3 2 2m-4 0 1.5 1.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </span>
+                    <div class="textoSeccionAjustes">
+                        <h3>Contrasena</h3>
+                        <p>{% if tienePassword %}Al cambiarla, los demas navegadores tendran que volver a entrar; este sigue
+                            dentro.{% else %}Ajustes no tiene contrasena: solo se abre desde el propio servidor. Creala para
+                            poder entrar desde otros equipos.{% endif %} Se guarda en el servidor (data/ajustes/) y gana a la
+                            de .env o config.ini.</p>
+                    </div>
+                </div>
+
+                <form id="formularioPassword" class="cuerpoSeccionAjustes" data-api-url="{{ url_for('apiCambiarPassword') }}">
+                    <input type="text" name="usuario" value="webstools" autocomplete="username" hidden>
+                    <div class="rejillaCamposAjustes">
+                        {% if tienePassword %}
+                        <div class="campoFormulario">
+                            <label for="passwordActual">Actual</label>
+                            <input type="password" id="passwordActual" autocomplete="current-password" required>
+                        </div>
+                        {% endif %}
+                        <div class="campoFormulario">
+                            <label for="passwordNueva">Nueva (minimo 8)</label>
+                            <input type="password" id="passwordNueva" autocomplete="new-password" minlength="8" required>
+                        </div>
+                        <div class="campoFormulario">
+                            <label for="passwordRepetida">Repetir</label>
+                            <input type="password" id="passwordRepetida" autocomplete="new-password" minlength="8" required>
+                        </div>
+                    </div>
+                    <div class="accionesSeccionAjustes">
+                        <button type="submit" class="botonAccion" id="botonGuardarPassword">Guardar contrasena</button>
+                    </div>
+                    <p class="estadoAjustes" id="estadoPassword"></p>
+                </form>
+
+                {% if tienePassword %}
+                <form class="cuerpoSeccionAjustes pieSeccionAjustes" method="post" action="{{ url_for('salirAjustes') }}">
+                    <p>Cierra la sesion de Ajustes en este navegador.</p>
+                    <button type="submit" class="botonSecundario">Cerrar sesion</button>
+                </form>
+                {% endif %}
+            </section>
         </div>
     </div>
-
-    <p class="estadoAjustes" id="estadoVersion">Comprobando si hay actualizaciones...</p>
-    <div class="notasVersion" id="notasVersion" hidden></div>
-    <p class="estadoAjustes" id="estadoActualizacionCompleta" hidden></p>
-    <pre class="bloqueTexto" id="logActualizacionCompleta" hidden></pre>
-</section>
-
-<section class="seccionAjustes">
-    <div class="cabeceraSeccionAjustes">
-        <div class="textoSeccionAjustes">
-            <h2>Herramientas</h2>
-            <p>Relee el catalogo de herramientas desde disco sin reiniciar el servidor. Los cambios en
-                nombres, descripciones y campos se aplican al instante; una herramienta con una ruta API
-                nueva necesita reiniciar la aplicacion.</p>
-        </div>
-        <button type="button" id="botonActualizarHerramientas" class="botonAccion"
-                data-api-url="{{ url_for('apiActualizarHerramientas') }}">Actualizar herramientas</button>
-    </div>
-
-    <table class="tablaAjustes" id="tablaCatalogo">
-        <thead>
-            <tr>
-                <th>Categoria</th>
-                <th>Herramientas</th>
-                <th>Cambios</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for entrada in catalogo %}
-            <tr data-slug="{{ entrada.slug }}">
-                <td>{{ entrada.nombre }}</td>
-                <td class="celdaTotal">{{ entrada.herramientas }}</td>
-                <td class="celdaCambios">-</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-        <tfoot>
-            <tr>
-                <td>Total</td>
-                <td id="totalHerramientas">{{ catalogo | sum(attribute='herramientas') }}</td>
-                <td></td>
-            </tr>
-        </tfoot>
-    </table>
-
-    <p class="estadoAjustes" id="estadoHerramientas"></p>
-</section>
-
-<section class="seccionAjustes" id="seccionHttps"
-         data-estado-url="{{ url_for('tls.apiEstado') }}"
-         data-preparar-url="{{ url_for('tls.apiPreparar') }}"
-         data-cambiar-url="{{ url_for('tls.apiCambiar') }}"
-         data-comprobacion-url="{{ url_for('tls.apiComprobacion') }}"
-         data-prueba-url="{{ url_for('tls.apiPrueba') }}"
-         data-puertos-url="{{ url_for('tls.apiPuertos') }}"
-         data-prueba-puerto-url="{{ url_for('tls.apiPruebaPuerto') }}"
-         data-ca-url="{{ url_for('tls.apiCa') }}">
-    <div class="cabeceraSeccionAjustes">
-        <div class="textoSeccionAjustes">
-            <h2>HTTPS</h2>
-            <p>Caddy, el proxy que va delante de WebsTools, emite un certificado con su propia autoridad (CA).
-                El orden es: elegir los nombres, emitir el certificado, instalar la CA en cada aparato,
-                comprobar que se fia de ella y, por ultimo, activar. El puerto HTTP sigue siempre en claro
-                como acceso de rescate.</p>
-        </div>
-    </div>
-
-    <p class="estadoAjustes" id="estadoHttps">Consultando el estado del HTTPS...</p>
-
-    <div class="bloqueHttps" id="bloqueHttpsGestion" hidden>
-        <h3 class="tituloNotas">Puertos</h3>
-        <div class="filaPuertos">
-            <div class="campoFormulario">
-                <label for="puertoHttp">HTTP</label>
-                <input type="number" id="puertoHttp" min="1024" max="65535" step="1">
-            </div>
-            <div class="campoFormulario">
-                <label for="puertoHttps">HTTPS</label>
-                <input type="number" id="puertoHttps" min="1024" max="65535" step="1">
-            </div>
-            <div class="accionesSeccionAjustes">
-                <button type="button" id="botonGuardarPuertos" class="botonSecundario">Guardar puertos</button>
-                <button type="button" id="botonAplicarPuertos" class="botonSecundario" hidden>Aplicar ahora</button>
-                <button type="button" id="botonProbarPuerto" class="botonSecundario">Probar puerto HTTPS</button>
-            </div>
-        </div>
-        <p class="estadoAjustes" id="estadoPuertos"></p>
-
-        <h3 class="tituloNotas">Nombres del certificado</h3>
-        <div class="campoFormulario">
-            <label for="nombresHttps">Direcciones por las que se entra (IP de la LAN, nombre del servidor...),
-                una por linea. localhost y 127.0.0.1 van siempre.</label>
-            <textarea id="nombresHttps" rows="3" spellcheck="false"></textarea>
-        </div>
-        <div class="accionesSeccionAjustes">
-            <button type="button" id="botonEmitirCertificado" class="botonSecundario">1. Emitir el certificado</button>
-            <a class="botonSecundario enlaceBoton" id="enlaceDescargarCa" hidden>2. Descargar la CA</a>
-            <button type="button" id="botonComprobarAparato" class="botonSecundario" hidden>3. Comprobar en este aparato</button>
-            <button type="button" id="botonProbarCertificado" class="botonSecundario" hidden>Probar desde el servidor</button>
-            <button type="button" id="botonActivarHttps" class="botonAccion" hidden>4. Activar HTTPS</button>
-            <button type="button" id="botonDesactivarHttps" class="botonSecundario" hidden>Desactivar HTTPS</button>
-        </div>
-        <p class="estadoAjustes" id="estadoCertificado"></p>
-        <ul class="listaPruebaHttps" id="listaPruebaHttps" hidden></ul>
-
-        <details class="instruccionesCa">
-            <summary>Como instalar la CA en cada aparato</summary>
-            <ul>
-                <li><strong>Windows</strong>: en una consola de administrador,
-                    <code>certutil -addstore -f Root WebsTools-CA.crt</code>, o doble clic &gt; Instalar
-                    certificado &gt; Equipo local &gt; Entidades de certificacion raiz de confianza.</li>
-                <li><strong>macOS</strong>: doble clic para abrirlo en Acceso a Llaveros, y en el certificado
-                    marcar <em>Confiar siempre</em>.</li>
-                <li><strong>iOS</strong>: abrir la descarga en Safari, instalar el perfil en Ajustes &gt; Perfil
-                    descargado y despues activarlo en Ajustes &gt; General &gt; Informacion &gt; Ajustes de
-                    confianza de certificados.</li>
-                <li><strong>Android</strong>: Ajustes &gt; Seguridad &gt; Mas ajustes &gt; Cifrado y credenciales
-                    &gt; Instalar un certificado &gt; Certificado de CA.</li>
-                <li><strong>Firefox</strong> usa su propio almacen: Ajustes &gt; Privacidad y seguridad &gt; Ver
-                    certificados &gt; Autoridades &gt; Importar.</li>
-            </ul>
-        </details>
-    </div>
-</section>
+</div>
 {% endblock %}
 
 {% block scripts %}

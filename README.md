@@ -3,12 +3,12 @@
 ---
 
 [![CI](https://github.com/FranciscoFdez05/WebsTools/actions/workflows/ci.yml/badge.svg)](https://github.com/FranciscoFdez05/WebsTools/actions/workflows/ci.yml)
-[![versión](https://img.shields.io/badge/versi%C3%B3n-1.7.0-blue)](https://github.com/FranciscoFdez05/WebsTools/releases)
+[![versión](https://img.shields.io/badge/versi%C3%B3n-1.8.0-blue)](https://github.com/FranciscoFdez05/WebsTools/releases)
 [![python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue)](https://www.python.org/)
 [![licencia](https://img.shields.io/badge/licencia-MIT-green)](LICENSE)
 
 Navaja suiza web para ciberseguridad y administracion de sistemas: **79 herramientas** de
-analisis de archivos, criptografia, OSINT, redes, texto y utilidades, reunidas en una sola
+analisis de archivos, criptografia, OSINT, redes, texto, utilidades y descargas, reunidas en una sola
 interfaz. Se despliega con un unico comando en un servidor de la red local —con Docker o como
 servicio de systemd en Ubuntu Server— y queda accesible desde el navegador de cualquier
 dispositivo de la LAN, sin instalar nada en los clientes.
@@ -103,14 +103,10 @@ dispositivo de la LAN, sin instalar nada en los clientes.
 | Comprobar Fortaleza de Contrasena | Analisis con la libreria zxcvbn |
 | Comparador de Textos (Diff) | Compara dos textos y muestra las diferencias linea a linea |
 
-### 🛠️ Utilidades (14)
+### 🛠️ Utilidades (10)
 
 | Herramienta | Descripcion |
 | --- | --- |
-| Descargador de Video/Audio | MP4 o MP3 desde YouTube, Twitter/X, TikTok y otras webs |
-| URL Directa de Video (VLC) | Una URL de WebsTools que emite el video con audio para pegarla en VLC (*Medio > Abrir ubicacion de red*), con panel de streams activos para finalizarlos |
-| Internet Downloader | Descarga desde una URL publica (solo http/https, IPs privadas bloqueadas) |
-| Descargador de Paginas Web | Baja una pagina (con sus recursos) o un sitio limitado en profundidad con `wget` y lo entrega en un ZIP |
 | Probador de API | Comprueba si una clave API es valida contra un endpoint, con envio en lote y motivo del rechazo |
 | QR Generator | Genera un codigo QR desde un texto o URL y lo descarga como PNG |
 | QR Reader | Lee el contenido de uno o varios codigos QR en una imagen |
@@ -121,6 +117,18 @@ dispositivo de la LAN, sin instalar nada en los clientes.
 | Generador de Lorem Ipsum | Parrafos de texto de relleno |
 | Generador de Nombres Aleatorios | Nombres y apellidos aleatorios |
 | Generador de User-Agent | User-Agent real de una lista curada por navegador |
+
+### Descargas (4)
+
+| Herramienta | Descripcion |
+| --- | --- |
+| Descargador de Video/Audio | MP4 o MP3 desde YouTube, Twitter/X, TikTok y otras webs |
+| URL Directa de Video (VLC) | Una URL de WebsTools que emite el video con audio para pegarla en VLC (*Medio > Abrir ubicacion de red*), con panel de streams activos para finalizarlos |
+| Internet Downloader | Descarga desde una URL publica (solo http/https, IPs privadas bloqueadas) |
+| Descargador de Paginas Web | Baja una pagina (con sus recursos) o un sitio limitado en profundidad con `wget` y lo entrega en un ZIP |
+
+Las URLs antiguas bajo `/utilidades/` de estas cuatro herramientas y `/utilidades/vlc`
+redirigen a `/descargas/`.
 
 ### 💻 JSON y Programacion (8)
 
@@ -314,7 +322,7 @@ volver a descargarlo.
 
 ### Ver un video en VLC sin descargarlo
 
-1. En **Utilidades > URL Directa de Video (VLC)** pega la URL del video, elige la calidad y
+1. En **Descargas > URL Directa de Video (VLC)** pega la URL del video, elige la calidad y
    pulsa Ejecutar.
 2. Pulsa **Copiar URL para VLC**.
 3. En VLC, *Medio > Abrir ubicacion de red*, pega la URL y pulsa Reproducir.
@@ -442,8 +450,10 @@ dice, en vez de dejar conflictos en un servidor donde nadie los va a resolver.
 ### Proteger los ajustes con contrasena
 
 La pantalla de ajustes es la unica que puede cambiar lo que el servidor ejecuta, asi que pide
-una contrasena. Sin ninguna configurada, Ajustes solo se abre desde el propio servidor
-(`127.0.0.1`); desde otro equipo responde 403. `./docker-up.sh` e `install.sh` generan una al
+una contrasena. Sin ninguna configurada, Ajustes solo se abre sin mas desde el propio servidor
+(`127.0.0.1`); desde otro equipo lleva a un formulario para crearla, que pide un codigo de un
+solo uso que la app escribe en su log al arrancar (en Docker, `docker logs webtools`): asi no
+se la puede quedar el primero de la red que llegue. `./docker-up.sh` e `install.sh` generan una al
 instalar si no existe, la guardan en `.env` (`AJUSTES_PASSWORD`) y la muestran una vez; en una
 actualizacion tambien la generan, pero no la imprimen (esa salida se ve en Ajustes): consultala
 en el `.env` del servidor. Para elegirla tu:
@@ -454,9 +464,15 @@ ajustesPassword = la-que-quieras
 ```
 
 En Docker se puede pasar tambien por entorno, que tiene prioridad: `AJUSTES_PASSWORD` en el
-`.env`. Se pide con autenticacion HTTP basica -el dialogo propio del navegador, sin formulario
-que mantener- y cubre `/ajustes`, recargar herramientas y actualizar la aplicacion. El usuario
-da igual, solo se comprueba la contrasena.
+`.env`. Tambien se puede crear o cambiar desde Ajustes > Contrasena (pide la actual): se guarda
+como hash en `data/ajustes/password.json` y gana a la de `.env` y `config.ini`. Para volver a
+la del `.env`, borra ese archivo.
+
+Se pide en un formulario (`/ajustes/acceso`, 10 intentos por minuto) y cubre `/ajustes`,
+recargar herramientas, actualizar la aplicacion y el HTTPS. Al entrar, el navegador recibe una
+cookie de sesion que dura `[app] ajustesSesionDias` dias (30 por defecto, renovados con cada
+visita); "Cerrar sesion" en Ajustes la quita, y cambiar la contrasena saca a todos los demas
+navegadores. Los scripts pueden seguir mandandola por HTTP Basic (el usuario da igual).
 
 Queda fuera a proposito la consulta de version (`/api/ajustes/version`): solo devuelve un
 numero y la usa el aviso de la cabecera en todas las paginas.
@@ -543,7 +559,8 @@ los definas a mano en `.env` ni en `docker-compose.yml`. Con `install.sh` el pue
 | --- | --- |
 | `[app] maxUploadMb` | Tamano maximo de los archivos que se pueden subir (32 MB por defecto) |
 | `[server] hostsPermitidos` | Nombres (no IPs) con los que se puede abrir la app, separados por comas. Las IPs, `localhost` y los nombres del certificado de Ajustes > HTTPS valen siempre; cualquier otro nombre recibe 400 (protege de DNS rebinding) |
-| `[app] ajustesPassword` | Contrasena de `/ajustes` y de sus acciones. Vacia = Ajustes solo desde el propio servidor |
+| `[app] ajustesPassword` | Contrasena de `/ajustes` y de sus acciones. Vacia = Ajustes solo desde el propio servidor, o crearla desde la web con el codigo del log |
+| `[app] ajustesSesionDias` | Dias que un navegador sigue dentro de Ajustes sin volver a pedir la contrasena (30) |
 | `[app] rateLimitStorageUri` | Donde se cuentan las peticiones por IP. `memory://` sirve con un solo proceso |
 | `[limites] maxStreamsVlc` | Streams de video para VLC emitidos a la vez (4 por defecto). Cada uno ocupa un hilo de gunicorn mientras se reproduce |
 | `[osint] timeoutSegundos` | Timeout de las consultas WHOIS/DNS |

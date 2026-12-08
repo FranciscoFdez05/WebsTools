@@ -186,14 +186,14 @@ def test_api_url_directa_devuelve_urlVlc(cliente, monkeypatch):
     monkeypatch.setattr(logic, "obtenerUrlDirecta", lambda url, calidad: {"calidad": "720p", "titulo": "t"})
     # con & y = en la URL del video: deben ir codificados para no partir la consulta
     urlVideo = "https://www.youtube.com/watch?v=abc&t=10"
-    datos = cliente.post("/utilidades/api/url-directa-video", json={"url": urlVideo, "calidad": "720p"}).get_json()
+    datos = cliente.post("/descargas/api/url-directa-video", json={"url": urlVideo, "calidad": "720p"}).get_json()
     partes = urllib.parse.urlsplit(datos["urlVlc"])
-    assert partes.path == "/utilidades/vlc"
+    assert partes.path == "/descargas/vlc"
     assert urllib.parse.parse_qs(partes.query) == {"url": [urlVideo], "calidad": ["720p"]}
 
 
 def test_stream_vlc_emite_y_se_libera_al_cerrar(cliente, gestor, videoSimulado):
-    respuesta = cliente.get("/utilidades/vlc?url=https://youtu.be/abc&calidad=720p")
+    respuesta = cliente.get("/descargas/vlc?url=https://youtu.be/abc&calidad=720p")
     assert respuesta.status_code == 200
     assert respuesta.mimetype == "video/x-matroska"
     assert respuesta.get_data() == b"datos-del-video"
@@ -202,30 +202,30 @@ def test_stream_vlc_emite_y_se_libera_al_cerrar(cliente, gestor, videoSimulado):
 
 
 def test_stream_vlc_dominio_no_permitido(cliente):
-    respuesta = cliente.get("/utilidades/vlc?url=https://ejemplo-no-permitido.com/video")
+    respuesta = cliente.get("/descargas/vlc?url=https://ejemplo-no-permitido.com/video")
     assert respuesta.status_code == 400
 
 
 def test_stream_vlc_limite_alcanzado(cliente, gestor, videoSimulado):
     gestor.iniciar("a", "mejor", "ip", FORMATOS_SEPARADOS)
     gestor.iniciar("b", "mejor", "ip", FORMATOS_SEPARADOS)
-    respuesta = cliente.get("/utilidades/vlc?url=https://youtu.be/abc")
+    respuesta = cliente.get("/descargas/vlc?url=https://youtu.be/abc")
     assert respuesta.status_code == 503
     assert "Finaliza" in respuesta.get_data(as_text=True)
 
 
 def test_listar_y_finalizar_desde_el_panel(cliente, gestor):
     stream = gestor.iniciar("a", "mejor", "ip", FORMATOS_SEPARADOS)
-    datos = cliente.get("/utilidades/streams-vlc").get_json()
+    datos = cliente.get("/descargas/streams-vlc").get_json()
     assert datos["maxStreams"] == 2
     assert [s["id"] for s in datos["streams"]] == [stream.id]
 
-    assert cliente.post(f"/utilidades/api/streams-vlc/{stream.id}/finalizar").status_code == 200
-    assert cliente.post(f"/utilidades/api/streams-vlc/{stream.id}/finalizar").status_code == 404
-    assert cliente.get("/utilidades/streams-vlc").get_json()["streams"] == []
+    assert cliente.post(f"/descargas/api/streams-vlc/{stream.id}/finalizar").status_code == 200
+    assert cliente.post(f"/descargas/api/streams-vlc/{stream.id}/finalizar").status_code == 404
+    assert cliente.get("/descargas/streams-vlc").get_json()["streams"] == []
 
 
 def test_pagina_carga_el_panel_de_streams(cliente):
-    html = cliente.get("/utilidades/url-directa-video").get_data(as_text=True)
+    html = cliente.get("/descargas/url-directa-video").get_data(as_text=True)
     assert "panelStreamsVlc" in html
     assert "js/url-directa-video.js" in html

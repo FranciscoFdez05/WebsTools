@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="fondo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5b8cff"/>
+      <stop offset="1" stop-color="#8b5cf6"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#fondo)"/>
+  <!-- Redes: topologia en arbol, un router arriba unido a tres equipos -->
+  <g fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M32 23v9M14 41v-9h36v9M32 32v9"/>
+  </g>
+  <rect x="22" y="10" width="20" height="13" rx="3" fill="#fff"/>
+  <g fill="#5b8cff"><circle cx="27" cy="16.5" r="1.6"/><circle cx="32" cy="16.5" r="1.6"/><circle cx="37" cy="16.5" r="1.6"/></g>
+  <g fill="#fff">
+    <rect x="7" y="41" width="14" height="11" rx="2.5"/>
+    <rect x="25" y="41" width="14" height="11" rx="2.5"/>
+    <rect x="43" y="41" width="14" height="11" rx="2.5"/>
+  </g>
+  <g fill="#5b8cff" fill-opacity="0.6"><rect x="10" y="44" width="8" height="5" rx="1"/><rect x="28" y="44" width="8" height="5" rx="1"/><rect x="46" y="44" width="8" height="5" rx="1"/></g>
+</svg>

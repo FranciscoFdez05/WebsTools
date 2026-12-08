@@ -153,8 +153,10 @@ def test_ajustesConPasswordPideAutenticacion(cliente, monkeypatch):
 
     respuesta = cliente.get("/ajustes")
 
-    assert respuesta.status_code == 401
-    assert "Basic" in respuesta.headers["WWW-Authenticate"]
+    # al formulario de acceso, sin WWW-Authenticate (abriria el dialogo del navegador)
+    assert respuesta.status_code == 302
+    assert "/ajustes/acceso" in respuesta.headers["Location"]
+    assert "WWW-Authenticate" not in respuesta.headers
 
 
 def test_ajustesConPasswordCorrectaEntra(cliente, monkeypatch):
@@ -253,3 +255,16 @@ def test_consultarLaVersionForzadaSaltaLaCache(cliente, monkeypatch):
     cliente.get("/api/ajustes/version?forzar=1")
 
     assert llamadas == [False, True]
+
+
+def test_cadaCategoriaTieneSuImagenEnLaPortada(cliente):
+    from catalogo import CATEGORIAS
+
+    html = cliente.get("/").get_data(as_text=True)
+
+    assert html.count('class="iconoCategoria"') == len(CATEGORIAS)
+    for categoria in CATEGORIAS:
+        respuesta = cliente.get(f"/static/{categoria['imagen']}")
+        assert respuesta.status_code == 200, categoria["slug"]
+        assert respuesta.mimetype == "image/svg+xml"
+        respuesta.close()

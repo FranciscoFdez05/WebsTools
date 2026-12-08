@@ -12,11 +12,19 @@
 
 :root {
     --bg: #0f1117;
-    --bg-header: rgba(22, 24, 33, 0.78);
+    --bg-header: rgba(20, 23, 33, 0.72);
     --borde-barra: rgba(255, 255, 255, 0.07);
     --sombra-barra: 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    /* Paneles de vidrio: cabecera, pie, buscador y tarjetas comparten fondo translucido,
+       desenfoque y borde, asi el patron de circuito se intuye detras de todos por igual en
+       vez de quedar cortado por bloques opacos. */
+    --bg-vidrio: rgba(24, 27, 39, 0.62);
+    --bg-vidrio-hover: rgba(32, 37, 54, 0.72);
+    --borde-vidrio: rgba(255, 255, 255, 0.08);
+    --desenfoque-vidrio: blur(12px) saturate(140%);
+    --brillo-vidrio: inset 0 1px 0 rgba(255, 255, 255, 0.05);
     --margen-barra: 0.75rem;
-    --ancho-barra: 1280px;
+    --ancho-barra: 1600px;
     --bg-card: #1b1e2a;
     --bg-card-hover: #21253345;
     --bg-input: #14161f;
@@ -34,7 +42,7 @@
     --advertencia-soft: rgba(250, 204, 21, 0.12);
     --shadow-card: 0 8px 20px rgba(0, 0, 0, 0.35);
     --radio: 12px;
-    --anchoContenido: 1120px;
+    --anchoContenido: 1600px;
     --transicion: 0.16s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -46,14 +54,9 @@ body {
     margin: 0;
     font-family: "Segoe UI", system-ui, -apple-system, "Inter", Arial, sans-serif;
     background-color: var(--bg);
-    /* rejilla de puntos muy tenue que se desvanece hacia abajo, mas dos halos de color suaves:
-       da profundidad sin competir con las tarjetas */
-    background-image:
-        radial-gradient(1100px 520px at 50% -12%, rgba(91, 140, 255, 0.13), transparent 70%),
-        radial-gradient(800px 480px at 105% 105%, rgba(139, 92, 246, 0.07), transparent 70%),
-        radial-gradient(700px 420px at -5% 60%, rgba(91, 140, 255, 0.05), transparent 70%),
-        radial-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px);
-    background-size: auto, auto, auto, 22px 22px;
+    /* rejilla de puntos muy tenue: da textura sin competir con las tarjetas */
+    background-image: radial-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+    background-size: 22px 22px;
     background-attachment: fixed;
     color: var(--text);
     display: flex;
@@ -62,6 +65,20 @@ body {
     line-height: 1.55;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+}
+
+/* Fondo de pistas de circuito tenues en el color de acento, continuo en toda la ventana
+   (laterales y zona de contenido). Fijo y detras de todo (z-index -1, pointer-events none)
+   para no tapar ni capturar clics; las tarjetas y barras tienen fondo propio y lo cubren. */
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0.55;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600' viewBox='0 0 600 600'%3E%3Cg fill='none' stroke='%235b8cff' stroke-opacity='.28' stroke-width='1' stroke-linejoin='round'%3E%3Cpath d='M60 0v100l80 80v120l-80 80v220'/%3E%3Cpath d='M360 0v60l-60 60v140l100 100v120l-40 40v80'/%3E%3Cpath d='M0 440h200l40-40h280l40 40h40'/%3E%3Cpath d='M60 40h120l30 30h40'/%3E%3Cpath d='M140 220h60l30-30v-40'/%3E%3Cpath d='M140 260H0M600 260h-40l-30-30v-50'/%3E%3Cpath d='M300 180h100l30-30h30'/%3E%3Cpath d='M360 20h120l30 30v50'/%3E%3Cpath d='M360 560h80l30-30h20'/%3E%3Cpath d='M480 400v-60l-30-30h-20'/%3E%3Cpath d='M120 440v80l30 30h50'/%3E%3Cpath d='M180 330h50l25 25'/%3E%3Cpath d='M280 400v100l-30 30v50'/%3E%3Cpath d='M60 500H0M600 500h-30l-20 20v50'/%3E%3Ccircle cx='60' cy='440' r='3.5'/%3E%3Ccircle cx='400' cy='400' r='3.5'/%3E%3C/g%3E%3Cg fill='%235b8cff' fill-opacity='.5'%3E%3Ccircle cx='250' cy='70' r='2.5'/%3E%3Ccircle cx='230' cy='150' r='2.5'/%3E%3Ccircle cx='530' cy='180' r='2.5'/%3E%3Ccircle cx='460' cy='150' r='2.5'/%3E%3Ccircle cx='510' cy='100' r='2.5'/%3E%3Ccircle cx='490' cy='530' r='2.5'/%3E%3Ccircle cx='430' cy='310' r='2.5'/%3E%3Ccircle cx='200' cy='550' r='2.5'/%3E%3Ccircle cx='180' cy='330' r='2.5'/%3E%3Ccircle cx='255' cy='355' r='2.5'/%3E%3Ccircle cx='250' cy='580' r='2.5'/%3E%3Ccircle cx='550' cy='570' r='2.5'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 600px 600px;
 }
 
 .cabecera,
@@ -76,6 +93,27 @@ body {
     box-shadow: var(--sombra-barra);
     position: sticky;
     z-index: 10;
+}
+
+/* filo de luz en el color de acento sobre el borde exterior de cada barra: enlaza las barras
+   con las pistas de circuito del fondo sin anadir mas peso visual */
+.cabecera::before,
+.pie::before {
+    content: "";
+    position: absolute;
+    left: 12%;
+    right: 12%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(91, 140, 255, 0.55), transparent);
+    pointer-events: none;
+}
+
+.cabecera::before {
+    top: -1px;
+}
+
+.pie::before {
+    bottom: -1px;
 }
 
 /* barra flotante: separada del borde superior y con las esquinas redondeadas */
@@ -470,15 +508,13 @@ body.sinScroll {
     transition: color var(--transicion);
 }
 
-/* marca del logo: cuadrado con degradado, solo CSS para no depender de imagenes */
+/* marca del logo: el mismo SVG que el favicon, para que pestana y cabecera coincidan */
 .logo::before {
     content: "";
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
     border-radius: 7px;
-    background:
-        linear-gradient(135deg, transparent 45%, rgba(255, 255, 255, 0.35) 46%, rgba(255, 255, 255, 0.35) 54%, transparent 55%),
-        linear-gradient(135deg, var(--accent), #8b5cf6);
+    background: url("../img/logo.svg") center / contain no-repeat;
     box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 4px 12px rgba(91, 140, 255, 0.35);
 }
 
@@ -524,14 +560,36 @@ body.sinScroll {
 
 .contenido {
     flex: 1;
-    padding: 2.5rem 1.5rem 3rem;
-    max-width: var(--anchoContenido);
+    padding: 2.25rem 0 3rem;
+    /* mismo ancho que cabecera y pie: los bordes de las tarjetas quedan alineados con los de
+       las barras flotantes en vez de quedar metidos 1.5rem hacia dentro */
+    width: min(var(--ancho-barra), calc(100% - 2 * var(--margen-barra)));
     margin: 0 auto;
-    width: 100%;
 }
 
 body.paginaHerramienta .contenido {
     max-width: 1280px;
+}
+
+/* la ventana de ajustes ocupa todo el hueco entre cabecera y pie, con el mismo ancho que las
+   barras flotantes para que las tres queden alineadas */
+body.paginaAjustes .contenido {
+    width: min(var(--ancho-barra), calc(100% - 2 * var(--margen-barra)));
+    max-width: none;
+    padding: var(--margen-barra) 0;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+/* body ya es una columna flex: fijando su alto a la ventana, .contenido (flex: 1) se queda
+   exactamente con lo que dejan cabecera y pie, sin calcular a mano su altura */
+@media (min-width: 761px) {
+    body.paginaAjustes {
+        height: 100vh;
+        height: 100dvh;
+        min-height: 34rem;
+    }
 }
 
 .contenido h1 {
@@ -553,6 +611,16 @@ body.paginaHerramienta .contenido {
     align-items: stretch;
 }
 
+/* en pantallas anchas se aprovechan los laterales con mas columnas de herramientas; las
+   categorias se quedan en 4 para no dejar una ultima fila descolgada */
+@media (min-width: 1440px) {
+    .cuadriculaHerramientas { --columnas: 5; }
+}
+
+@media (min-width: 1800px) {
+    .cuadriculaHerramientas { --columnas: 6; }
+}
+
 @media (max-width: 1000px) {
     .cuadriculaCategorias, .cuadriculaHerramientas { --columnas: 3; }
 }
@@ -571,10 +639,13 @@ body.paginaHerramienta .contenido {
     flex: 0 1 calc((100% - (var(--columnas) - 1) * var(--gapCuadricula)) / var(--columnas));
     position: relative;
     min-height: 140px;
-    background-color: var(--bg-card);
-    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.025), transparent 60%);
-    border: 1px solid var(--border);
+    background-color: var(--bg-vidrio);
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent 60%);
+    backdrop-filter: var(--desenfoque-vidrio);
+    -webkit-backdrop-filter: var(--desenfoque-vidrio);
+    border: 1px solid var(--borde-vidrio);
     border-radius: var(--radio);
+    box-shadow: var(--brillo-vidrio);
     padding: 1.3rem;
     text-decoration: none;
     color: var(--text);
@@ -615,9 +686,9 @@ body.paginaHerramienta .contenido {
 
 .botonCategoria:hover, .botonHerramienta:hover {
     border-color: var(--border-hover);
-    background-color: var(--bg-card-hover);
+    background-color: var(--bg-vidrio-hover);
     transform: translateY(-2px);
-    box-shadow: var(--shadow-card);
+    box-shadow: var(--shadow-card), var(--brillo-vidrio), 0 0 0 1px var(--accent-soft);
 }
 
 .botonCategoria:active, .botonHerramienta:active {
@@ -627,6 +698,57 @@ body.paginaHerramienta .contenido {
 .botonCategoria:focus-visible, .botonHerramienta:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
+}
+
+.botonCategoria {
+    /* sin flex-grow: todas las categorias miden lo mismo; con 8 categorias en 4 columnas
+       la rejilla queda cerrada sin estirar la ultima fila */
+    min-height: 128px;
+    /* casi cuadradas: 4:3 deja las dos filas de 4 dentro de una pantalla de escritorio sin scroll */
+    aspect-ratio: 4 / 3;
+    align-items: center;
+    text-align: center;
+}
+
+/* a una columna el 4:3 de todo el ancho hace tarjetas enormes: vuelven a su alto natural */
+@media (max-width: 520px) {
+    .botonCategoria { aspect-ratio: auto; }
+}
+
+/* los dos margenes auto (icono arriba, metaCategoria abajo) reparten el hueco: el bloque
+   icono-titulo-descripcion queda centrado y el contador sigue pegado al pie */
+/* la imagen (static/img/categorias) ya trae su baldosa con degradado y esquinas redondeadas;
+   el radio aqui solo sirve para que la sombra del hover siga su forma */
+.iconoCategoria {
+    flex-shrink: 0;
+    width: 4.5rem;
+    height: 4.5rem;
+    margin: auto 0 1rem;
+    border-radius: 18px;
+    transition: transform var(--transicion), box-shadow var(--transicion);
+}
+
+/* hueco fijo de dos lineas para la descripcion: si una ocupa dos y las demas una, los iconos
+   y titulos de la misma fila siguen alineados */
+.botonCategoria p {
+    min-height: calc(2 * 1.45em);
+}
+
+.botonCategoria:hover .iconoCategoria {
+    transform: scale(1.06);
+    box-shadow: 0 0 22px rgba(91, 140, 255, 0.35);
+}
+
+/* pie de la tarjeta de categoria: numero de herramientas abajo, a la altura de la flecha */
+.metaCategoria {
+    margin-top: auto;
+    padding-top: 0.9rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--accent);
+    opacity: 0.8;
 }
 
 .botonCategoria h2, .botonHerramienta h3 {
@@ -640,6 +762,162 @@ body.paginaHerramienta .contenido {
     color: var(--text-muted);
     font-size: 0.88rem;
     line-height: 1.45;
+}
+
+/* --- tarjetas de herramienta expandibles -------------------------------- */
+
+/* La rejilla de herramientas es grid con filas de alto fijo, no flex como la de categorias:
+   tarjetas.js expande una tarjeta a 2x2 celdas anclada donde esta y grid-auto-flow dense
+   recoloca las demas alrededor. El alto fijo permite deducir fila y columna de una tarjeta a
+   partir de su posicion; position relative la hace offsetParent de sus tarjetas. */
+.cuadriculaHerramientas {
+    --altoFila: 9.5rem;
+    display: grid;
+    grid-template-columns: repeat(var(--columnas), minmax(0, 1fr));
+    grid-auto-rows: var(--altoFila);
+    grid-auto-flow: row dense;
+    position: relative;
+}
+
+/* en el buscador de la portada la etiqueta de categoria ocupa una linea mas */
+.cuadriculaHerramientas--conEtiqueta {
+    --altoFila: 11.25rem;
+}
+
+.botonHerramienta {
+    min-height: 0;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+
+.botonHerramienta .etiquetaCategoria {
+    align-self: center;
+}
+
+.cabeceraTarjeta {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.botonHerramienta .cabeceraTarjeta h3 {
+    margin: 0;
+}
+
+.iconoHerramienta {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 3.25rem;
+    height: 3.25rem;
+    border-radius: 14px;
+    color: var(--accent);
+    background: linear-gradient(145deg, rgba(91, 140, 255, 0.22), rgba(91, 140, 255, 0.05));
+    border: 1px solid rgba(91, 140, 255, 0.25);
+    transition: transform var(--transicion), box-shadow var(--transicion);
+}
+
+.iconoHerramienta svg {
+    width: 60%;
+    height: 60%;
+}
+
+.botonHerramienta:hover .iconoHerramienta {
+    transform: scale(1.06);
+    box-shadow: 0 0 18px rgba(91, 140, 255, 0.25);
+}
+
+.descripcionCorta,
+.detalleHerramienta {
+    display: none;
+}
+
+.botonHerramienta.expandida {
+    z-index: 1;
+    align-items: stretch;
+    justify-content: flex-start;
+    text-align: left;
+    border-color: var(--border-hover);
+    background-color: var(--bg-card-hover);
+    box-shadow: var(--shadow-card), 0 0 0 1px var(--accent-soft);
+}
+
+.botonHerramienta.expandida .etiquetaCategoria {
+    align-self: flex-start;
+}
+
+.botonHerramienta.expandida .cabeceraTarjeta {
+    flex-direction: row;
+    gap: 0.85rem;
+}
+
+.botonHerramienta.expandida .iconoHerramienta {
+    width: 2.75rem;
+    height: 2.75rem;
+    transform: none;
+}
+
+.botonHerramienta.expandida .detalleHerramienta {
+    display: block;
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-top: 0.9rem;
+    overflow-y: auto;
+    animation: aparecerDetalle 0.25s ease 0.08s both;
+}
+
+.detalleHerramienta p {
+    color: var(--text);
+}
+
+.detalleHerramienta .tituloCasosUso {
+    margin-top: 0.8rem;
+    color: var(--accent);
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.detalleHerramienta ul {
+    margin: 0.35rem 0 0;
+    padding-left: 1.1rem;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    line-height: 1.45;
+}
+
+.detalleHerramienta li + li {
+    margin-top: 0.2rem;
+}
+
+.detalleHerramienta li::marker {
+    color: var(--accent);
+}
+
+@keyframes aparecerDetalle {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* sin raton no hay hover que expanda: se ensena la descripcion corta y las filas crecen con ella */
+@media (hover: none) {
+    .cuadriculaHerramientas {
+        grid-auto-rows: auto;
+    }
+
+    .botonHerramienta .descripcionCorta {
+        display: block;
+        margin-top: 0.5rem;
+    }
 }
 
 .enlaceVolver {
@@ -833,6 +1111,12 @@ body.paginaHerramienta .descripcionHerramienta {
     background-color: var(--accent);
 }
 
+/* La pastilla no se muestra: el aviso de version nueva queda en el punto ambar sobre la version
+   de la cabecera. El elemento sigue en el DOM porque actualizacion.js lo usa para encender ese punto. */
+.avisoActualizacion {
+    display: none !important;
+}
+
 .avisoActualizacion:hover {
     background-color: rgba(91, 140, 255, 0.28);
 }
@@ -910,12 +1194,33 @@ body.paginaHerramienta .descripcionHerramienta {
     background-color: rgba(255, 255, 255, 0.03);
     color: var(--text-muted);
     text-decoration: none;
-    font-size: 1.05rem;
-    line-height: 1;
     transition: color var(--transicion), border-color var(--transicion), background-color var(--transicion);
 }
 
+/* el icono (static/img/ajustes.svg) va como mascara y no como <img>: asi se pinta con
+   currentColor y sigue el color del enlace en hover y en la pagina de ajustes */
+.enlaceAjustes::before {
+    content: "";
+    width: 18px;
+    height: 18px;
+    background-color: currentColor;
+    -webkit-mask: url("../img/ajustes.svg") center / contain no-repeat;
+    mask: url("../img/ajustes.svg") center / contain no-repeat;
+    transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
 .enlaceAjustes:hover {
+    color: var(--accent);
+    border-color: rgba(91, 140, 255, 0.45);
+    background-color: var(--accent-soft);
+}
+
+.enlaceAjustes:hover::before {
+    transform: rotate(45deg);
+}
+
+/* en la propia pagina de ajustes el boton queda marcado como seccion activa */
+body.paginaAjustes .enlaceAjustes {
     color: var(--accent);
     border-color: rgba(91, 140, 255, 0.45);
     background-color: var(--accent-soft);
@@ -928,39 +1233,295 @@ body.paginaHerramienta .descripcionHerramienta {
     outline-offset: 2px;
 }
 
+/* --- ventana de ajustes: menu lateral + paneles de tarjetas -------------- */
+
+.ventanaAjustes {
+    /* rellena el alto de .contenido: la ventana cabe entera entre las dos barras flotantes y
+       solo se desplaza el panel, en vez de la pagina entera pasando por debajo de ellas */
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+    /* sin minmax(0, ...) la fila crece con el contenido y el panel no llega a desplazarse */
+    grid-template-rows: minmax(0, 1fr);
+    background-color: var(--bg-vidrio);
+    backdrop-filter: var(--desenfoque-vidrio);
+    -webkit-backdrop-filter: var(--desenfoque-vidrio);
+    border: 1px solid var(--borde-vidrio);
+    border-radius: var(--radio);
+    box-shadow: var(--shadow-card), var(--brillo-vidrio);
+    overflow: hidden;
+}
+
+.menuAjustes {
+    background-color: rgba(10, 12, 18, 0.45);
+    border-right: 1px solid var(--borde-vidrio);
+}
+
+.cabeceraMenuAjustes {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1.1rem 1rem 1.1rem 1.25rem;
+    border-bottom: 1px solid var(--borde-vidrio);
+}
+
+/* .contenido h1 trae el tamano de titulo de pagina; aqui es la cabecera del menu */
+.contenido .tituloMenuAjustes {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+}
+
+.cerrarAjustes {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text-muted);
+    transition: color var(--transicion), border-color var(--transicion), background-color var(--transicion);
+}
+
+.cerrarAjustes svg {
+    width: 16px;
+    height: 16px;
+}
+
+.cerrarAjustes:hover {
+    color: var(--text);
+    border-color: var(--border-hover);
+    background-color: var(--bg-card-hover);
+}
+
+.navAjustes {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 0.75rem 0.6rem;
+}
+
+.itemMenuAjustes {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.55rem 0.75rem;
+    border-radius: 8px;
+    color: var(--text-muted);
+    font-size: 0.92rem;
+    text-decoration: none;
+    transition: color var(--transicion), background-color var(--transicion);
+}
+
+.itemMenuAjustes svg {
+    flex: none;
+    width: 18px;
+    height: 18px;
+}
+
+.itemMenuAjustes:hover {
+    color: var(--text);
+    background-color: rgba(255, 255, 255, 0.04);
+}
+
+.itemMenuAjustes[aria-current="page"] {
+    color: var(--accent);
+    background-color: var(--accent-soft);
+    font-weight: 600;
+}
+
+/* barra de acento pegada al borde izquierdo del menu, como marca del panel abierto */
+.itemMenuAjustes[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    left: -0.6rem;
+    top: 0.4rem;
+    bottom: 0.4rem;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background-color: var(--accent);
+}
+
+.itemMenuAjustes:focus-visible,
+.cerrarAjustes:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.separadorMenuAjustes {
+    height: 1px;
+    margin: 0.55rem 0.5rem;
+    background-color: var(--borde-vidrio);
+}
+
+.cuerpoAjustes {
+    padding: 1.6rem 2rem 2rem;
+    min-width: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: var(--border) transparent;
+}
+
+.panelAjustes + .panelAjustes {
+    margin-top: 2.5rem;
+}
+
+/* con JS solo queda un panel visible y el margen entre paneles sobra */
+.panelAjustes[hidden] + .panelAjustes {
+    margin-top: 0;
+}
+
+.tituloPanelAjustes {
+    margin: 0 0 1.25rem;
+    font-size: 1.45rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
 .seccionAjustes {
     background-color: var(--bg-card);
     border: 1px solid var(--border);
     border-radius: var(--radio);
-    box-shadow: var(--shadow-card);
-    padding: 1.5rem;
+    overflow: hidden;
 }
 
 .seccionAjustes + .seccionAjustes {
-    margin-top: 1.75rem;
+    margin-top: 1.25rem;
 }
 
 .cabeceraSeccionAjustes {
     display: flex;
-    flex-wrap: wrap;
-    gap: 1rem;
-    justify-content: space-between;
+    gap: 0.9rem;
     align-items: flex-start;
+    padding: 1.1rem 1.25rem;
+}
+
+.iconoSeccionAjustes {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background-color: var(--bg-input);
+    color: var(--accent);
+}
+
+.iconoSeccionAjustes svg {
+    width: 20px;
+    height: 20px;
 }
 
 .textoSeccionAjustes {
-    flex: 1 1 320px;
+    flex: 1 1 auto;
+    min-width: 0;
 }
 
-.textoSeccionAjustes h2 {
-    margin: 0 0 0.4rem;
-    font-size: 1.15rem;
+.textoSeccionAjustes h3 {
+    margin: 0.1rem 0 0.25rem;
+    font-size: 1rem;
+    font-weight: 600;
 }
 
 .textoSeccionAjustes p {
     margin: 0;
     color: var(--text-muted);
-    font-size: 0.9rem;
+    font-size: 0.86rem;
+}
+
+.cuerpoSeccionAjustes {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    margin: 0;
+    padding: 1.1rem 1.25rem;
+    border-top: 1px solid var(--border);
+}
+
+.cuerpoSeccionAjustes > .estadoAjustes {
+    margin: 0;
+}
+
+/* un estado vacio no debe dejar hueco bajo los botones */
+.cuerpoSeccionAjustes > .estadoAjustes:empty {
+    display: none;
+}
+
+.cuerpoSeccionAjustes .campoFormulario {
+    margin: 0;
+}
+
+.cuerpoSeccionAjustes .campoFormulario label {
+    font-size: 0.74rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+.rejillaCamposAjustes {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 0.9rem;
+}
+
+.cuerpoSeccionAjustes > .notasVersion {
+    margin-top: 0;
+}
+
+.pieSeccionAjustes {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    background-color: rgba(0, 0, 0, 0.12);
+}
+
+.pieSeccionAjustes p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.86rem;
+}
+
+@media (max-width: 760px) {
+    /* en estrecho no cabe a pantalla fija: vuelve a desplazarse la pagina entera */
+    .ventanaAjustes {
+        grid-template-columns: 1fr;
+        grid-template-rows: none;
+        flex: none;
+    }
+
+    .cuerpoAjustes {
+        overflow-y: visible;
+    }
+
+    .menuAjustes {
+        border-right: none;
+        border-bottom: 1px solid var(--borde-vidrio);
+    }
+
+    /* en estrecho el menu pasa a una fila de pestanas desplazable */
+    .navAjustes {
+        flex-direction: row;
+        overflow-x: auto;
+    }
+
+    .separadorMenuAjustes,
+    .itemMenuAjustes[aria-current="page"]::before {
+        display: none;
+    }
+
+    .itemMenuAjustes {
+        flex: none;
+    }
+
+    .cuerpoAjustes {
+        padding: 1.2rem 1rem 1.5rem;
+    }
 }
 
 .botonAccion {
@@ -997,7 +1558,6 @@ body.paginaHerramienta .descripcionHerramienta {
 
 .tablaAjustes {
     width: 100%;
-    margin-top: 1.4rem;
     border-collapse: collapse;
     font-size: 0.9rem;
 }
@@ -1037,6 +1597,14 @@ body.paginaHerramienta .descripcionHerramienta {
 
 .celdaCambios--activa {
     color: var(--accent);
+}
+
+.formularioAcceso {
+    max-width: 460px;
+}
+
+.formularioAcceso form {
+    margin-top: 1.2rem;
 }
 
 .estadoAjustes {
@@ -1107,13 +1675,6 @@ body.paginaHerramienta .descripcionHerramienta {
 
 /* --- seccion HTTPS en ajustes ------------------------------------------- */
 
-.bloqueHttps {
-    display: flex;
-    flex-direction: column;
-    gap: 0.9rem;
-    margin-top: 1.2rem;
-}
-
 .bloqueHttps .estadoAjustes {
     margin-top: 0;
 }
@@ -1132,6 +1693,13 @@ body.paginaHerramienta .descripcionHerramienta {
 .enlaceBoton {
     display: inline-flex;
     align-items: center;
+    /* sin href (aun no hay certificado) el navegador quita la mano, pero sigue siendo pulsable */
+    cursor: pointer;
+}
+
+.enlaceBoton[aria-disabled="true"] {
+    opacity: 0.6;
+    pointer-events: none;
 }
 
 .bloqueHttps textarea[readonly] {
@@ -1168,18 +1736,48 @@ body.paginaHerramienta .descripcionHerramienta {
     padding: 0.1rem 0.35rem;
 }
 
+/* tres columnas con laterales iguales: el enlace a GitHub queda centrado en la barra sea cual
+   sea el ancho de la marca de la izquierda */
 .pie {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
     align-items: center;
     gap: 0.4rem 1rem;
     text-align: center;
     margin-bottom: var(--margen-barra);
-    padding: 0.65rem 1rem;
+    padding: 0.6rem 1.1rem;
     font-size: 0.82rem;
     color: var(--text-muted);
     bottom: var(--margen-barra);
+}
+
+.marcaPie {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    justify-self: start;
+}
+
+/* misma marca que el logo de la cabecera, en pequeno, para cerrar la pagina con la misma
+   identidad visual */
+.marcaPie::before {
+    content: "";
+    width: 12px;
+    height: 12px;
+    border-radius: 4px;
+    background: url("../img/logo.svg") center / contain no-repeat;
+    opacity: 0.85;
+}
+
+@media (max-width: 520px) {
+    .pie {
+        grid-template-columns: 1fr;
+        justify-items: center;
+    }
+
+    .marcaPie {
+        justify-self: center;
+    }
 }
 
 .pie a {
@@ -1211,14 +1809,10 @@ body.paginaHerramienta .descripcionHerramienta {
     }
 
     .contenido {
-        padding: 1.5rem 1rem;
+        padding: 1.5rem 0;
     }
 
     .formHerramienta {
-        padding: 1.2rem;
-    }
-
-    .seccionAjustes {
         padding: 1.2rem;
     }
 
@@ -1232,13 +1826,20 @@ body.paginaHerramienta .descripcionHerramienta {
 .cabeceraIndice {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: flex-end;
     justify-content: space-between;
     gap: 0.8rem 1.5rem;
 }
 
 .cabeceraIndice h1 {
-    margin-bottom: 0;
+    margin: 0;
+    line-height: 1.15;
+}
+
+.subtituloIndice {
+    margin: 0.35rem 0 0;
+    font-size: 0.88rem;
+    color: var(--text-muted);
 }
 
 .buscador {
@@ -1249,14 +1850,21 @@ body.paginaHerramienta .descripcionHerramienta {
 
 .entradaBuscador {
     width: min(340px, 60vw);
-    background-color: var(--bg-input);
-    border: 1px solid var(--border);
-    border-radius: 7px;
-    padding: 0.55rem 0.85rem;
+    background-color: var(--bg-vidrio);
+    /* lupa dibujada como fondo: evita tocar las plantillas y buscador.js */
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23a0a4b8' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: 0.85rem center;
+    backdrop-filter: var(--desenfoque-vidrio);
+    -webkit-backdrop-filter: var(--desenfoque-vidrio);
+    border: 1px solid var(--borde-vidrio);
+    border-radius: 10px;
+    box-shadow: var(--brillo-vidrio);
+    padding: 0.6rem 0.9rem 0.6rem 2.4rem;
     color: var(--text);
     font-family: inherit;
     font-size: 0.92rem;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    transition: border-color var(--transicion), box-shadow var(--transicion), background-color var(--transicion);
 }
 
 .entradaBuscador::placeholder {
@@ -1264,13 +1872,14 @@ body.paginaHerramienta .descripcionHerramienta {
 }
 
 .entradaBuscador:hover {
-    border-color: var(--border-hover);
+    border-color: rgba(91, 140, 255, 0.45);
 }
 
 .entradaBuscador:focus {
     outline: none;
+    background-color: var(--bg-vidrio-hover);
     border-color: var(--accent);
-    box-shadow: 0 0 0 3px var(--accent-soft);
+    box-shadow: var(--brillo-vidrio), 0 0 0 3px var(--accent-soft);
 }
 
 .contadorBuscador {

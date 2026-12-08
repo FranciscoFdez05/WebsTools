@@ -1,8 +1,54 @@
 document.addEventListener("DOMContentLoaded", () => {
+    prepararMenuAjustes();
     prepararRecargaDeHerramientas();
     prepararActualizacionDeLaApp();
     prepararActualizacionCompleta();
+    prepararCambioDePassword();
 });
+
+/* --- menu lateral: un panel visible cada vez ----------------------------------------- */
+
+const PANEL_AJUSTES_INICIAL = "sistema";
+
+// El panel va en el hash (#conexion...) para que recargar o compartir el enlace abra el mismo
+// panel; uno desconocido cae en el inicial en vez de dejar la pagina vacia.
+function mostrarPanelAjustes(nombre) {
+    const paneles = document.querySelectorAll(".panelAjustes");
+    const existe = Array.from(paneles).some((panel) => panel.dataset.panel === nombre);
+    const elegido = existe ? nombre : PANEL_AJUSTES_INICIAL;
+    paneles.forEach((panel) => {
+        panel.hidden = panel.dataset.panel !== elegido;
+    });
+    document.querySelectorAll(".itemMenuAjustes").forEach((item) => {
+        if (item.dataset.panel === elegido) {
+            item.setAttribute("aria-current", "page");
+        } else {
+            item.removeAttribute("aria-current");
+        }
+    });
+    // el panel se desplaza por dentro: el nuevo debe abrirse por arriba, no donde quedo el anterior
+    const cuerpo = document.querySelector(".cuerpoAjustes");
+    if (cuerpo) {
+        cuerpo.scrollTop = 0;
+    }
+}
+
+function prepararMenuAjustes() {
+    if (!document.querySelector(".ventanaAjustes")) {
+        return;
+    }
+    const panelDelHash = () => decodeURIComponent(location.hash.slice(1));
+    document.querySelectorAll(".itemMenuAjustes").forEach((item) => {
+        item.addEventListener("click", (evento) => {
+            // replaceState: cambiar de panel no debe llenar el historial de entradas
+            evento.preventDefault();
+            history.replaceState(null, "", `#${item.dataset.panel}`);
+            mostrarPanelAjustes(item.dataset.panel);
+        });
+    });
+    window.addEventListener("hashchange", () => mostrarPanelAjustes(panelDelHash()));
+    mostrarPanelAjustes(panelDelHash());
+}
 
 // El limitador y los fallos inesperados responden {"error": ...}, y un 500 sin manejar puede
 // llegar como HTML: las dos secciones necesitan distinguir esos casos de una respuesta buena.
@@ -354,6 +400,46 @@ function prepararActualizacionCompleta() {
         if (cuerpo.enMarcha) {
             detenerPolling();
             temporizador = setInterval(consultarPanel, INTERVALO_POLLING_MS);
+        }
+    });
+}
+
+/* --- crear o cambiar la contrasena de Ajustes ---------------------------------------- */
+
+function prepararCambioDePassword() {
+    const formulario = document.getElementById("formularioPassword");
+    const estado = document.getElementById("estadoPassword");
+    if (!formulario) {
+        return;
+    }
+    const boton = document.getElementById("botonGuardarPassword");
+    const actual = document.getElementById("passwordActual");
+    const nueva = document.getElementById("passwordNueva");
+    const repetida = document.getElementById("passwordRepetida");
+
+    formulario.addEventListener("submit", async (evento) => {
+        evento.preventDefault();
+        if (nueva.value !== repetida.value) {
+            pintarEstado(estado, "Las dos contrasenas nuevas no coinciden.", true);
+            return;
+        }
+        boton.disabled = true;
+        pintarEstado(estado, "Guardando...", false);
+        const { cuerpo, error } = await pedirJsonAjustes(formulario.dataset.apiUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ actual: actual ? actual.value : "", nueva: nueva.value, repetida: repetida.value }),
+        });
+        boton.disabled = false;
+        if (error) {
+            pintarEstado(estado, error, true);
+            return;
+        }
+        formulario.reset();
+        pintarEstado(estado, cuerpo.mensaje, false);
+        // sin contrasena previa la pagina no tiene campo "Actual" ni boton de cerrar sesion
+        if (!actual) {
+            window.location.reload();
         }
     });
 }

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="fondo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5b8cff"/>
+      <stop offset="1" stop-color="#8b5cf6"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#fondo)"/>
+  <!-- Analisis de archivos: documento con lineas de datos y una lupa examinandolo -->
+  <path d="M16 12h18l10 10v26a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4V16a4 4 0 0 1 4-4z" fill="#fff" fill-opacity="0.95"/>
+  <path d="M34 12v8a2 2 0 0 0 2 2h8" fill="#c7d6ff"/>
+  <g stroke="#5b8cff" stroke-width="2.5" stroke-linecap="round">
+    <path d="M18 26h12M18 32h8M18 38h6"/>
+  </g>
+  <circle cx="40" cy="40" r="8" fill="#5b8cff" fill-opacity="0.25" stroke="#3b2fa0" stroke-width="3.5"/>
+  <path d="M46 46l7 7" stroke="#3b2fa0" stroke-width="4.5" stroke-linecap="round"/>
+</svg>

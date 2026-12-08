@@ -70,6 +70,9 @@ class Config:
     # "or" y no el valor por defecto de os.environ.get: docker-compose pasa siempre la
     # variable, vacia si nadie la define, y esa cadena vacia pisaba lo puesto en config.ini
     ajustesPassword = os.environ.get("AJUSTES_PASSWORD") or _leerStr("app", "ajustesPassword", "")
+    # dias que el navegador sigue dentro de Ajustes sin volver a pedir la contrasena; cada
+    # visita renueva el plazo
+    ajustesSesionDias = _leerInt("app", "ajustesSesionDias", 30, 1)
 
     osintTimeoutSegundos = _leerInt("osint", "timeoutSegundos", 5, 1)
     geolocalizacionUrl = _leerStr("osint", "geolocalizacionUrl", "http://ip-api.com/json/")

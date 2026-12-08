@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}WebTools{% endblock %}</title>
+    <link rel="icon" type="image/svg+xml" href="{{ urlEstatico('img/logo.svg') }}">
     <link rel="stylesheet" href="{{ urlEstatico('css/style.css') }}">
 </head>
 <body class="{% block bodyClass %}{% endblock %}">
@@ -35,7 +36,7 @@
             <span class="fechaHora" id="fechaHora"></span>
             <a class="avisoActualizacion" id="avisoActualizacion" href="{{ url_for('ajustes') }}"
                data-api-url="{{ url_for('apiVersion') }}" hidden>Actualizacion disponible</a>
-            <a class="enlaceAjustes" href="{{ url_for('ajustes') }}" title="Ajustes" aria-label="Ajustes">&#9881;</a>
+            <a class="enlaceAjustes" href="{{ url_for('ajustes') }}" title="Ajustes" aria-label="Ajustes"></a>
         </div>
     </header>
 
@@ -44,6 +45,7 @@
     </main>
 
     <footer class="pie">
+        <span class="marcaPie">WebTools v{{ version }}</span>
         <a href="https://github.com/FranciscoFdez05" target="_blank" rel="noopener noreferrer">github.com/FranciscoFdez05</a>
     </footer>
 

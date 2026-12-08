@@ -35,10 +35,8 @@ HERRAMIENTAS_DE_RED = [
     herramienta
     for herramienta in HERRAMIENTAS
     if herramienta["categoriaSlug"] == "osint"
-    or (herramienta["categoriaSlug"] == "utilidades" and herramienta["slug"] in {
-        "internet-downloader", "descargador-video", "url-directa-video",
-        "descargador-paginas-web", "probador-api",
-    })
+    or herramienta["categoriaSlug"] == "descargas"
+    or (herramienta["categoriaSlug"] == "utilidades" and herramienta["slug"] == "probador-api")
 ]
 
 SEGUNDOS_MAXIMOS = 15

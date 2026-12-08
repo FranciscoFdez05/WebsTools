@@ -22,6 +22,7 @@ from pathlib import Path
 
 CLAVE_ENV = "AJUSTES_PASSWORD"
 BYTES_PASSWORD = 12
+RUTA_PASSWORD_WEB = Path("data") / "ajustes" / "password.json"
 
 
 def passwordEnEnv(lineas: list[str]) -> str:
@@ -82,7 +83,8 @@ def asegurarPassword(raiz: Path) -> str:
     if not rutaEnv.is_file():
         return ""
     lineas = rutaEnv.read_text(encoding="utf-8").splitlines()
-    if passwordEnEnv(lineas) or passwordEnConfig(raiz / "config.ini"):
+    # data/ajustes/password.json: la elegida desde la web, que gana a las otras dos
+    if passwordEnEnv(lineas) or passwordEnConfig(raiz / "config.ini") or (raiz / RUTA_PASSWORD_WEB).is_file():
         return ""
 
     # token_urlsafe: sin caracteres que haya que escapar en el .env ni al escribirla a mano

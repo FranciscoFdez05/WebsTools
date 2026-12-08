@@ -3,7 +3,7 @@
 // crearElemento, crearValor, copiarTexto y confirmarEnBoton, que define herramienta.js.
 
 const TEXTO_BOTON_COPIAR_VLC = "Copiar URL para VLC";
-const URL_LISTA_STREAMS_VLC = "/utilidades/streams-vlc";
+const URL_LISTA_STREAMS_VLC = "/descargas/streams-vlc";
 const MS_REFRESCO_STREAMS_VLC = 5000;
 
 window.renderizadoresResultado = {
@@ -58,7 +58,7 @@ function iniciarPanelStreamsVlc() {
     async function finalizar(idStream, boton) {
         boton.disabled = true;
         try {
-            const respuesta = await fetch(`/utilidades/api/streams-vlc/${encodeURIComponent(idStream)}/finalizar`, { method: "POST" });
+            const respuesta = await fetch(`/descargas/api/streams-vlc/${encodeURIComponent(idStream)}/finalizar`, { method: "POST" });
             if (respuesta.status === 403) {
                 const datos = await respuesta.json().catch(() => ({}));
                 window.alert(datos.error || "No puedes finalizar ese stream");

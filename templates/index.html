@@ -1,10 +1,14 @@
 {% extends "base.html" %}
+{% from "_tarjeta_herramienta.html" import tarjetaHerramienta %}
 
 {% block title %}WebTools{% endblock %}
 
 {% block content %}
 <div class="cabeceraIndice">
-    <h1>Categorias</h1>
+    <div>
+        <h1>Categorias</h1>
+        <p class="subtituloIndice">{{ categorias | length }} categorias &middot; {{ herramientas | length }} herramientas</p>
+    </div>
     <div class="buscador">
         <input type="search" id="buscadorGlobal" class="entradaBuscador" autocomplete="off"
                placeholder="Buscar entre {{ herramientas | length }} herramientas..."
@@ -27,22 +31,22 @@
 <div class="cuadriculaCategorias" id="cuadriculaCategorias">
     {% for categoria in categorias %}
     <a class="botonCategoria" href="{{ url_for(categoria.blueprint ~ '.index') }}">
+        <img class="iconoCategoria" src="{{ urlEstatico(categoria.imagen) }}" alt="" width="64" height="64">
         <h2>{{ categoria.nombre }}</h2>
         <p>{{ categoria.descripcion }}</p>
+        {% set totalCategoria = herramientas | selectattr('blueprint', 'equalto', categoria.blueprint) | list | length %}
+        <span class="metaCategoria">{{ totalCategoria }} herramienta{{ '' if totalCategoria == 1 else 's' }}</span>
     </a>
     {% endfor %}
 </div>
 </div>
 
-<div class="cuadriculaHerramientas" id="resultadosBusqueda" hidden>
+<div class="cuadriculaHerramientas cuadriculaHerramientas--conEtiqueta" id="resultadosBusqueda" hidden>
     {% for herramienta in herramientas %}
-    <a class="botonHerramienta"
-       data-buscable="{{ herramienta.nombre }} {{ herramienta.descripcion }} {{ herramienta.categoriaNombre }} {{ herramienta.slug }}"
-       href="{{ url_for(herramienta.blueprint ~ '.herramienta', toolSlug=herramienta.slug) }}">
-        <span class="etiquetaCategoria">{{ herramienta.categoriaNombre }}</span>
-        <h3>{{ herramienta.nombre }}</h3>
-        <p>{{ herramienta.descripcion }}</p>
-    </a>
+    {{ tarjetaHerramienta(herramienta,
+                          url_for(herramienta.blueprint ~ '.herramienta', toolSlug=herramienta.slug),
+                          herramienta.nombre ~ ' ' ~ herramienta.descripcion ~ ' ' ~ herramienta.detalle ~ ' ' ~ herramienta.categoriaNombre ~ ' ' ~ herramienta.slug,
+                          etiqueta=herramienta.categoriaNombre) }}
     {% endfor %}
 </div>
 
@@ -51,4 +55,5 @@
 
 {% block scripts %}
 <script src="{{ urlEstatico('js/buscador.js') }}"></script>
+<script src="{{ urlEstatico('js/tarjetas.js') }}"></script>
 {% endblock %}

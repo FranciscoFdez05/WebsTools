@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <!-- Icono del boton de ajustes de WebTools. Se pinta como mascara CSS (.enlaceAjustes::before),
+       asi toma el color del texto y cambia al color de acento en hover sin duplicar el archivo.
+       Engranaje de 8 dientes trapezoidales con esquinas redondeadas por el trazo, aro hueco y
+       un nucleo central que lo distingue del engranaje generico del sistema. -->
+  <g fill="#000" fill-rule="evenodd" stroke="#000" stroke-width="0.9" stroke-linejoin="round">
+    <path d="M19.83 9.58 L22.45 10.21 L22.45 13.79 L19.83 14.42 L19.25 15.83 L20.66 18.12 L18.12 20.66 L15.83 19.25 L14.42 19.83 L13.79 22.45 L10.21 22.45 L9.58 19.83 L8.17 19.25 L5.88 20.66 L3.34 18.12 L4.75 15.83 L4.17 14.42 L1.55 13.79 L1.55 10.21 L4.17 9.58 L4.75 8.17 L3.34 5.88 L5.88 3.34 L8.17 4.75 L9.58 4.17 L10.21 1.55 L13.79 1.55 L14.42 4.17 L15.83 4.75 L18.12 3.34 L20.66 5.88 L19.25 8.17Z M12 7.4 A4.6 4.6 0 1 0 12 16.6 A4.6 4.6 0 1 0 12 7.4Z"/>
+  </g>
+  <circle cx="12" cy="12" r="2.1" fill="#000"/>
+</svg>

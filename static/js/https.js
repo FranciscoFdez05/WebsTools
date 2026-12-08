@@ -36,7 +36,6 @@ function prepararPanelHttps(seccion) {
     // lo que el usuario escribe no se pisa al refrescar el estado tras otra accion
     let nombresEditados = false;
 
-    elementos.descargarCa.href = urls.caUrl;
     elementos.nombres.addEventListener("input", () => {
         nombresEditados = true;
     });
@@ -80,10 +79,26 @@ function prepararPanelHttps(seccion) {
         elementos.nombres.readOnly = e.activado;
     }
 
+    function hayCertificadoEmitido(e) {
+        return Boolean(e && e.caDisponible && e.nombres.length > 0);
+    }
+
+    // Sin certificado el enlace no lleva href: no hay CA que bajar y pulsarlo emite primero.
+    function pintarDescargaCa(hayCertificado) {
+        if (hayCertificado) {
+            elementos.descargarCa.href = urls.caUrl;
+            elementos.descargarCa.title = "";
+        } else {
+            elementos.descargarCa.removeAttribute("href");
+            elementos.descargarCa.title = "Emite el certificado y descarga la CA";
+        }
+    }
+
     function pintarBotones(e) {
-        const hayCertificado = e.caDisponible && e.nombres.length > 0;
+        const hayCertificado = hayCertificadoEmitido(e);
         mostrar(elementos.emitir, !e.activado);
-        mostrar(elementos.descargarCa, e.caDisponible);
+        mostrar(elementos.descargarCa, true);
+        pintarDescargaCa(hayCertificado);
         mostrar(elementos.comprobarAparato, hayCertificado);
         mostrar(elementos.probarCertificado, hayCertificado);
         mostrar(elementos.activar, hayCertificado && !e.activado);
@@ -188,12 +203,13 @@ function prepararPanelHttps(seccion) {
         mostrar(elementos.listaPrueba, resultado.nombres.length > 0);
     }
 
-    accion(elementos.emitir, elementos.estadoCertificado, async () => {
+    // Devuelve true si el certificado queda emitido, para que la descarga sepa si seguir.
+    async function emitirCertificado() {
         pintarEstado(elementos.estadoCertificado, "Emitiendo el certificado...", false);
         const { cuerpo, error } = await postJson(urls.prepararUrl, { nombres: leerNombres() });
         if (error) {
             pintarEstado(elementos.estadoCertificado, error, true);
-            return;
+            return false;
         }
         nombresEditados = false;
         pintar(cuerpo);
@@ -202,6 +218,40 @@ function prepararPanelHttps(seccion) {
             "Certificado emitido. Descarga la CA, instalala en cada aparato y comprueba que se fia de ella.",
             false,
         );
+        return hayCertificadoEmitido(cuerpo);
+    }
+
+    accion(elementos.emitir, elementos.estadoCertificado, emitirCertificado);
+
+    let emitiendoDesdeDescarga = false;
+    elementos.descargarCa.addEventListener("click", async (evento) => {
+        if (hayCertificadoEmitido(estadoActual)) {
+            return; // descarga normal por el href
+        }
+        evento.preventDefault();
+        if (emitiendoDesdeDescarga) {
+            return;
+        }
+        // un <a> no admite disabled: se bloquea a mano para no emitir dos veces
+        emitiendoDesdeDescarga = true;
+        elementos.descargarCa.setAttribute("aria-disabled", "true");
+        elementos.emitir.disabled = true;
+        try {
+            if (await emitirCertificado()) {
+                pintarEstado(
+                    elementos.estadoCertificado,
+                    "Certificado emitido. Descargando la CA: instalala en cada aparato y comprueba que se fia de ella.",
+                    false,
+                );
+                location.href = urls.caUrl;
+            }
+        } catch (error) {
+            pintarEstado(elementos.estadoCertificado, `Error de red: ${error.message}`, true);
+        } finally {
+            emitiendoDesdeDescarga = false;
+            elementos.descargarCa.removeAttribute("aria-disabled");
+            elementos.emitir.disabled = false;
+        }
     });
 
     accion(elementos.comprobarAparato, elementos.estadoCertificado, async () => {
@@ -306,10 +356,15 @@ function prepararPanelHttps(seccion) {
         }
         // el boton de la seccion Version ya pide la senial al vigilante y sigue el progreso
         botonCompleta.click();
+        // el boton vive en el panel Sistema, oculto mientras se esta en Conexion
+        if (typeof mostrarPanelAjustes === "function") {
+            history.replaceState(null, "", "#sistema");
+            mostrarPanelAjustes("sistema");
+        }
         botonCompleta.scrollIntoView({ behavior: "smooth", block: "center" });
         pintarEstado(
             elementos.estadoPuertos,
-            "Actualizacion completa pedida: sigue el progreso en la seccion Version.",
+            "Actualizacion completa pedida: sigue el progreso en Sistema > Version.",
             false,
         );
     });

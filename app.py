@@ -1,15 +1,16 @@
-import hmac
 import ipaddress
 import os
 import platform
 import sys
 import time
 import urllib.parse
+from datetime import timedelta
 
-from flask import Flask, Response, jsonify, render_template, request, url_for
+from flask import Flask, Response, jsonify, redirect, render_template, request, url_for
 from flask_limiter import Limiter
 from werkzeug.exceptions import HTTPException, InternalServerError
 
+import acceso_ajustes
 from catalogo import (
     CATEGORIAS,
     nombreCategoria,
@@ -60,6 +61,7 @@ from categories.osint.routes import osintBp
 from categories.texto.routes import textoBp
 from categories.redes.routes import redesBp
 from categories.utilidades.routes import utilidadesBp
+from categories.descargas.routes import descargasBp
 from categories.json_prog.routes import jsonProgBp
 from tls import convergerEnSegundoPlano, leerEstado, normalizarNombres
 from tls_routes import VISTAS_TLS, tlsBp
@@ -92,8 +94,12 @@ def _obtenerIpCliente():
 # actualizacion de la cabecera en todas las paginas.
 VISTAS_PROTEGIDAS = {
     "ajustes", "apiActualizarHerramientas", "apiActualizarApp",
-    "apiActualizarAppCompleta", "apiActualizacionEstado",
+    "apiActualizarAppCompleta", "apiActualizacionEstado", "apiCambiarPassword",
 } | VISTAS_TLS
+
+# formularios de entrar y salir de Ajustes: no cuelgan de /api/ (son paginas con <form>), pero
+# cambian algo y pasan igualmente por la comprobacion de CSRF
+VISTAS_ACCESO = frozenset({"accesoAjustes", "salirAjustes"})
 
 
 SEGUNDOS_CACHE_ESTATICOS = 365 * 24 * 3600
@@ -227,10 +233,18 @@ def _esPeticionLocal() -> bool:
         return False
 
 
-def _passwordCorrecta(enviada):
-    # compare_digest y no ==: comparar cadenas normales corta en el primer caracter distinto,
-    # y esa diferencia de tiempo le dice a quien prueba cuantos lleva acertados
-    return hmac.compare_digest(enviada or "", Config.ajustesPassword)
+def _destinoSeguro(destino: str | None) -> str:
+    """Ruta a la que volver tras entrar en Ajustes, solo si es de esta misma app.
+
+    Args:
+        destino: Valor de ?siguiente= o del formulario.
+
+    Returns:
+        La ruta si es local ("/algo", nunca "//otro.host" ni "/\\otro.host"), o /ajustes.
+    """
+    if destino and destino.startswith("/") and not destino.startswith("//") and "\\" not in destino:
+        return destino
+    return url_for("ajustes")
 
 
 def _esRutaApi():
@@ -239,8 +253,9 @@ def _esRutaApi():
 
 
 # vistas fuera de /api/ que si pasan por el limitador: el stream de VLC lo abre el reproductor
-# (no fetch) pero cada apertura lanza yt-dlp y ffmpeg
-VISTAS_LIMITADAS_FUERA_DE_API = frozenset({"utilidades.streamVlc"})
+# (no fetch) pero cada apertura lanza yt-dlp y ffmpeg; el acceso a Ajustes, para frenar a
+# quien pruebe contrasenas o codigos
+VISTAS_LIMITADAS_FUERA_DE_API = frozenset({"descargas.streamVlc", "accesoAjustes"})
 
 
 # limite global por IP para todas las herramientas; OSINT usa un limite mas estricto por ser mas sensible a abuso
@@ -282,6 +297,12 @@ def createApp():
     app.jinja_env.globals["urlEstatico"] = _urlEstatico
     # cabeceras X-RateLimit-* y Retry-After en las respuestas de las herramientas
     app.config["RATELIMIT_HEADERS_ENABLED"] = True
+    # la cookie de Ajustes: dura dias y se renueva con cada visita. Lax para que un enlace
+    # desde otra web abra Ajustes con la sesion, pero un POST desde ella no la lleve. Sin
+    # Secure: el puerto HTTP en claro sigue siendo el acceso de rescate
+    app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=Config.ajustesSesionDias)
+    app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+    app.config["SESSION_COOKIE_HTTPONLY"] = True
 
     # ayudantes del catalogo que usan las plantillas: campos normalizados del formulario de
     # herramienta y nombre legible de la categoria a la que pertenece
@@ -297,6 +318,7 @@ def createApp():
     app.register_blueprint(textoBp)
     app.register_blueprint(redesBp)
     app.register_blueprint(utilidadesBp)
+    app.register_blueprint(descargasBp)
     app.register_blueprint(jsonProgBp)
 
     # el panel HTTPS hace varias consultas al abrir Ajustes y al probar; limite propio para
@@ -306,7 +328,7 @@ def createApp():
 
     # descargas de video/audio y de paginas web son costosas en CPU/red/disco; limite mas
     # estricto que el resto de utilidades
-    for vistaDescarga in ("utilidades.apiDescargadorVideo", "utilidades.apiDescargadorPaginasWeb", "utilidades.streamVlc"):
+    for vistaDescarga in ("descargas.apiDescargadorVideo", "descargas.apiDescargadorPaginasWeb", "descargas.streamVlc"):
         limiter.limit("6 per minute")(app.view_functions[vistaDescarga])
 
     # cada una de estas lanza cientos de conexiones por ejecucion (400 sitios, 120 servicios,
@@ -368,7 +390,8 @@ def createApp():
 
     @app.before_request
     def rechazarPeticionesCrossSite():
-        if request.method in METODOS_SEGUROS or not _esRutaApi() or not _peticionCrossSite():
+        protegida = _esRutaApi() or request.endpoint in VISTAS_ACCESO
+        if request.method in METODOS_SEGUROS or not protegida or not _peticionCrossSite():
             return None
         return jsonify({"error": "Peticion rechazada: viene de otra web.", "codigo": 403}), 403
 
@@ -382,30 +405,28 @@ def createApp():
     def pedirPasswordDeAjustes():
         if request.endpoint not in VISTAS_PROTEGIDAS:
             return None
-        if not Config.ajustesPassword:
+        if not acceso_ajustes.hayPassword():
             # sin contrasena solo desde la propia maquina: abierto a la red, cualquiera podia
-            # actualizar el codigo, recargar modulos o cambiar los puertos
+            # actualizar el codigo, recargar modulos o cambiar los puertos. Desde la red se
+            # crea en /ajustes/acceso con el codigo de un solo uso del log
             if _esPeticionLocal():
                 return None
-            mensaje = (
-                "Ajustes no tiene contrasena y solo se puede abrir desde el propio servidor. "
-                "Define AJUSTES_PASSWORD en .env (o ajustesPassword en config.ini) y reinicia."
-            )
             if _esRutaApi():
+                mensaje = (
+                    "Ajustes no tiene contrasena todavia: abre Ajustes y creala con el codigo del "
+                    "log del servidor, o define AJUSTES_PASSWORD en .env y reinicia."
+                )
                 return jsonify({"error": mensaje, "codigo": 403}), 403
-            return Response(mensaje, 403, mimetype="text/plain")
-        if _passwordCorrecta(getattr(request.authorization, "password", None)):
+            return redirect(url_for("accesoAjustes", siguiente=request.path))
+        if acceso_ajustes.peticionAutenticada():
             return None
 
-        # Basic y no un formulario con sesion: el navegador guarda la contrasena y la reenvia
-        # sola en las llamadas fetch que hace la propia pantalla, sin login que mantener
-        cabeceras = {"WWW-Authenticate": 'Basic realm="Ajustes de WebsTools"'}
+        # sin WWW-Authenticate a proposito: con ella el navegador abre su dialogo de usuario y
+        # contrasena en vez de dejar que la pantalla mande a /ajustes/acceso
         if _esRutaApi():
-            respuesta = jsonify({"error": "Ajustes protegido por contrasena.", "codigo": 401})
-            respuesta.status_code = 401
-            respuesta.headers.extend(cabeceras)
-            return respuesta
-        return Response("Ajustes protegido por contrasena.", 401, cabeceras)
+            mensaje = "Ajustes protegido por contrasena: inicia sesion en Ajustes y vuelve a intentarlo."
+            return jsonify({"error": mensaje, "codigo": 401}), 401
+        return redirect(url_for("accesoAjustes", siguiente=request.path))
 
     # Lo consultan el healthcheck de docker-compose y docker-update.sh. No se limita a decir
     # que el proceso responde: cuenta las herramientas del catalogo y devuelve 503 si no hay
@@ -429,7 +450,66 @@ def createApp():
 
     @app.route("/ajustes")
     def ajustes():
-        return render_template("ajustes.html", catalogo=obtenerCatalogo(), repoGithub=Config.repoGithub)
+        return render_template(
+            "ajustes.html", catalogo=obtenerCatalogo(), repoGithub=Config.repoGithub,
+            tienePassword=acceso_ajustes.hayPassword(),
+        )
+
+    def _paginaAcceso(crear: bool, siguiente: str, error: str | None) -> str:
+        return render_template(
+            "acceso.html", crear=crear, siguiente=siguiente, error=error, diasSesion=Config.ajustesSesionDias,
+        )
+
+    # entrar en Ajustes (o crear la primera contrasena con el codigo del log). Formulario HTML
+    # y no fetch: funciona sin JS y el navegador puede ofrecer guardar la contrasena
+    @app.route("/ajustes/acceso", methods=["GET", "POST"])
+    @limiter.limit("10 per minute", methods=["POST"])
+    def accesoAjustes():
+        siguiente = _destinoSeguro(request.values.get("siguiente"))
+        crear = not acceso_ajustes.hayPassword()
+        if crear:
+            # garantiza que haya codigo en el log aunque la contrasena se borrase en marcha
+            acceso_ajustes.codigoConfiguracion()
+        elif acceso_ajustes.sesionValida():
+            return redirect(siguiente)
+
+        if request.method == "GET":
+            return _paginaAcceso(crear, siguiente, None)
+
+        try:
+            if crear:
+                acceso_ajustes.crearPasswordInicial(
+                    request.form.get("codigo", ""), request.form.get("password", ""), request.form.get("repetida", ""),
+                )
+            elif not acceso_ajustes.passwordCorrecta(request.form.get("password")):
+                raise acceso_ajustes.ErrorPassword("Contrasena incorrecta.")
+        except acceso_ajustes.ErrorPassword as error:
+            return _paginaAcceso(crear, siguiente, str(error)), 401
+
+        acceso_ajustes.iniciarSesion()
+        return redirect(siguiente)
+
+    @app.route("/ajustes/salir", methods=["POST"])
+    def salirAjustes():
+        acceso_ajustes.cerrarSesion()
+        return redirect(url_for("index"))
+
+    @app.route("/api/ajustes/password", methods=["POST"])
+    @limiter.limit("6 per minute")
+    def apiCambiarPassword():
+        datos = request.get_json(silent=True)
+        if not isinstance(datos, dict):
+            return jsonify({"error": "Se esperaba un objeto JSON.", "codigo": 400}), 400
+        campos = {clave: datos.get(clave, "") for clave in ("actual", "nueva", "repetida")}
+        if not all(isinstance(valor, str) for valor in campos.values()):
+            return jsonify({"error": "Las contrasenas deben ser texto.", "codigo": 400}), 400
+        try:
+            acceso_ajustes.cambiarPassword(campos["actual"], campos["nueva"], campos["repetida"])
+        except acceso_ajustes.ErrorPassword as error:
+            return jsonify({"error": str(error), "codigo": 400}), 400
+        # este navegador sigue dentro; los demas tienen la huella vieja y tendran que entrar
+        acceso_ajustes.iniciarSesion()
+        return jsonify({"mensaje": "Contrasena guardada. Los demas navegadores tendran que volver a entrar."})
 
     # recargar el catalogo relee y reejecuta los modulos de cada categoria: mas caro que
     # una herramienta normal, asi que lleva un limite mas estricto
@@ -476,6 +556,8 @@ def createApp():
 
 
 app = createApp()
+# sin contrasena, deja en el log el codigo para crearla desde la red (ver acceso_ajustes)
+acceso_ajustes.anunciarCodigoSiHaceFalta()
 # reaplica en Caddy el HTTPS guardado (solo con Docker); en un hilo para no retrasar el arranque
 convergerEnSegundoPlano()
 

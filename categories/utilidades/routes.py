@@ -1,21 +1,28 @@
-import hmac
-import ipaddress
-import urllib.parse
+from flask import Blueprint, Response, jsonify, redirect, render_template, request, url_for
 
-from flask import Blueprint, Response, jsonify, render_template, request, url_for
-
-from config import Config
 from entrada import leerDatos
 
 from . import logic
-from . import streams_vlc
 
 utilidadesBp = Blueprint("utilidades", __name__, url_prefix="/utilidades")
+
+# herramientas que vivian aqui y pasaron a la categoria Descargas: sus URLs antiguas redirigen
+# para no romper marcadores, la lista de recientes ni las URLs de VLC ya copiadas
+HERRAMIENTAS_MOVIDAS_A_DESCARGAS = frozenset({
+    "descargador-video", "url-directa-video", "internet-downloader", "descargador-paginas-web",
+})
 
 TOOLS = {
     "timestamp-fecha": {
         "nombre": "Conversor Timestamp <-> Fecha",
         "descripcion": "Convierte un timestamp Unix a fecha ISO 8601 y viceversa",
+        "detalle": "Convierte un timestamp Unix en una fecha legible ISO 8601 y una fecha en su timestamp.",
+        "casosUso": [
+            "Interpretar marcas de tiempo de logs",
+            "Depurar campos de fecha en bases de datos o APIs",
+            "Calcular el timestamp de una fecha concreta",
+        ],
+        "icono": '<rect x="3" y="5" width="13" height="13" rx="1.5"/><path d="M3 9h13M7 3v4M12 3v4"/><circle cx="17" cy="17" r="4"/><path d="M17 15v2l1.5 1"/>',
         "campos": [
             {"nombre": "timestampUnix", "tipo": "text", "etiqueta": "Timestamp Unix (segundos)"},
             {"nombre": "fechaIso", "tipo": "text", "etiqueta": "Fecha ISO 8601 (ej. 2026-07-29T12:00:00)"},
@@ -24,6 +31,13 @@ TOOLS = {
     "unix-time": {
         "nombre": "Conversor Unix Time",
         "descripcion": "Convierte entre segundos y milisegundos Unix; en blanco usa la hora actual",
+        "detalle": "Convierte entre segundos y milisegundos Unix. Si lo dejas en blanco, usa la hora actual.",
+        "casosUso": [
+            "Pasar timestamps de JavaScript (ms) a segundos",
+            "Obtener la hora actual en formato Unix",
+            "Corregir fechas desfasadas por mezclar unidades",
+        ],
+        "icono": '<circle cx="12" cy="13" r="8"/><path d="M10 2h4M12 2v3M12 13l3-3M19 6l1.5-1.5"/>',
         "campos": [
             {"nombre": "valor", "tipo": "text", "etiqueta": "Valor (vacio = ahora)"},
             {"nombre": "unidad", "tipo": "select", "etiqueta": "Unidad del valor", "opciones": ["segundos", "milisegundos"]},
@@ -32,6 +46,13 @@ TOOLS = {
     "conversor-unidades": {
         "nombre": "Conversor de Unidades",
         "descripcion": "Convierte valores entre unidades de longitud, peso, datos o temperatura",
+        "detalle": "Convierte valores entre unidades de longitud, peso, almacenamiento de datos y temperatura.",
+        "casosUso": [
+            "Pasar de pulgadas a centimetros",
+            "Convertir GB a GiB al dimensionar discos",
+            "Cambiar de grados Celsius a Fahrenheit",
+        ],
+        "icono": '<path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>',
         "campos": [
             {"nombre": "categoria", "tipo": "select", "etiqueta": "Categoria", "opciones": ["longitud", "peso", "datos", "temperatura"]},
             {"nombre": "valor", "tipo": "text", "etiqueta": "Valor"},
@@ -42,29 +63,52 @@ TOOLS = {
     "generador-clave-api": {
         "nombre": "Generador de Claves API",
         "descripcion": "Genera una clave API aleatoria criptograficamente segura",
+        "detalle": "Genera una clave API aleatoria con un generador criptograficamente seguro, lista para usar como secreto.",
+        "casosUso": [
+            "Crear el token de un servicio propio",
+            "Generar el SECRET_KEY de una aplicacion web",
+            "Rotar credenciales comprometidas",
+        ],
+        "icono": '<circle cx="7" cy="12" r="3.5"/><path d="M10.5 12H21M18 12v3M15 12v2"/><path d="M13 6.5h8M13 18h5"/>',
         "campos": [
             {"nombre": "longitudBytes", "tipo": "text", "etiqueta": "Longitud en bytes (8-128, por defecto 32)"},
             {"nombre": "formato", "tipo": "select", "etiqueta": "Formato", "opciones": list(logic.FORMATOS_CLAVE_API)},
         ],
     },
-    "internet-downloader": {
-        "nombre": "Internet Downloader",
-        "descripcion": "Descarga un archivo desde una URL publica (solo http/https, IPs privadas bloqueadas)",
-        "campos": [{"nombre": "url", "tipo": "text", "etiqueta": "URL (http:// o https://)"}],
-    },
     "qr-generator": {
         "nombre": "QR Generator",
         "descripcion": "Genera un codigo QR a partir de un texto o URL y lo descarga como PNG",
+        "detalle": "Genera un codigo QR con el texto o la URL que indiques y lo descarga como PNG.",
+        "casosUso": [
+            "Compartir la URL de una web en un cartel",
+            "Pasar un texto largo al movil",
+            "Etiquetar equipos o inventario",
+        ],
+        "icono": '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M17 21h4v-4M14 21v.01M5.5 5.5h2v2h-2zM16.5 5.5h2v2h-2zM5.5 16.5h2v2h-2z"/>',
         "campos": [{"nombre": "texto", "tipo": "textarea", "etiqueta": "Texto o URL"}],
     },
     "qr-reader": {
         "nombre": "QR Reader",
         "descripcion": "Lee el contenido de uno o varios codigos QR en una imagen",
+        "detalle": "Lee el contenido de todos los codigos QR que aparecen en una imagen.",
+        "casosUso": [
+            "Ver a donde lleva un QR antes de abrirlo en el movil",
+            "Extraer texto de capturas que contienen QR",
+            "Analizar QR sospechosos (quishing)",
+        ],
+        "icono": '<path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M7 7h3v3H7zM14 7h3v3h-3zM7 14h3v3H7zM14 14h3v3h-3z"/><path d="M2 12h20"/>',
         "campos": [{"nombre": "archivo", "tipo": "file", "etiqueta": "Imagen con codigo QR"}],
     },
     "lorem-ipsum": {
         "nombre": "Generador de Lorem Ipsum",
         "descripcion": "Genera parrafos de texto de relleno Lorem Ipsum",
+        "detalle": "Genera los parrafos de texto de relleno Lorem Ipsum que necesites.",
+        "casosUso": [
+            "Maquetar una web antes de tener los textos",
+            "Rellenar prototipos y disenos",
+            "Datos de prueba para formularios o bases de datos",
+        ],
+        "icono": '<path d="M13 4v16M17 4v16M19 4H9.5a4 4 0 0 0 0 8H13"/>',
         "campos": [
             {"nombre": "numParrafos", "tipo": "text", "etiqueta": "Numero de parrafos (1-20)"},
             {"nombre": "numFrasesPorParrafo", "tipo": "text", "etiqueta": "Frases por parrafo (1-20)"},
@@ -73,6 +117,13 @@ TOOLS = {
     "nombres-aleatorios": {
         "nombre": "Generador de Nombres Aleatorios",
         "descripcion": "Genera nombres y apellidos aleatorios",
+        "detalle": "Genera nombres y apellidos ficticios aleatorios.",
+        "casosUso": [
+            "Datos de prueba para bases de datos",
+            "Personajes o usuarios de ejemplo en demos",
+            "Anonimizar capturas de pantalla",
+        ],
+        "icono": '<circle cx="8" cy="8" r="3"/><path d="M3 19c0-2.8 2.2-5 5-5s5 2.2 5 5"/><path d="M14 8h2.5l3.5 8H22M14 16h2.5L20 8h2"/>',
         "campos": [
             {"nombre": "cantidad", "tipo": "text", "etiqueta": "Cantidad (1-50)"},
             {"nombre": "genero", "tipo": "select", "etiqueta": "Genero", "opciones": ["aleatorio", "masculino", "femenino"]},
@@ -81,53 +132,27 @@ TOOLS = {
     "generador-user-agent": {
         "nombre": "Generador de User-Agent",
         "descripcion": "Devuelve un User-Agent real de una lista curada por navegador",
+        "detalle": "Devuelve un User-Agent real de una lista seleccionada por navegador.",
+        "casosUso": [
+            "Probar como responde una web a distintos navegadores",
+            "Configurar scripts de scraping o pruebas",
+            "Simular visitas desde movil o escritorio",
+        ],
+        "icono": '<rect x="2" y="3" width="20" height="13" rx="2"/><path d="M8 21h8M12 16v5"/><circle cx="12" cy="8" r="2"/><path d="M8.5 13.5c.6-1.3 1.9-2 3.5-2s2.9.7 3.5 2"/>',
         "campos": [
             {"nombre": "navegador", "tipo": "select", "etiqueta": "Navegador", "opciones": ["aleatorio", "chrome", "firefox", "safari", "edge"]},
-        ],
-    },
-    "descargador-video": {
-        "nombre": "Descargador de Video/Audio",
-        "descripcion": "Descarga video (MP4) o audio (MP3) desde YouTube, Twitter/X, TikTok y otras webs compatibles",
-        "campos": [
-            {"nombre": "url", "tipo": "text", "etiqueta": "URL del video"},
-            {"nombre": "formato", "tipo": "select", "etiqueta": "Formato", "opciones": list(logic.FORMATOS_DESCARGA_PERMITIDOS)},
-            {
-                "nombre": "calidad",
-                "tipo": "select",
-                "etiqueta": "Calidad (video: resolucion, audio: bitrate)",
-                "opciones": list(logic.CALIDADES_VIDEO_DESCARGA) + list(logic.CALIDADES_AUDIO_DESCARGA),
-            },
-        ],
-    },
-    "url-directa-video": {
-        "nombre": "URL Directa de Video (VLC)",
-        "descripcion": "Da una URL de WebsTools que emite el video con audio para abrirla en VLC (Medio > Abrir ubicacion de red), sin descargar el archivo",
-        "campos": [
-            {"nombre": "url", "tipo": "text", "etiqueta": "URL del video"},
-            {
-                "nombre": "calidad",
-                "tipo": "select",
-                "etiqueta": "Calidad (resolucion maxima)",
-                "opciones": list(logic.CALIDADES_VIDEO_DESCARGA),
-            },
-        ],
-    },
-    "descargador-paginas-web": {
-        "nombre": "Descargador de Paginas Web",
-        "descripcion": "Descarga una pagina con wget (en segundo plano) y la entrega en un ZIP listo para ver sin conexion",
-        "campos": [
-            {"nombre": "url", "tipo": "text", "etiqueta": "URL de la pagina (ej. https://ejemplo.com)"},
-            {
-                "nombre": "modo",
-                "tipo": "select",
-                "etiqueta": "Modo (pagina: solo esta URL y sus recursos. sitio: enlaces del mismo dominio, hasta 2 niveles)",
-                "opciones": list(logic.MODOS_DESCARGA_WEB),
-            },
         ],
     },
     "probador-api": {
         "nombre": "Probador de API",
         "descripcion": "Comprueba si una clave API es valida enviandola a un endpoint y muestra la respuesta",
+        "detalle": "Envia una clave API a un endpoint y muestra el codigo de estado y la respuesta, para saber si la clave es valida.",
+        "casosUso": [
+            "Comprobar si una clave API sigue activa",
+            "Verificar que una clave filtrada se ha revocado",
+            "Depurar errores de autenticacion",
+        ],
+        "icono": '<path d="M9 2v5M15 2v5M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v5"/>',
         "campos": [
             {"nombre": "url", "tipo": "text", "etiqueta": "URL del endpoint (ej. https://api.example.com/v1/me)"},
             {"nombre": "claveApi", "tipo": "text", "etiqueta": "Clave API"},
@@ -151,10 +176,18 @@ def index():
 
 @utilidadesBp.route("/<toolSlug>")
 def herramienta(toolSlug):
+    if toolSlug in HERRAMIENTAS_MOVIDAS_A_DESCARGAS:
+        return redirect(url_for("descargas.herramienta", toolSlug=toolSlug), 301)
     tool = TOOLS.get(toolSlug)
     if tool is None:
         return render_template("categoria.html", categoriaSlug="utilidades", categoriaNombre="Utilidades", tools=TOOLS), 404
     return render_template("herramienta.html", categoriaSlug="utilidades", toolSlug=toolSlug, tool=tool)
+
+
+@utilidadesBp.route("/vlc")
+def streamVlcAntiguo():
+    """Redirige la URL de VLC anterior a la categoria Descargas conservando url y calidad."""
+    return redirect(url_for("descargas.streamVlc", **request.args), 301)
 
 
 @utilidadesBp.route("/api/timestamp-fecha", methods=["POST"])
@@ -197,28 +230,6 @@ def apiGeneradorClaveApi():
         return jsonify(logic.generarClaveApi(datos.get("longitudBytes") or 32, datos.get("formato", "hex")))
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
-
-
-@utilidadesBp.route("/api/internet-downloader", methods=["POST"])
-def apiInternetDownloader():
-    datos = leerDatos()
-    try:
-        resultado = logic.descargarUrlSegura(datos.get("url", ""))
-    except ValueError as error:
-        return jsonify({"error": str(error)}), 400
-
-    rutaUrl = urllib.parse.urlparse(resultado["urlFinal"]).path
-    nombreArchivo = urllib.parse.unquote(rutaUrl.rsplit("/", 1)[-1]) or "descarga"
-    # las cabeceras HTTP son latin-1: el nombre real viaja en filename* (RFC 6266) y el
-    # filename ASCII es solo el respaldo, sin comillas ni saltos de linea que rompan la cabecera
-    nombreAscii = "".join(c if c.isascii() and (c.isalnum() or c in "._-") else "_" for c in nombreArchivo)
-    return Response(
-        resultado["contenido"],
-        mimetype=resultado["tipoContenido"] or "application/octet-stream",
-        headers={
-            "Content-Disposition": f"attachment; filename=\"{nombreAscii}\"; filename*=UTF-8''{urllib.parse.quote(nombreArchivo)}"
-        },
-    )
 
 
 @utilidadesBp.route("/api/qr-generator", methods=["POST"])
@@ -267,122 +278,6 @@ def apiGeneradorUserAgent():
         return jsonify(logic.generarUserAgent(datos.get("navegador", "aleatorio")))
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
-
-
-@utilidadesBp.route("/api/url-directa-video", methods=["POST"])
-def apiUrlDirectaVideo():
-    datos = leerDatos()
-    try:
-        resultado = logic.obtenerUrlDirecta(datos.get("url", ""), datos.get("calidad", "mejor"))
-    except ValueError as error:
-        return jsonify({"error": str(error)}), 400
-    # ruta relativa: el navegador le pone delante su propio origen, que es el que VLC alcanza
-    resultado["urlVlc"] = url_for("utilidades.streamVlc", url=datos.get("url", ""), calidad=resultado["calidad"])
-    return jsonify(resultado)
-
-
-def _ipCliente() -> str:
-    # misma regla que app._obtenerIpCliente; no se importa de app para no crear un ciclo
-    forwardedFor = request.headers.get("X-Forwarded-For", "") if Config.confiarXForwardedFor else ""
-    return forwardedFor.split(",")[-1].strip() or request.remote_addr or ""
-
-
-def _puedeGestionarStream(ipStream: str) -> bool:
-    """Indica si quien hace la peticion puede finalizar un stream.
-
-    Puede su propio equipo, el propio servidor y quien tenga la contrasena de Ajustes (el
-    reproductor puede ser una tele y el panel abrirse desde el movil).
-
-    Args:
-        ipStream: IP registrada del stream.
-
-    Returns:
-        True si se permite.
-    """
-    if _ipCliente() == ipStream:
-        return True
-    try:
-        if ipaddress.ip_address(request.remote_addr or "").is_loopback and not request.headers.get("X-Forwarded-For"):
-            return True
-    except ValueError:
-        pass
-    passwordEnviada = getattr(request.authorization, "password", None) or ""
-    return bool(Config.ajustesPassword) and hmac.compare_digest(passwordEnviada, Config.ajustesPassword)
-
-
-# Fuera de /api/ a proposito: la abre VLC, no la pagina, y un error JSON no le sirve de nada.
-# Lleva limite propio (ver app.VISTAS_LIMITADAS_FUERA_DE_API), ademas de maxStreamsVlc
-@utilidadesBp.route("/vlc")
-def streamVlc():
-    """Emite el video con audio en Matroska para abrirlo en VLC como ubicacion de red."""
-    calidad = logic.normalizarCalidadStream(request.args.get("calidad"))
-    try:
-        streams_vlc.gestorStreamsVlc.comprobarHueco()
-        info = logic.extraerInfoVideo(request.args.get("url", ""), calidad)
-        stream = streams_vlc.gestorStreamsVlc.iniciar(info.get("title", ""), calidad, _ipCliente(), logic.formatosDeInfo(info))
-    except streams_vlc.LimiteStreamsError as error:
-        return Response(str(error), 503, mimetype="text/plain")
-    except ValueError as error:
-        return Response(str(error), 400, mimetype="text/plain")
-
-    respuesta = Response(streams_vlc.gestorStreamsVlc.leer(stream), mimetype="video/x-matroska")
-    # se ejecuta tambien si VLC corta la conexion: asi no quedan ffmpeg huerfanos
-    respuesta.call_on_close(lambda: streams_vlc.gestorStreamsVlc.finalizar(stream.id))
-    return respuesta
-
-
-# Tambien fuera de /api/: el panel lo consulta cada pocos segundos y gastaria el cupo del limitador
-@utilidadesBp.route("/streams-vlc")
-def listarStreamsVlc():
-    """Lista los streams de VLC en curso, sin la IP de cada cliente.
-
-    La IP de los demas equipos no se publica: solo si el stream es de quien pregunta.
-    """
-    ipPropia = _ipCliente()
-    streams = [
-        {**{clave: valor for clave, valor in resumen.items() if clave != "ipCliente"}, "propio": resumen["ipCliente"] == ipPropia}
-        for resumen in streams_vlc.gestorStreamsVlc.listar()
-    ]
-    return jsonify({"maxStreams": streams_vlc.gestorStreamsVlc.maxStreams, "streams": streams})
-
-
-@utilidadesBp.route("/api/streams-vlc/<idStream>/finalizar", methods=["POST"])
-def apiFinalizarStreamVlc(idStream: str):
-    """Detiene un stream de VLC desde el panel."""
-    ipStream = streams_vlc.gestorStreamsVlc.ipDe(idStream)
-    if ipStream is not None and not _puedeGestionarStream(ipStream):
-        return jsonify({"error": "Ese stream es de otro equipo: solo lo puede finalizar ese equipo o el administrador"}), 403
-    if not streams_vlc.gestorStreamsVlc.finalizar(idStream):
-        return jsonify({"error": "Ese stream ya no esta en curso"}), 404
-    return jsonify({"finalizado": idStream})
-
-
-@utilidadesBp.route("/api/descargador-video", methods=["POST"])
-def apiDescargadorVideo():
-    datos = leerDatos()
-    try:
-        resultado = logic.descargarMedia(datos.get("url", ""), datos.get("formato", "mp4"), datos.get("calidad", "mejor"))
-    except ValueError as error:
-        return jsonify({"error": str(error)}), 400
-    return Response(
-        resultado["contenido"],
-        mimetype=resultado["tipoContenido"],
-        headers={"Content-Disposition": f'attachment; filename="{resultado["nombreArchivo"]}"'},
-    )
-
-
-@utilidadesBp.route("/api/descargador-paginas-web", methods=["POST"])
-def apiDescargadorPaginasWeb():
-    datos = leerDatos()
-    try:
-        resultado = logic.descargarPaginaWeb(datos.get("url", ""), datos.get("modo", "pagina"))
-    except ValueError as error:
-        return jsonify({"error": str(error)}), 400
-    return Response(
-        resultado["contenido"],
-        mimetype=resultado["tipoContenido"],
-        headers={"Content-Disposition": f'attachment; filename="{resultado["nombreArchivo"]}"'},
-    )
 
 
 @utilidadesBp.route("/api/probador-api", methods=["POST"])

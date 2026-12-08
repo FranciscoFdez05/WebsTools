@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="fondo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5b8cff"/>
+      <stop offset="1" stop-color="#8b5cf6"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#fondo)"/>
+  <!-- JSON y programacion: ventana de editor con llaves y lineas de codigo -->
+  <rect x="9" y="12" width="46" height="40" rx="5" fill="#fff" fill-opacity="0.95"/>
+  <path d="M9 17a5 5 0 0 1 5-5h36a5 5 0 0 1 5 5v4H9z" fill="#c7d6ff"/>
+  <g fill="#8b5cf6"><circle cx="15" cy="16.5" r="1.6"/><circle cx="20" cy="16.5" r="1.6"/><circle cx="25" cy="16.5" r="1.6"/></g>
+  <path d="M22 27c-3 0-3 1.5-3 4v2l-2 3 2 3v2c0 2.5 0 4 3 4M42 27c3 0 3 1.5 3 4v2l2 3-2 3v2c0 2.5 0 4-3 4" fill="none" stroke="#5b8cff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <g stroke="#8b5cf6" stroke-width="3" stroke-linecap="round"><path d="M27 31h10M27 36h6M27 41h9"/></g>
+</svg>

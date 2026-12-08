@@ -4,14 +4,16 @@ import sys
 from datetime import datetime
 
 # registro central de categorias, usado por la pantalla principal y por los ajustes
+# imagen: ilustracion propia de la categoria dentro de static/, la pinta la portada
 CATEGORIAS = [
-    {"slug": "archivos", "blueprint": "archivos", "nombre": "Analisis Archivos", "descripcion": "Hashes, metadatos, entropia y tipo real de archivo"},
-    {"slug": "criptografia", "blueprint": "criptografia", "nombre": "Criptografia", "descripcion": "Claves RSA/AES, cifrado, JWT, certificados"},
-    {"slug": "osint", "blueprint": "osint", "nombre": "OSINT", "descripcion": "WHOIS, DNS, geolocalizacion, subdominios"},
-    {"slug": "redes", "blueprint": "redes", "nombre": "Redes", "descripcion": "Subredes, CIDR, validacion IP, direcciones MAC"},
-    {"slug": "utilidades", "blueprint": "utilidades", "nombre": "Utilidades", "descripcion": "Conversores, generadores y herramientas varias"},
-    {"slug": "texto", "blueprint": "texto", "nombre": "Texto", "descripcion": "Codificacion, generadores y comparador de texto"},
-    {"slug": "json-prog", "blueprint": "json_prog", "nombre": "JSON y Programacion", "descripcion": "Formateo y validacion de JSON, XML, HTML, CSS, JS"},
+    {"slug": "archivos", "blueprint": "archivos", "nombre": "Analisis Archivos", "descripcion": "Hashes, metadatos, entropia y tipo real de archivo", "imagen": "img/categorias/archivos.svg"},
+    {"slug": "criptografia", "blueprint": "criptografia", "nombre": "Criptografia", "descripcion": "Claves RSA/AES, cifrado, JWT, certificados", "imagen": "img/categorias/criptografia.svg"},
+    {"slug": "osint", "blueprint": "osint", "nombre": "OSINT", "descripcion": "WHOIS, DNS, geolocalizacion, subdominios", "imagen": "img/categorias/osint.svg"},
+    {"slug": "redes", "blueprint": "redes", "nombre": "Redes", "descripcion": "Subredes, CIDR, validacion IP, direcciones MAC", "imagen": "img/categorias/redes.svg"},
+    {"slug": "utilidades", "blueprint": "utilidades", "nombre": "Utilidades", "descripcion": "Conversores, generadores y herramientas varias", "imagen": "img/categorias/utilidades.svg"},
+    {"slug": "descargas", "blueprint": "descargas", "nombre": "Descargas", "descripcion": "Video y audio, stream para VLC, archivos y paginas web", "imagen": "img/categorias/descargas.svg"},
+    {"slug": "texto", "blueprint": "texto", "nombre": "Texto", "descripcion": "Codificacion, generadores y comparador de texto", "imagen": "img/categorias/texto.svg"},
+    {"slug": "json-prog", "blueprint": "json_prog", "nombre": "JSON y Programacion", "descripcion": "Formateo y validacion de JSON, XML, HTML, CSS, JS", "imagen": "img/categorias/json-prog.svg"},
 ]
 
 
@@ -66,6 +68,10 @@ def obtenerHerramientas():
                 "slug": slug,
                 "nombre": tool["nombre"],
                 "descripcion": tool["descripcion"],
+                # opcionales: la tarjeta cae a la descripcion corta y a un icono generico si faltan
+                "detalle": tool.get("detalle", ""),
+                "casosUso": tool.get("casosUso", []),
+                "icono": tool.get("icono", ""),
                 "categoriaSlug": categoria["slug"],
                 "categoriaNombre": categoria["nombre"],
                 "blueprint": categoria["blueprint"],
