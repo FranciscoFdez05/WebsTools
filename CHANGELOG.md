@@ -6,6 +6,18 @@ Todos los cambios reseñables de WebsTools. El formato sigue
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-08
+
+Ajustes visuales de la pantalla principal y del formulario de acceso a Ajustes.
+
+### Cambiado
+
+- **Tarjetas de categoria**: mas apaisadas (3:2 en lugar de 4:3) y con el icono algo mas
+  pequeno, para que la rejilla ocupe menos alto en escritorio.
+- **Formulario de acceso a Ajustes** (`/ajustes/acceso`): mas margen interior, titulo y texto
+  con mejor espaciado, campos separados del texto por una linea y boton alineado a la
+  izquierda. En pantallas estrechas el boton ocupa todo el ancho.
+
 ## [1.8.0] - 2026-12-08
 
 Acceso a Ajustes con formulario y sesion, pantalla de Ajustes nueva, tarjetas de herramienta
