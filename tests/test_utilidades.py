@@ -369,10 +369,9 @@ class _YoutubeDlSimulado:
 def test_obtenerUrlDirecta(monkeypatch):
     monkeypatch.setattr(logic.yt_dlp, "YoutubeDL", _YoutubeDlSimulado)
     resultado = logic.obtenerUrlDirecta("https://youtu.be/hej5Houejpc", "720p")
-    assert resultado["urlDirecta"] == "https://cdn.example.com/video.mp4"
-    assert resultado["urlsDirectas"] == ["https://cdn.example.com/video.mp4"]
     assert resultado["titulo"] == "Video de prueba"
-    assert resultado["opcionVlcAudio"] == ""
+    assert resultado["calidad"] == "720p"
+    assert resultado["pistasSeparadas"] is False
 
 
 def test_obtenerUrlDirecta_pistas_separadas(monkeypatch):
@@ -390,9 +389,6 @@ def test_obtenerUrlDirecta_pistas_separadas(monkeypatch):
     monkeypatch.setattr(logic.yt_dlp, "YoutubeDL", PistasSeparadas)
     resultado = logic.obtenerUrlDirecta("https://youtu.be/hej5Houejpc", "mejor")
     assert resultado["pistasSeparadas"] is True
-    assert resultado["urlsDirectas"] == ["https://cdn.example.com/video.mp4", "https://cdn.example.com/audio.m4a"]
-    assert "--input-slave=\"https://cdn.example.com/audio.m4a\"" in resultado["comandoVlc"]
-    assert resultado["opcionVlcAudio"] == ":input-slave=https://cdn.example.com/audio.m4a"
 
 
 def test_obtenerUrlDirecta_formato_con_fallback_a_pistas_separadas(monkeypatch):
@@ -406,6 +402,16 @@ def test_obtenerUrlDirecta_formato_con_fallback_a_pistas_separadas(monkeypatch):
     monkeypatch.setattr(logic.yt_dlp, "YoutubeDL", CapturaOpciones)
     logic.obtenerUrlDirecta("https://youtu.be/hej5Houejpc", "720p")
     assert "bestvideo[height<=720]+bestaudio" in opcionesUsadas["format"]
+
+
+def test_formatosDeInfo_descarta_pistas_sin_url():
+    info = {"url": "https://cdn.example.com/x", "requested_formats": [{"url": "https://cdn.example.com/v"}, {}]}
+    assert logic.formatosDeInfo(info) == [{"url": "https://cdn.example.com/v"}]
+
+
+@pytest.mark.parametrize("calidad, esperada", [(None, "mejor"), ("", "mejor"), (" 720P ", "720p")])
+def test_normalizarCalidadStream(calidad, esperada):
+    assert logic.normalizarCalidadStream(calidad) == esperada
 
 
 def test_obtenerUrlDirecta_dominio_no_permitido():

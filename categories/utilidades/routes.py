@@ -1,10 +1,12 @@
 import urllib.parse
 
-from flask import Blueprint, Response, jsonify, render_template, request
+from flask import Blueprint, Response, jsonify, render_template, request, url_for
 
+from config import Config
 from entrada import leerDatos
 
 from . import logic
+from . import streams_vlc
 
 utilidadesBp = Blueprint("utilidades", __name__, url_prefix="/utilidades")
 
@@ -97,7 +99,7 @@ TOOLS = {
     },
     "url-directa-video": {
         "nombre": "URL Directa de Video (VLC)",
-        "descripcion": "Devuelve la URL directa del stream para abrirla en VLC u otro reproductor, sin descargar el archivo",
+        "descripcion": "Da una URL de WebsTools que emite el video con audio para abrirla en VLC (Medio > Abrir ubicacion de red), sin descargar el archivo",
         "campos": [
             {"nombre": "url", "tipo": "text", "etiqueta": "URL del video"},
             {
@@ -269,9 +271,53 @@ def apiGeneradorUserAgent():
 def apiUrlDirectaVideo():
     datos = leerDatos()
     try:
-        return jsonify(logic.obtenerUrlDirecta(datos.get("url", ""), datos.get("calidad", "mejor")))
+        resultado = logic.obtenerUrlDirecta(datos.get("url", ""), datos.get("calidad", "mejor"))
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
+    # ruta relativa: el navegador le pone delante su propio origen, que es el que VLC alcanza
+    resultado["urlVlc"] = url_for("utilidades.streamVlc", url=datos.get("url", ""), calidad=resultado["calidad"])
+    return jsonify(resultado)
+
+
+def _ipCliente() -> str:
+    # misma regla que app._obtenerIpCliente; no se importa de app para no crear un ciclo
+    forwardedFor = request.headers.get("X-Forwarded-For", "") if Config.confiarXForwardedFor else ""
+    return forwardedFor.split(",")[-1].strip() or request.remote_addr or ""
+
+
+# Fuera de /api/ a proposito: la abre VLC, no la pagina, y un error JSON no le sirve de nada.
+# El limitador no la cuenta; lo que acota la carga es maxStreamsVlc
+@utilidadesBp.route("/vlc")
+def streamVlc():
+    """Emite el video con audio en Matroska para abrirlo en VLC como ubicacion de red."""
+    calidad = logic.normalizarCalidadStream(request.args.get("calidad"))
+    try:
+        info = logic.extraerInfoVideo(request.args.get("url", ""), calidad)
+        stream = streams_vlc.gestorStreamsVlc.iniciar(info.get("title", ""), calidad, _ipCliente(), logic.formatosDeInfo(info))
+    except streams_vlc.LimiteStreamsError as error:
+        return Response(str(error), 503, mimetype="text/plain")
+    except ValueError as error:
+        return Response(str(error), 400, mimetype="text/plain")
+
+    respuesta = Response(streams_vlc.gestorStreamsVlc.leer(stream), mimetype="video/x-matroska")
+    # se ejecuta tambien si VLC corta la conexion: asi no quedan ffmpeg huerfanos
+    respuesta.call_on_close(lambda: streams_vlc.gestorStreamsVlc.finalizar(stream.id))
+    return respuesta
+
+
+# Tambien fuera de /api/: el panel lo consulta cada pocos segundos y gastaria el cupo del limitador
+@utilidadesBp.route("/streams-vlc")
+def listarStreamsVlc():
+    """Lista los streams de VLC en curso."""
+    return jsonify({"maxStreams": streams_vlc.gestorStreamsVlc.maxStreams, "streams": streams_vlc.gestorStreamsVlc.listar()})
+
+
+@utilidadesBp.route("/api/streams-vlc/<idStream>/finalizar", methods=["POST"])
+def apiFinalizarStreamVlc(idStream: str):
+    """Detiene un stream de VLC desde el panel."""
+    if not streams_vlc.gestorStreamsVlc.finalizar(idStream):
+        return jsonify({"error": "Ese stream ya no esta en curso"}), 404
+    return jsonify({"finalizado": idStream})
 
 
 @utilidadesBp.route("/api/descargador-video", methods=["POST"])

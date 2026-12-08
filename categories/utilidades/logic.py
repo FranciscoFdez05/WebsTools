@@ -501,26 +501,48 @@ def _formatoYtDlpDescarga(calidad):
     return f"bestvideo[ext=mp4][height<={altura}]+bestaudio[ext=m4a]/best[ext=mp4][height<={altura}]/best"
 
 
-def obtenerUrlDirecta(url, calidad):
-    # equivalente a: yt-dlp -g -f "best[ext=mp4]" URL
-    # devuelve la URL directa del stream para abrirla en VLC sin descargar nada
-    url = _validarUrlDescarga(url)
-    calidad = (calidad or "mejor").strip().lower()
+def normalizarCalidadStream(calidad: str | None) -> str:
+    """Normaliza la calidad pedida para la URL directa o el stream de VLC.
+
+    Args:
+        calidad: Valor del formulario, por ejemplo "720p" o "mejor". Vacio equivale a "mejor".
+
+    Returns:
+        La calidad en minusculas y sin espacios.
+    """
+    return (calidad or "mejor").strip().lower()
+
+
+def _formatoYtDlpStream(calidad: str) -> str:
     altura = _alturaDesdeCalidadDescarga(calidad)
     # muchos videos de YouTube ya no ofrecen ningun formato combinado (video+audio en un solo
     # stream), solo pistas separadas; sin el fallback a bestvideo+bestaudio yt-dlp falla con
     # "Requested format is not available"
     if altura is None:
-        formatoYtDlp = "best[ext=mp4]/best/bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio"
-    else:
-        formatoYtDlp = (
-            f"best[ext=mp4][height<={altura}]/best[height<={altura}]"
-            f"/bestvideo[ext=mp4][height<={altura}]+bestaudio[ext=m4a]"
-            f"/bestvideo[height<={altura}]+bestaudio/best/bestvideo+bestaudio"
-        )
+        return "best[ext=mp4]/best/bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio"
+    return (
+        f"best[ext=mp4][height<={altura}]/best[height<={altura}]"
+        f"/bestvideo[ext=mp4][height<={altura}]+bestaudio[ext=m4a]"
+        f"/bestvideo[height<={altura}]+bestaudio/best/bestvideo+bestaudio"
+    )
 
+
+def extraerInfoVideo(url: str, calidad: str) -> dict:
+    """Resuelve con yt-dlp el video y el formato que se emitira, sin descargar nada.
+
+    Args:
+        url: URL de la pagina del video; su dominio debe estar en DOMINIOS_DESCARGA_PERMITIDOS.
+        calidad: Calidad ya normalizada (ver normalizarCalidadStream).
+
+    Returns:
+        El diccionario de informacion de yt-dlp, con al menos una URL directa.
+
+    Raises:
+        ValueError: Si la URL no es valida o el extractor no devuelve ninguna URL.
+    """
+    url = _validarUrlDescarga(url)
     opciones = {
-        "format": formatoYtDlp,
+        "format": _formatoYtDlpStream(calidad),
         "noplaylist": True,
         "quiet": True,
         "no_warnings": True,
@@ -534,38 +556,37 @@ def obtenerUrlDirecta(url, calidad):
 
     if not isinstance(info, dict):
         raise ValueError("No se pudo obtener informacion del video")
-
-    # con formatos combinados (video+audio separados) yt-dlp devuelve varias URLs
-    formatosSolicitados = info.get("requested_formats")
-    if formatosSolicitados:
-        urlsDirectas = [formato.get("url") for formato in formatosSolicitados if formato.get("url")]
-    else:
-        urlsDirectas = [info["url"]] if info.get("url") else []
-
-    if not urlsDirectas:
+    if not formatosDeInfo(info):
         raise ValueError("El extractor no devolvio ninguna URL directa")
+    return info
 
-    # con pistas separadas la primera URL es solo video; VLC necesita el audio como pista esclava
-    if len(urlsDirectas) > 1:
-        comandoVlc = f'vlc "{urlsDirectas[0]}" --input-slave="{urlsDirectas[1]}"'
-        # el dialogo "Abrir medio > Red" de VLC solo admite una URL; el audio se anade
-        # pegando esta opcion en "Mostrar mas opciones > Opciones adicionales"
-        opcionVlcAudio = f":input-slave={urlsDirectas[1]}"
-    else:
-        comandoVlc = f'vlc "{urlsDirectas[0]}"'
-        opcionVlcAudio = ""
 
+def formatosDeInfo(info: dict) -> list[dict]:
+    """Devuelve las pistas que hay que leer: una si el formato es combinado, dos si no.
+
+    Args:
+        info: Diccionario de informacion de yt-dlp.
+
+    Returns:
+        Lista de formatos con "url" y, si las hay, sus "http_headers".
+    """
+    # con pistas separadas yt-dlp devuelve una entrada por pista en requested_formats
+    formatos = info.get("requested_formats") or [info]
+    return [formato for formato in formatos if formato.get("url")]
+
+
+def obtenerUrlDirecta(url, calidad):
+    # equivalente a: yt-dlp -g -f "best[ext=mp4]" URL
+    # devuelve la URL directa del stream para abrirla en VLC sin descargar nada
+    calidad = normalizarCalidadStream(calidad)
+    info = extraerInfoVideo(url, calidad)
+    formatos = formatosDeInfo(info)
     return {
         "titulo": info.get("title", ""),
         "duracionSegundos": info.get("duration"),
         "formatoSeleccionado": info.get("format", ""),
-        "extension": info.get("ext", ""),
         "calidad": calidad,
-        "pistasSeparadas": len(urlsDirectas) > 1,
-        "urlDirecta": urlsDirectas[0],
-        "urlsDirectas": urlsDirectas,
-        "comandoVlc": comandoVlc,
-        "opcionVlcAudio": opcionVlcAudio,
+        "pistasSeparadas": len(formatos) > 1,
     }
 
 

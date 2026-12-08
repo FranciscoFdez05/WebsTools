@@ -108,7 +108,7 @@ dispositivo de la LAN, sin instalar nada en los clientes.
 | Herramienta | Descripcion |
 | --- | --- |
 | Descargador de Video/Audio | MP4 o MP3 desde YouTube, Twitter/X, TikTok y otras webs |
-| URL Directa de Video (VLC) | URL del stream para abrirla en VLC u otro reproductor, sin descargar nada. En VLC: pega `urlDirecta` en *Abrir medio > Red* y, si hay pistas separadas, `opcionVlcAudio` en *Mostrar mas opciones > Opciones adicionales* para tener sonido |
+| URL Directa de Video (VLC) | Una URL de WebsTools que emite el video con audio para pegarla en VLC (*Medio > Abrir ubicacion de red*), con panel de streams activos para finalizarlos |
 | Internet Downloader | Descarga desde una URL publica (solo http/https, IPs privadas bloqueadas) |
 | Descargador de Paginas Web | Baja una pagina (con sus recursos) o un sitio limitado en profundidad con `wget` y lo entrega en un ZIP |
 | Probador de API | Comprueba si una clave API es valida contra un endpoint, con envio en lote y motivo del rechazo |
@@ -196,7 +196,7 @@ Varias herramientas dependen de cinco paquetes nativos, que la imagen Docker ya 
 | `libmagic1` | Deteccion de tipo real de archivo |
 | `libzbar0` | Lectura de codigos QR |
 | `libimage-exiftool-perl` | Ver, editar y eliminar metadatos de imagenes |
-| `ffmpeg` | Conversion de video/audio del descargador multimedia |
+| `ffmpeg` | Conversion de video/audio del descargador multimedia y streams para VLC |
 | `wget` | Descargador de Paginas Web |
 
 Para una instalacion a mano (desarrollo) hacen falta Python 3.11+ y esos cinco paquetes:
@@ -306,6 +306,22 @@ cualquier valor lo copia al portapapeles -util para hashes, claves y tokens-, **
 y la respuesta cruda de la API. Las herramientas que generan un archivo lo descargan solas y
 dejan en el panel su nombre, tamano, una previsualizacion si es una imagen y un enlace para
 volver a descargarlo.
+
+### Ver un video en VLC sin descargarlo
+
+1. En **Utilidades > URL Directa de Video (VLC)** pega la URL del video, elige la calidad y
+   pulsa Ejecutar.
+2. Pulsa **Copiar URL para VLC**.
+3. En VLC, *Medio > Abrir ubicacion de red*, pega la URL y pulsa Reproducir.
+
+YouTube sirve el video y el audio por separado y VLC no sabe juntarlos, asi que la URL apunta
+a WebsTools: al abrirla, el servidor lanza un `ffmpeg` que une las dos pistas sin recodificar
+y las emite como Matroska. El video pasa por el servidor y no se puede avanzar ni retroceder.
+
+El panel **Streams activos**, debajo, lista lo que se esta emitiendo (titulo, calidad, IP del
+reproductor y MB enviados) y tiene **Finalizar** para cortar uno. Al cerrar VLC el stream se
+libera solo. Caben `[limites] maxStreamsVlc` a la vez (4 por defecto); el siguiente recibe un
+error 503 hasta que se libere uno.
 
 ### Frases BIP39
 
@@ -514,6 +530,7 @@ los definas a mano en `.env` ni en `docker-compose.yml`. Con `install.sh` el pue
 | `[app] maxUploadMb` | Tamano maximo de los archivos que se pueden subir (32 MB por defecto) |
 | `[app] ajustesPassword` | Contrasena de `/ajustes` y de sus acciones. Vacia = sin contrasena |
 | `[app] rateLimitStorageUri` | Donde se cuentan las peticiones por IP. `memory://` sirve con un solo proceso |
+| `[limites] maxStreamsVlc` | Streams de video para VLC emitidos a la vez (4 por defecto). Cada uno ocupa un hilo de gunicorn mientras se reproduce |
 | `[osint] timeoutSegundos` | Timeout de las consultas WHOIS/DNS |
 | `[osint] geolocalizacionUrl` | Servicio de geolocalizacion por IP |
 | `[osint] sherlockSitiosUrl` | De donde refresca Buscar Usuario la lista de sitios de Sherlock (una vez al dia). Vacia = usar solo la copia del repositorio |

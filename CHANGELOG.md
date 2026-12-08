@@ -10,10 +10,18 @@ Todos los cambios reseñables de WebsTools. El formato sigue
 
 ### Corregido
 
-- **URL Directa de Video (VLC)**: con pistas separadas (video y audio) el video se abria sin
-  sonido al pegarlo en *Abrir medio > Red*, que solo admite una URL. La respuesta incluye
-  `opcionVlcAudio` (`:input-slave=<URL del audio>`) para pegarlo en *Mostrar mas opciones >
-  Opciones adicionales*.
+- **URL Directa de Video (VLC)**: YouTube sirve video y audio en dos URLs que VLC no puede
+  juntar al abrir una ubicacion de red, asi que el video no se abria o salia sin sonido. Ahora
+  la herramienta da una URL de WebsTools (`/utilidades/vlc`) que lanza un `ffmpeg`, une las
+  pistas sin recodificar y las emite como Matroska. La respuesta trae `urlVlc` en lugar de
+  `urlDirecta`, `urlsDirectas`, `extension` y `comandoVlc`.
+
+### Anadido
+
+- Boton **Copiar URL para VLC** en el resultado de URL Directa de Video.
+- Panel **Streams activos** en la misma pagina: lista los streams en curso (titulo, calidad,
+  IP del reproductor, MB enviados) y permite finalizarlos. Al cerrar VLC se liberan solos.
+- `[limites] maxStreamsVlc` en `config.ini` (4 por defecto): streams simultaneos maximos.
 
 ## [1.6.0] - 2026-12-07
 

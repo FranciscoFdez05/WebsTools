@@ -85,6 +85,7 @@ class Config:
     rateLimitDefecto = _leerStr("limites", "rateLimitDefecto", "20 per minute")
     rateLimitOsint = _leerStr("limites", "rateLimitOsint", "15 per minute")
     rateLimitPesadas = _leerStr("limites", "rateLimitPesadas", "3 per minute")
+    maxStreamsVlc = _leerInt("limites", "maxStreamsVlc", 4, 1)
 
     # por defecto NO: sin un proxy inverso delante que la reescriba, la cabecera la pone quien
     # hace la peticion, y cualquiera podria cambiarla en cada llamada para saltarse el limite

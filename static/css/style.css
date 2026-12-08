@@ -896,6 +896,10 @@ body.paginaHerramienta .descripcionHerramienta {
     box-shadow: none;
 }
 
+.botonCopiarVlc {
+    margin-bottom: 1rem;
+}
+
 .tablaAjustes {
     width: 100%;
     margin-top: 1.4rem;
