@@ -6,6 +6,82 @@ Todos los cambios reseñables de WebsTools. El formato sigue
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-08
+
+Auditoria de seguridad, robustez y rendimiento de todas las herramientas, y cabecera nueva.
+
+**Al actualizar desde la 1.6.x:**
+
+- Ajustes pide contrasena desde la red. Si no tenias, la actualizacion genera una y la guarda
+  en el `.env` del servidor (`AJUSTES_PASSWORD`); consultala alli. Si la actualizacion la hizo
+  el boton de Ajustes, ejecuta una vez `./docker-up.sh` en el servidor para generarla.
+- Si entras por un nombre (no por IP), anadelo en `config.ini` (`[server] hostsPermitidos`) o
+  en los nombres de Ajustes > HTTPS; si no, la app responde 400.
+
+### Seguridad
+
+- **Editar metadatos**: ya no acepta las pseudo-etiquetas de exiftool que mueven o enlazan el
+  archivo (`FileName`, `Directory`, `HardLink`, `SymLink`, `Geotag`...), que permitian crear
+  archivos en cualquier ruta del servidor.
+- **Probador de API**: rechaza destinos de la red interna, igual que las herramientas OSINT.
+- **Proteccion SSRF frente a DNS rebinding**: las herramientas que visitan URLs conectan a la
+  IP que validaron, no a la que devuelva una segunda resolucion. El Descargador de Paginas Web
+  pasa wget por un proxy local que solo conecta a esa IP. Se bloquean tambien `100.64.0.0/10`
+  (CGNAT, Tailscale) y cualquier direccion no publica.
+- **Ajustes sin contrasena solo desde el propio servidor**; `docker-up.sh` e `install.sh`
+  generan una si falta.
+- Peticiones de otras webs a las herramientas (CSRF) rechazadas con 403, y nombres de host
+  desconocidos con 400 (DNS rebinding contra la propia app).
+- Cabeceras de seguridad en todas las respuestas: CSP, `X-Content-Type-Options`,
+  `X-Frame-Options` y `Referrer-Policy`.
+- **Docker**: la app ya no corre como root, el codigo va montado en solo lectura (solo `data/`
+  es escribible) y el contenedor lleva `no-new-privileges` y limites de memoria y procesos.
+- **Streams de VLC**: limite de peticiones en `/utilidades/vlc`, el panel ya no muestra las IPs
+  de otros equipos y un stream solo lo finaliza su equipo, el servidor o quien tenga la
+  contrasena de Ajustes.
+- `gunicorn` 23.0.0 y `pypdf` 6.21.4, con correcciones de seguridad.
+
+### Corregido
+
+- Entradas que bloqueaban el servidor: la extraccion de emails de "Extraer datos web" (3 MB
+  tardaban horas), vistas recursivas en el Visor de BD SQLite, HTML/JS/CSS/JSON muy anidados
+  en los embellecedores, dominios enormes en las herramientas DNS y el Comparador de textos
+  con miles de lineas repetidas.
+- Errores 500 con JSON muy anidado en Editar metadatos, una longitud minima enorme en Extraer
+  strings y textos con caracteres UTF-16 sueltos; ahora son errores 400 con un mensaje claro.
+- Un cuerpo JSON roto ya no se trata como un formulario vacio que "funciona".
+- El ofuscador JS `charcode` ya no corrompe los emoji.
+- Mensajes propios para un QR demasiado largo y para caracteres no validos.
+- **Las paginas no se quedan bloqueadas**: el boton Ejecutar pasa a ser **Cancelar** mientras
+  corre, las peticiones se cortan solas a los 170 s, y Ajustes, el Probador de API y el panel de
+  streams se recuperan de un fallo de red.
+
+### Cambiado
+
+- Cabecera y pie como barras flotantes con las esquinas redondeadas, fondo nuevo y botones de
+  la cabecera redisenados.
+- Limites nuevos: 500 KB y 1000 niveles en los embellecedores, 5000 lineas y 200 KB por texto
+  en el Comparador, 2953 bytes en el generador de QR, 4096 de longitud minima en Extraer
+  strings y 253 caracteres por dominio.
+- En Docker, el boton de Ajustes que hacia `git pull` queda desactivado: se usa la
+  actualizacion completa.
+
+### Rendimiento
+
+- Propagacion DNS y transferencia de zona consultan los servidores en paralelo (de hasta 20-40 s
+  a lo que tarde el mas lento).
+- Esteganografia: el PNG se guarda un 40 % mas rapido.
+- CSS y JS se cachean un ano en el navegador (la URL cambia al cambiar el archivo) y Caddy
+  comprime HTML, CSS, JS y JSON.
+- Lecturas acotadas de crt.sh, geolocalizacion, Wayback y la lista de Sherlock, y DNS inverso
+  con timeout.
+
+### Anadido
+
+- `[server] hostsPermitidos` en `config.ini`.
+- Bateria de tests de robustez que recorre todas las herramientas del catalogo con entradas
+  vacias, basura, enormes y fallos de red simulados.
+
 ## [1.6.2] - 2026-12-08
 
 ### Corregido
