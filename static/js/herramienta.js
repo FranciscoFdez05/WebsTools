@@ -128,19 +128,30 @@ document.addEventListener("DOMContentLoaded", () => {
         return { headers: { "Content-Type": "application/json" }, body: JSON.stringify(datos) };
     }
 
+    // por debajo del --timeout 180 de gunicorn: si el servidor se cuelga, la pagina se libera antes
+    const TIEMPO_MAXIMO_PETICION_MS = 170 * 1000;
+    let peticionEnCurso = null;
+
+    // mientras se ejecuta, el boton de enviar pasa a ser "Cancelar" en vez de quedar deshabilitado
     function bloquear(activo) {
-        botonEnviar.disabled = activo;
         botonLimpiar.disabled = activo;
-        botonEnviar.textContent = activo ? "Ejecutando..." : "Ejecutar";
+        botonEnviar.textContent = activo ? "Cancelar" : "Ejecutar";
         panel.classList.toggle("panelResultado--cargando", activo);
     }
 
     formulario.addEventListener("submit", async (evento) => {
         evento.preventDefault();
+        if (peticionEnCurso) {
+            peticionEnCurso.abort("cancelada");
+            return;
+        }
         if (!validarCampos()) {
             return;
         }
 
+        const controlador = new AbortController();
+        const temporizador = setTimeout(() => controlador.abort("tiempo"), TIEMPO_MAXIMO_PETICION_MS);
+        peticionEnCurso = controlador;
         bloquear(true);
         marcarEstado("Ejecutando...", "cargando");
         const inicio = performance.now();
@@ -148,14 +159,26 @@ document.addEventListener("DOMContentLoaded", () => {
         try {
             const respuesta = await fetch(formulario.dataset.apiUrl, {
                 method: "POST",
+                signal: controlador.signal,
                 ...construirPeticion(),
             });
             await procesarRespuesta(respuesta, Math.round(performance.now() - inicio));
         } catch (error) {
             mostrarAcciones(false);
-            pintar(crearAviso("No se pudo contactar con el servidor", error.message));
-            marcarEstado("Sin conexion", "error");
+            if (controlador.signal.aborted) {
+                const porTiempo = controlador.signal.reason === "tiempo";
+                pintar(crearAviso(
+                    porTiempo ? "La herramienta tardo demasiado" : "Ejecucion cancelada",
+                    porTiempo ? `No hubo respuesta en ${TIEMPO_MAXIMO_PETICION_MS / 1000} s. Prueba con una entrada mas pequena.` : "Has cancelado la peticion.",
+                ));
+                marcarEstado(porTiempo ? "Tiempo agotado" : "Cancelada", "error");
+            } else {
+                pintar(crearAviso("No se pudo contactar con el servidor", error.message));
+                marcarEstado("Sin conexion", "error");
+            }
         } finally {
+            clearTimeout(temporizador);
+            peticionEnCurso = null;
             bloquear(false);
         }
     });
@@ -164,7 +187,19 @@ document.addEventListener("DOMContentLoaded", () => {
         const tipoContenido = respuesta.headers.get("Content-Type") || "";
 
         if (tipoContenido.includes("application/json")) {
-            const datos = await respuesta.json();
+            let datos;
+            try {
+                datos = await respuesta.json();
+            } catch (error) {
+                if (error.name === "AbortError") {
+                    throw error;
+                }
+                // el servidor si respondio: no es un fallo de conexion sino un cuerpo truncado o roto
+                mostrarAcciones(false);
+                pintar(crearAviso("Respuesta no valida del servidor", `Estado ${respuesta.status}: el cuerpo no es un JSON valido.`));
+                marcarEstado(`Error ${respuesta.status} - ${duracion} ms`, "error");
+                return;
+            }
             guardarRespuesta(datos);
             if (respuesta.ok) {
                 dibujarCuerpo();

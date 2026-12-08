@@ -16,7 +16,13 @@ services:
       # boton de actualizar solo tocaria la capa del contenedor: se perderia al recrearlo y
       # el siguiente ./docker-up.sh reconstruiria desde el clon viejo del host, deshaciendo
       # la actualizacion. Montado, actualizar desde la web deja host y contenedor a la vez.
-      - .:/app
+      #
+      # En solo lectura: el vigilante del host ejecuta docker-update.sh de este clon, asi que
+      # si el contenedor pudiera escribirlo, cualquier fallo en una herramienta acabaria
+      # ejecutando codigo en el host. Las actualizaciones las hace el vigilante, no la app.
+      - .:/app:ro
+      # Lo unico que la app escribe: estado del HTTPS, seniales del vigilante y caches
+      - ./data:/app/data
     environment:
       - FLASK_DEBUG=${FLASK_DEBUG:-0}
       - SECRET_KEY=${SECRET_KEY:?Falta SECRET_KEY, ejecuta ./docker-up.sh en vez de docker compose directamente}
@@ -37,6 +43,14 @@ services:
       # contenedor solo se ve la red de Compose, y es el nombre que hay que meter en el
       # certificado para entrar desde el movil. Vacia no rompe nada.
       - WEBTOOLS_LAN_IP=${WEBTOOLS_LAN_IP:-}
+      # con el codigo en solo lectura el "git pull" desde la web no puede funcionar; se usa la
+      # actualizacion completa del vigilante
+      - WEBTOOLS_PERMITIR_APLICAR=false
+    # mismos limites que caddy: una herramienta desbocada no se lleva la memoria del host
+    mem_limit: 2g
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
     # restart: unless-stopped levanta la app si el proceso muere, pero no si se queda vivo
     # sin responder. Esto no la reinicia -- la politica de reinicio no mira la salud -- pero

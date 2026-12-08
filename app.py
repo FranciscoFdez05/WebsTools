@@ -1,9 +1,12 @@
 import hmac
+import ipaddress
+import os
 import platform
 import sys
 import time
+import urllib.parse
 
-from flask import Flask, Response, jsonify, render_template, request
+from flask import Flask, Response, jsonify, render_template, request, url_for
 from flask_limiter import Limiter
 from werkzeug.exceptions import HTTPException, InternalServerError
 
@@ -58,7 +61,7 @@ from categories.texto.routes import textoBp
 from categories.redes.routes import redesBp
 from categories.utilidades.routes import utilidadesBp
 from categories.json_prog.routes import jsonProgBp
-from tls import convergerEnSegundoPlano
+from tls import convergerEnSegundoPlano, leerEstado, normalizarNombres
 from tls_routes import VISTAS_TLS, tlsBp
 
 # mensajes propios para lo que mas se ve desde el navegador: los de Werkzeug son genericos y en ingles
@@ -93,6 +96,137 @@ VISTAS_PROTEGIDAS = {
 } | VISTAS_TLS
 
 
+SEGUNDOS_CACHE_ESTATICOS = 365 * 24 * 3600
+
+# metodos que cambian algo: solo estos se protegen frente a CSRF
+METODOS_SEGUROS = frozenset({"GET", "HEAD", "OPTIONS"})
+# Sec-Fetch-Site lo pone el navegador y una web no puede falsificarlo; "none" es la barra de
+# direcciones o un marcador
+ORIGENES_FETCH_PERMITIDOS = frozenset({"same-origin", "none"})
+HOSTS_SIEMPRE_PERMITIDOS = frozenset({"localhost"})
+
+# Content-Security-Policy: todo el JS y el CSS son archivos propios (no hay inline), las
+# descargas y vistas previas usan blob:, y la app no se puede incrustar en otra web
+CABECERAS_SEGURIDAD = {
+    "Content-Security-Policy": (
+        "default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; "
+        "object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+    ),
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+}
+
+
+def _urlEstatico(nombreArchivo: str) -> str:
+    """URL de un archivo de static/ con su fecha de modificacion como version.
+
+    Con la version de la app bastaria en produccion, pero un CSS o JS cambiado sin subir la
+    version quedaria un ano en la cache del navegador. La fecha cambia con cada edicion o pull.
+
+    Args:
+        nombreArchivo: Ruta relativa a static/, p. ej. "css/style.css".
+
+    Returns:
+        URL con ?v=<marca> para usar en las plantillas.
+    """
+    try:
+        marca = int(os.stat(os.path.join(app.static_folder, nombreArchivo)).st_mtime)
+    except OSError:
+        marca = VERSION
+    return url_for("static", filename=nombreArchivo, v=marca)
+
+
+def _nombreDeHost(cabeceraHost: str) -> str:
+    """Quita el puerto (y los corchetes de IPv6) de una cabecera Host.
+
+    Args:
+        cabeceraHost: Valor de la cabecera, p. ej. "192.168.1.5:8580" o "[::1]:8580".
+
+    Returns:
+        El nombre o IP en minusculas y sin punto final.
+    """
+    nombre = urllib.parse.urlsplit(f"//{cabeceraHost}").hostname or ""
+    return nombre.lower().rstrip(".")
+
+
+def _esIp(nombre: str) -> bool:
+    try:
+        ipaddress.ip_address(nombre)
+    except ValueError:
+        return False
+    return True
+
+
+def _hostPermitido(cabeceraHost: str) -> bool:
+    """Indica si la app debe responder a una peticion con esta cabecera Host (DNS rebinding).
+
+    Un ataque de rebinding hace que el dominio del atacante apunte a la IP del servidor: el
+    navegador de la victima trata entonces la app como del mismo origen que la web atacante.
+    Esas peticiones llevan el dominio del atacante en Host, asi que basta con aceptar IPs,
+    localhost, el nombre interno de Docker y los nombres configurados.
+
+    Args:
+        cabeceraHost: Valor de la cabecera Host.
+
+    Returns:
+        True si el nombre esta permitido.
+    """
+    nombre = _nombreDeHost(cabeceraHost)
+    if not nombre:
+        return False
+    if _esIp(nombre) or nombre in HOSTS_SIEMPRE_PERMITIDOS or nombre in Config.hostsPermitidos:
+        return True
+    if nombre == Config.caddyUpstreamHost.lower():
+        return True
+    return _cubiertoPorCertificado(nombre, normalizarNombres(leerEstado()["nombres"]))
+
+
+def _cubiertoPorCertificado(nombre: str, nombresCertificado: list[str]) -> bool:
+    """Indica si un nombre coincide con los del certificado HTTPS, comodines incluidos.
+
+    Args:
+        nombre: Nombre de host sin puerto, en minusculas.
+        nombresCertificado: Nombres normalizados de Ajustes > HTTPS ("*.casa.lan" vale para un
+            unico nivel, como en los certificados).
+
+    Returns:
+        True si alguno lo cubre.
+    """
+    for patron in nombresCertificado:
+        if patron == nombre:
+            return True
+        if patron.startswith("*.") and nombre.endswith(patron[1:]) and "." not in nombre[: -len(patron) + 1]:
+            return True
+    return False
+
+
+def _peticionCrossSite() -> bool:
+    """Indica si una peticion que cambia algo viene de otra web (CSRF).
+
+    Los clientes que no son navegador (curl, scripts) no envian ni Sec-Fetch-Site ni Origin
+    y se dejan pasar: el CSRF solo existe cuando es el navegador de la victima quien envia.
+
+    Returns:
+        True si el navegador declara un origen distinto al de la app.
+    """
+    sitio = request.headers.get("Sec-Fetch-Site")
+    if sitio is not None:
+        return sitio not in ORIGENES_FETCH_PERMITIDOS
+    origen = request.headers.get("Origin")
+    if not origen or origen == "null":
+        return origen == "null"
+    return _nombreDeHost(urllib.parse.urlsplit(origen).netloc) != _nombreDeHost(request.host)
+
+
+def _esPeticionLocal() -> bool:
+    """True si la peticion llega desde la propia maquina y no a traves de un proxy."""
+    try:
+        return ipaddress.ip_address(request.remote_addr or "").is_loopback
+    except ValueError:
+        return False
+
+
 def _passwordCorrecta(enviada):
     # compare_digest y no ==: comparar cadenas normales corta en el primer caracter distinto,
     # y esa diferencia de tiempo le dice a quien prueba cuantos lleva acertados
@@ -102,6 +236,11 @@ def _passwordCorrecta(enviada):
 def _esRutaApi():
     # convencion del proyecto: todo lo que ejecuta una herramienta cuelga de /api/
     return "/api/" in request.path
+
+
+# vistas fuera de /api/ que si pasan por el limitador: el stream de VLC lo abre el reproductor
+# (no fetch) pero cada apertura lanza yt-dlp y ffmpeg
+VISTAS_LIMITADAS_FUERA_DE_API = frozenset({"utilidades.streamVlc"})
 
 
 # limite global por IP para todas las herramientas; OSINT usa un limite mas estricto por ser mas sensible a abuso
@@ -120,7 +259,7 @@ def _navegarNoGastaCupo():
     veinte clics por el catalogo dejasen al usuario fuera de la app con un 429; y detras de un
     proxy inverso o de un NAT ese cupo lo comparten todos los equipos de la red.
     """
-    return not _esRutaApi()
+    return not _esRutaApi() and request.endpoint not in VISTAS_LIMITADAS_FUERA_DE_API
 
 
 def _segundosHastaElReintento():
@@ -137,6 +276,10 @@ def createApp():
     # hay que pasarle sus claves a mano o el limite de subida y la clave secreta no se aplican
     app.config["SECRET_KEY"] = Config.secretKey
     app.config["MAX_CONTENT_LENGTH"] = Config.maxContentLength
+    # los estaticos llevan ?v=<fecha de modificacion> en la URL (ver urlEstatico): pueden
+    # cachearse un ano sin revalidar, porque al cambiar el archivo cambia la URL
+    app.config["SEND_FILE_MAX_AGE_DEFAULT"] = SEGUNDOS_CACHE_ESTATICOS
+    app.jinja_env.globals["urlEstatico"] = _urlEstatico
     # cabeceras X-RateLimit-* y Retry-After en las respuestas de las herramientas
     app.config["RATELIMIT_HEADERS_ENABLED"] = True
 
@@ -163,7 +306,7 @@ def createApp():
 
     # descargas de video/audio y de paginas web son costosas en CPU/red/disco; limite mas
     # estricto que el resto de utilidades
-    for vistaDescarga in ("utilidades.apiDescargadorVideo", "utilidades.apiDescargadorPaginasWeb"):
+    for vistaDescarga in ("utilidades.apiDescargadorVideo", "utilidades.apiDescargadorPaginasWeb", "utilidades.streamVlc"):
         limiter.limit("6 per minute")(app.view_functions[vistaDescarga])
 
     # cada una de estas lanza cientos de conexiones por ejecucion (400 sitios, 120 servicios,
@@ -212,9 +355,45 @@ def createApp():
         return {"clientIp": _obtenerIpCliente(), "version": VERSION}
 
     @app.before_request
-    def pedirPasswordDeAjustes():
-        if not Config.ajustesPassword or request.endpoint not in VISTAS_PROTEGIDAS:
+    def rechazarHostDesconocido():
+        if _hostPermitido(request.host):
             return None
+        mensaje = (
+            "Nombre de host no permitido. Si es tuyo, anadelo en config.ini: "
+            "[server] hostsPermitidos."
+        )
+        if _esRutaApi():
+            return jsonify({"error": mensaje, "codigo": 400}), 400
+        return Response(mensaje, 400, mimetype="text/plain")
+
+    @app.before_request
+    def rechazarPeticionesCrossSite():
+        if request.method in METODOS_SEGUROS or not _esRutaApi() or not _peticionCrossSite():
+            return None
+        return jsonify({"error": "Peticion rechazada: viene de otra web.", "codigo": 403}), 403
+
+    @app.after_request
+    def anadirCabecerasSeguridad(respuesta):
+        for nombre, valor in CABECERAS_SEGURIDAD.items():
+            respuesta.headers.setdefault(nombre, valor)
+        return respuesta
+
+    @app.before_request
+    def pedirPasswordDeAjustes():
+        if request.endpoint not in VISTAS_PROTEGIDAS:
+            return None
+        if not Config.ajustesPassword:
+            # sin contrasena solo desde la propia maquina: abierto a la red, cualquiera podia
+            # actualizar el codigo, recargar modulos o cambiar los puertos
+            if _esPeticionLocal():
+                return None
+            mensaje = (
+                "Ajustes no tiene contrasena y solo se puede abrir desde el propio servidor. "
+                "Define AJUSTES_PASSWORD en .env (o ajustesPassword en config.ini) y reinicia."
+            )
+            if _esRutaApi():
+                return jsonify({"error": mensaje, "codigo": 403}), 403
+            return Response(mensaje, 403, mimetype="text/plain")
         if _passwordCorrecta(getattr(request.authorization, "password", None)):
             return None
 

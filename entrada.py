@@ -13,6 +13,25 @@ class EntradaInvalida(ValueError):
     """Los datos enviados por el cliente no tienen la forma esperada (se responde 400)."""
 
 
+def _esUtf8Valido(texto: str) -> bool:
+    """Indica si el texto se puede codificar en UTF-8.
+
+    Un JSON puede traer "\\udcff" (sustituto suelto): Python lo acepta como str pero falla al
+    codificarlo dentro de cada herramienta, y el usuario veia el mensaje crudo del codec.
+
+    Args:
+        texto: Valor recibido.
+
+    Returns:
+        False si contiene sustitutos sueltos.
+    """
+    try:
+        texto.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 def _normalizarValor(nombre: str, valor: object, conservarTipos: bool) -> object:
     """Valida un valor recibido y, salvo que se pida conservarlo, lo convierte a texto.
 
@@ -33,6 +52,8 @@ def _normalizarValor(nombre: str, valor: object, conservarTipos: bool) -> object
     if isinstance(valor, (list, dict)):
         raise EntradaInvalida(f"El campo {nombre} debe ser un texto o un numero")
     texto = valor if isinstance(valor, str) else str(valor)
+    if not _esUtf8Valido(texto):
+        raise EntradaInvalida(f"El campo {nombre} contiene caracteres no validos (sustitutos UTF-16 sueltos)")
     if len(texto) > Config.maxCaracteresCampo:
         raise EntradaInvalida(
             f"El campo {nombre} supera el maximo de {Config.maxCaracteresCampo} caracteres "
@@ -60,6 +81,10 @@ def leerDatos(conservarTipos: bool = False) -> dict[str, object]:
             supera el maximo de caracteres.
     """
     cuerpo = request.get_json(silent=True)
+    if cuerpo is None and request.is_json and request.get_data(cache=True):
+        # un JSON roto se tomaba como formulario vacio y la herramienta respondia 200 con un
+        # resultado vacio, como si hubiera funcionado
+        raise EntradaInvalida("El cuerpo de la peticion no es un JSON valido")
     if cuerpo is None:
         origen = request.form.to_dict()
     elif isinstance(cuerpo, dict):

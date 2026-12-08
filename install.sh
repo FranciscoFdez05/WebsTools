@@ -177,6 +177,14 @@ if [ ! -f .env ] || grep -q '^SECRET_KEY=change-me-generate-a-real-one$' .env; t
     sed "s/^SECRET_KEY=.*/SECRET_KEY=$SECRET_KEY/" "$BASE" > .env.tmp && mv .env.tmp .env
     echo "Escrito .env con una SECRET_KEY nueva generada automaticamente."
 fi
+# Igual que docker-up.sh: Ajustes exige contrasena; si no hay ninguna se genera y se muestra
+PASSWORD_NUEVA="$(.venv/bin/python tools/password_ajustes.py .)"
+# Con --actualizar no se imprime: esa salida la muestra despues el panel de Ajustes
+if [ -n "$PASSWORD_NUEVA" ] && [ "$ACTUALIZAR" = "1" ]; then
+    echo "Se ha generado una contrasena para Ajustes y se ha guardado en .env (AJUSTES_PASSWORD)."
+elif [ -n "$PASSWORD_NUEVA" ]; then
+    echo "Contrasena de Ajustes generada y guardada en .env (AJUSTES_PASSWORD): $PASSWORD_NUEVA"
+fi
 # systemd lo lee como EnvironmentFile y la clave no debe poder leerla cualquier usuario
 chmod 600 .env
 

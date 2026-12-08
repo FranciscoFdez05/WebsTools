@@ -174,7 +174,10 @@ def aplicarActualizacion():
     nuevas, las dependencias y la propia version solo entran al reiniciar.
     """
     if not Config.permitirAplicarActualizacion:
-        raise ValueError("Aplicar actualizaciones esta desactivado en config.ini ([actualizaciones] permitirAplicar).")
+        raise ValueError(
+            "Aplicar actualizaciones con git pull esta desactivado ([actualizaciones] permitirAplicar en "
+            "config.ini, o WEBTOOLS_PERMITIR_APLICAR en Docker). Usa la actualizacion completa."
+        )
 
     estado = estadoRepositorio()
     if not estado["puedeAplicar"]:

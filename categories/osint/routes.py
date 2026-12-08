@@ -266,8 +266,10 @@ def apiEscanerPuertos():
         host = datos.get("host", "").strip()
         if host:
             # el escaner abre conexiones desde el servidor: sin esto sirve para sondear su red interna
-            recon.verificarHostPermitido(host)
-        return jsonify(recon.escanearPuertos(host, datos.get("puertos", "")))
+            ipValidada = recon.verificarHostPermitido(host)
+        else:
+            ipValidada = None
+        return jsonify(recon.escanearPuertos(host, datos.get("puertos", ""), ipValidada))
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
 

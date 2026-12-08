@@ -98,6 +98,35 @@ class GestorStreamsVlc:
         self._streams: dict[str, StreamVlc] = {}
         self._cerrojo = threading.Lock()
 
+    def comprobarHueco(self) -> None:
+        """Falla rapido si no cabe otro stream, antes de la extraccion con yt-dlp.
+
+        La extraccion puede tardar hasta un par de minutos y ocupa un hilo de gunicorn: sin esta
+        comprobacion previa, unas pocas peticiones con el cupo lleno bloqueaban la app entera
+        para acabar rechazadas igualmente. iniciar() vuelve a comprobarlo con el cerrojo.
+
+        Raises:
+            LimiteStreamsError: Si ya hay maxStreams en curso.
+        """
+        with self._cerrojo:
+            if len(self._streams) >= self.maxStreams:
+                raise LimiteStreamsError(
+                    f"Ya hay {self.maxStreams} streams en curso. Finaliza alguno desde WebsTools"
+                )
+
+    def ipDe(self, idStream: str) -> str | None:
+        """Devuelve la IP del cliente de un stream en curso, o None si no existe.
+
+        Args:
+            idStream: Identificador del stream.
+
+        Returns:
+            La IP registrada al iniciarlo.
+        """
+        with self._cerrojo:
+            stream = self._streams.get(idStream)
+        return stream.ipCliente if stream else None
+
     def iniciar(self, titulo: str, calidad: str, ipCliente: str, formatos: list[dict]) -> StreamVlc:
         """Arranca ffmpeg para un stream nuevo y lo registra.
 

@@ -27,6 +27,13 @@ if [ ! -f .env ] || grep -q '^SECRET_KEY=change-me-generate-a-real-one$' .env; t
     echo "Escrito .env con una SECRET_KEY nueva generada automaticamente."
 fi
 
+# Ajustes no se abre sin contrasena (salvo desde la propia maquina): si no hay ninguna en
+# .env ni en config.ini, se genera aqui y se muestra una sola vez
+PASSWORD_NUEVA=$($PY tools/password_ajustes.py .)
+if [ -n "$PASSWORD_NUEVA" ]; then
+    echo "Contrasena de Ajustes generada y guardada en .env (AJUSTES_PASSWORD): $PASSWORD_NUEVA"
+fi
+
 # Puertos HTTP y HTTPS: los elegidos en Ajustes > HTTPS (data/tls/estado.json) ganan a
 # config.ini. La regla vive en tools/puertos.py, la misma que usa docker-update.sh.
 PUERTOS=$($PY tools/puertos.py)

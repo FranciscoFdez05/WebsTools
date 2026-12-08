@@ -6,14 +6,27 @@ document.addEventListener("DOMContentLoaded", () => {
 
 // El limitador y los fallos inesperados responden {"error": ...}, y un 500 sin manejar puede
 // llegar como HTML: las dos secciones necesitan distinguir esos casos de una respuesta buena.
-async function pedirJson(url, opciones) {
-    const respuesta = await fetch(url, opciones);
+// Nombre propio: actualizacion.js (cargado en todas las paginas) ya declara un pedirJson global
+// y en /ajustes uno pisaba al otro. Nunca lanza: un fallo de red o un cuerpo roto vuelven como
+// error, asi ningun boton se queda deshabilitado con el mensaje de "Pidiendo..." para siempre.
+async function pedirJsonAjustes(url, opciones) {
+    let respuesta;
+    try {
+        respuesta = await fetch(url, { cache: "no-store", ...opciones });
+    } catch (error) {
+        return { cuerpo: null, error: `No se pudo contactar con el servidor: ${error.message}` };
+    }
     const tipoContenido = respuesta.headers.get("Content-Type") || "";
     if (!tipoContenido.includes("application/json")) {
         return { cuerpo: null, error: `Error ${respuesta.status}: el servidor no respondio JSON` };
     }
 
-    const cuerpo = await respuesta.json();
+    let cuerpo;
+    try {
+        cuerpo = await respuesta.json();
+    } catch (error) {
+        return { cuerpo: null, error: `Error ${respuesta.status}: respuesta JSON no valida` };
+    }
     if (!respuesta.ok) {
         return { cuerpo, error: cuerpo.error || `Error ${respuesta.status}` };
     }
@@ -81,7 +94,7 @@ function prepararRecargaDeHerramientas() {
         pintarEstado(estado, "Actualizando herramientas...", false);
 
         try {
-            const { cuerpo, error } = await pedirJson(boton.dataset.apiUrl, { method: "POST" });
+            const { cuerpo, error } = await pedirJsonAjustes(boton.dataset.apiUrl, { method: "POST" });
             if (!cuerpo || !cuerpo.categorias) {
                 pintarEstado(estado, error || "No se pudo actualizar el catalogo", true);
                 return;
@@ -170,7 +183,7 @@ function prepararActualizacionDeLaApp() {
         pintarEstado(estado, "Comprobando si hay actualizaciones...", false);
 
         try {
-            const { cuerpo, error } = await pedirJson(botonComprobar.dataset.apiUrl);
+            const { cuerpo, error } = await pedirJsonAjustes(botonComprobar.dataset.apiUrl);
             if (!cuerpo || cuerpo.versionInstalada === undefined) {
                 pintarEstado(estado, error || "No se pudo comprobar la version", true);
                 return;
@@ -189,7 +202,7 @@ function prepararActualizacionDeLaApp() {
         pintarEstado(estado, "Trayendo los cambios desde GitHub...", false);
 
         try {
-            const { cuerpo, error } = await pedirJson(botonActualizar.dataset.apiUrl, { method: "POST" });
+            const { cuerpo, error } = await pedirJsonAjustes(botonActualizar.dataset.apiUrl, { method: "POST" });
             if (!cuerpo || cuerpo.aplicado === undefined) {
                 pintarEstado(estado, error || "No se pudo actualizar la aplicacion", true);
                 return;
@@ -315,7 +328,7 @@ function prepararActualizacionCompleta() {
     }
 
     async function consultarPanel() {
-        const { cuerpo, error } = await pedirJson(boton.dataset.estadoUrl);
+        const { cuerpo, error } = await pedirJsonAjustes(boton.dataset.estadoUrl);
         if (!cuerpo) {
             detenerPolling();
             boton.disabled = false;
@@ -330,7 +343,7 @@ function prepararActualizacionCompleta() {
         estado.hidden = false;
         pintarEstado(estado, "Pidiendo la actualizacion completa...", false);
 
-        const { cuerpo, error } = await pedirJson(boton.dataset.apiUrl, { method: "POST" });
+        const { cuerpo, error } = await pedirJsonAjustes(boton.dataset.apiUrl, { method: "POST" });
         if (!cuerpo || cuerpo.enMarcha === undefined) {
             boton.disabled = false;
             pintarEstado(estado, error || "No se pudo pedir la actualizacion completa", true);

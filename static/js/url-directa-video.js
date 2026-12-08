@@ -30,11 +30,16 @@ function pintarUrlDirectaVideo(resultado) {
 function crearFilaStreamVlc(stream, alFinalizar) {
     const fila = document.createElement("tr");
     const inicio = new Date(stream.inicio).toLocaleTimeString();
-    [stream.titulo, stream.calidad, stream.ipCliente, inicio, String(stream.megasEnviados)].forEach((texto) => {
+    // el servidor ya no publica la IP de los demas equipos, solo si el stream es de este
+    const equipo = stream.propio ? "Este equipo" : "Otro equipo";
+    [stream.titulo, stream.calidad, equipo, inicio, String(stream.megasEnviados)].forEach((texto) => {
         fila.appendChild(crearElemento("td", "", texto));
     });
     const boton = crearElemento("button", "botonSecundario botonSecundario--pequeno", "Finalizar");
     boton.type = "button";
+    if (!stream.propio) {
+        boton.title = "Solo lo puede finalizar el equipo que lo abrio o el administrador";
+    }
     boton.addEventListener("click", () => alFinalizar(stream.id, boton));
     const celda = crearElemento("td");
     celda.appendChild(boton);
@@ -53,7 +58,14 @@ function iniciarPanelStreamsVlc() {
     async function finalizar(idStream, boton) {
         boton.disabled = true;
         try {
-            await fetch(`/utilidades/api/streams-vlc/${encodeURIComponent(idStream)}/finalizar`, { method: "POST" });
+            const respuesta = await fetch(`/utilidades/api/streams-vlc/${encodeURIComponent(idStream)}/finalizar`, { method: "POST" });
+            if (respuesta.status === 403) {
+                const datos = await respuesta.json().catch(() => ({}));
+                window.alert(datos.error || "No puedes finalizar ese stream");
+            }
+        } catch (error) {
+            // el refresco de abajo vuelve a pintar la lista real, con el stream si sigue vivo
+            console.warn("No se pudo finalizar el stream", error);
         } finally {
             refrescar();
         }

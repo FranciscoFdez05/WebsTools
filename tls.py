@@ -404,7 +404,10 @@ def _bloqueGlobal(nombres: list[str] | None) -> str:
 
 
 def _proxy(puertoApp: int) -> str:
+    # encode: HTML, CSS, JS y JSON viajan comprimidos (un 75-80 % menos); Caddy no comprime
+    # video ni zip, asi que los streams de VLC y las descargas no se ven afectados
     return (
+        "\tencode zstd gzip\n"
         f"\treverse_proxy {Config.caddyUpstreamHost}:{puertoApp} {{\n"
         "\t\ttransport http {\n"
         f"\t\t\tread_timeout {_TIMEOUT_PROXY}\n"

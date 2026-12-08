@@ -1,3 +1,5 @@
+import hmac
+import ipaddress
 import urllib.parse
 
 from flask import Blueprint, Response, jsonify, render_template, request, url_for
@@ -285,13 +287,37 @@ def _ipCliente() -> str:
     return forwardedFor.split(",")[-1].strip() or request.remote_addr or ""
 
 
+def _puedeGestionarStream(ipStream: str) -> bool:
+    """Indica si quien hace la peticion puede finalizar un stream.
+
+    Puede su propio equipo, el propio servidor y quien tenga la contrasena de Ajustes (el
+    reproductor puede ser una tele y el panel abrirse desde el movil).
+
+    Args:
+        ipStream: IP registrada del stream.
+
+    Returns:
+        True si se permite.
+    """
+    if _ipCliente() == ipStream:
+        return True
+    try:
+        if ipaddress.ip_address(request.remote_addr or "").is_loopback and not request.headers.get("X-Forwarded-For"):
+            return True
+    except ValueError:
+        pass
+    passwordEnviada = getattr(request.authorization, "password", None) or ""
+    return bool(Config.ajustesPassword) and hmac.compare_digest(passwordEnviada, Config.ajustesPassword)
+
+
 # Fuera de /api/ a proposito: la abre VLC, no la pagina, y un error JSON no le sirve de nada.
-# El limitador no la cuenta; lo que acota la carga es maxStreamsVlc
+# Lleva limite propio (ver app.VISTAS_LIMITADAS_FUERA_DE_API), ademas de maxStreamsVlc
 @utilidadesBp.route("/vlc")
 def streamVlc():
     """Emite el video con audio en Matroska para abrirlo en VLC como ubicacion de red."""
     calidad = logic.normalizarCalidadStream(request.args.get("calidad"))
     try:
+        streams_vlc.gestorStreamsVlc.comprobarHueco()
         info = logic.extraerInfoVideo(request.args.get("url", ""), calidad)
         stream = streams_vlc.gestorStreamsVlc.iniciar(info.get("title", ""), calidad, _ipCliente(), logic.formatosDeInfo(info))
     except streams_vlc.LimiteStreamsError as error:
@@ -308,13 +334,24 @@ def streamVlc():
 # Tambien fuera de /api/: el panel lo consulta cada pocos segundos y gastaria el cupo del limitador
 @utilidadesBp.route("/streams-vlc")
 def listarStreamsVlc():
-    """Lista los streams de VLC en curso."""
-    return jsonify({"maxStreams": streams_vlc.gestorStreamsVlc.maxStreams, "streams": streams_vlc.gestorStreamsVlc.listar()})
+    """Lista los streams de VLC en curso, sin la IP de cada cliente.
+
+    La IP de los demas equipos no se publica: solo si el stream es de quien pregunta.
+    """
+    ipPropia = _ipCliente()
+    streams = [
+        {**{clave: valor for clave, valor in resumen.items() if clave != "ipCliente"}, "propio": resumen["ipCliente"] == ipPropia}
+        for resumen in streams_vlc.gestorStreamsVlc.listar()
+    ]
+    return jsonify({"maxStreams": streams_vlc.gestorStreamsVlc.maxStreams, "streams": streams})
 
 
 @utilidadesBp.route("/api/streams-vlc/<idStream>/finalizar", methods=["POST"])
 def apiFinalizarStreamVlc(idStream: str):
     """Detiene un stream de VLC desde el panel."""
+    ipStream = streams_vlc.gestorStreamsVlc.ipDe(idStream)
+    if ipStream is not None and not _puedeGestionarStream(ipStream):
+        return jsonify({"error": "Ese stream es de otro equipo: solo lo puede finalizar ese equipo o el administrador"}), 403
     if not streams_vlc.gestorStreamsVlc.finalizar(idStream):
         return jsonify({"error": "Ese stream ya no esta en curso"}), 404
     return jsonify({"finalizado": idStream})

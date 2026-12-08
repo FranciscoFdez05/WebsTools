@@ -3,7 +3,7 @@
 ---
 
 [![CI](https://github.com/FranciscoFdez05/WebsTools/actions/workflows/ci.yml/badge.svg)](https://github.com/FranciscoFdez05/WebsTools/actions/workflows/ci.yml)
-[![versión](https://img.shields.io/badge/versi%C3%B3n-1.6.2-blue)](https://github.com/FranciscoFdez05/WebsTools/releases)
+[![versión](https://img.shields.io/badge/versi%C3%B3n-1.7.0-blue)](https://github.com/FranciscoFdez05/WebsTools/releases)
 [![python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue)](https://www.python.org/)
 [![licencia](https://img.shields.io/badge/licencia-MIT-green)](LICENSE)
 
@@ -171,8 +171,13 @@ dispositivo de la LAN, sin instalar nada en los clientes.
   dispositivo tiene las suyas.
 - 🔔 **Aviso de version nueva** — si hay una version publicada mas reciente aparece un
   indicador en la cabecera de cualquier pagina, sin tener que entrar a mirar en ajustes.
-- 🔑 **Ajustes con contrasena opcional** — `ajustesPassword` protege la pantalla de ajustes y
-  sus acciones, que son las que pueden cambiar el codigo que ejecuta el servidor.
+- 🔑 **Ajustes con contrasena** — `AJUSTES_PASSWORD` (o `ajustesPassword`) protege la pantalla
+  de ajustes y sus acciones, que son las que pueden cambiar el codigo que ejecuta el servidor.
+  Sin contrasena, Ajustes solo se abre desde el propio servidor; `docker-up.sh` e `install.sh`
+  generan una si falta.
+- 🛡️ **Endurecida frente a ataques desde el navegador** — cabeceras de seguridad (CSP,
+  `nosniff`, sin incrustar en otras webs), rechazo de peticiones de otras webs a las
+  herramientas (CSRF) y de nombres de host desconocidos (DNS rebinding).
 - 🔁 **Reinicio automatico y healthcheck** — el contenedor usa `restart: unless-stopped` y
   publica `/healthz`, asi que sobrevive a reinicios del servidor y deja ver si esta sano.
 
@@ -436,8 +441,12 @@ dice, en vez de dejar conflictos en un servidor donde nadie los va a resolver.
 
 ### Proteger los ajustes con contrasena
 
-La pantalla de ajustes es la unica que puede cambiar lo que el servidor ejecuta, asi que admite
-una contrasena. Vacia (por defecto) se comporta como siempre y no pide nada:
+La pantalla de ajustes es la unica que puede cambiar lo que el servidor ejecuta, asi que pide
+una contrasena. Sin ninguna configurada, Ajustes solo se abre desde el propio servidor
+(`127.0.0.1`); desde otro equipo responde 403. `./docker-up.sh` e `install.sh` generan una al
+instalar si no existe, la guardan en `.env` (`AJUSTES_PASSWORD`) y la muestran una vez; en una
+actualizacion tambien la generan, pero no la imprimen (esa salida se ve en Ajustes): consultala
+en el `.env` del servidor. Para elegirla tu:
 
 ```ini
 [app]
@@ -533,7 +542,8 @@ los definas a mano en `.env` ni en `docker-compose.yml`. Con `install.sh` el pue
 | Clave | Que hace |
 | --- | --- |
 | `[app] maxUploadMb` | Tamano maximo de los archivos que se pueden subir (32 MB por defecto) |
-| `[app] ajustesPassword` | Contrasena de `/ajustes` y de sus acciones. Vacia = sin contrasena |
+| `[server] hostsPermitidos` | Nombres (no IPs) con los que se puede abrir la app, separados por comas. Las IPs, `localhost` y los nombres del certificado de Ajustes > HTTPS valen siempre; cualquier otro nombre recibe 400 (protege de DNS rebinding) |
+| `[app] ajustesPassword` | Contrasena de `/ajustes` y de sus acciones. Vacia = Ajustes solo desde el propio servidor |
 | `[app] rateLimitStorageUri` | Donde se cuentan las peticiones por IP. `memory://` sirve con un solo proceso |
 | `[limites] maxStreamsVlc` | Streams de video para VLC emitidos a la vez (4 por defecto). Cada uno ocupa un hilo de gunicorn mientras se reproduce |
 | `[osint] timeoutSegundos` | Timeout de las consultas WHOIS/DNS |
@@ -544,7 +554,7 @@ los definas a mano en `.env` ni en `docker-compose.yml`. Con `install.sh` el pue
 | `[actualizaciones] rama` | Rama de la que se lee `version.py` (y el CHANGELOG para "Que trae"). Debe ser la misma que sigue el servidor con `git pull`. Por defecto `main` |
 | `[actualizaciones] cacheSegundos` | Cuanto se recuerda la respuesta de GitHub. La API sin token admite 60 consultas por hora; "Comprobar versiones" salta la cache |
 | `[actualizaciones] timeoutSegundos` | Timeout de la consulta a la API de GitHub |
-| `[actualizaciones] permitirAplicar` | Deja que el boton de Ajustes traiga la version nueva con `git pull`. En `false` solo avisa |
+| `[actualizaciones] permitirAplicar` | Deja que el boton de Ajustes traiga la version nueva con `git pull`. En `false` solo avisa. En Docker siempre esta desactivado (`WEBTOOLS_PERMITIR_APLICAR=false`): el codigo va montado en solo lectura y se actualiza con la actualizacion completa |
 
 ### Gestion del contenedor
 
@@ -557,6 +567,13 @@ docker compose ps                  # estado, incluida la salud del healthcheck
 ./docker-up.sh                     # reconstruir y levantar tras cambiar codigo o config
 ./docker-update.sh                 # actualizar a la version nueva, con vuelta atras
 ```
+
+La app no corre como root: al arrancar, `docker-entrypoint.sh` toma el UID/GID del dueno del
+clon, le devuelve `data/` (versiones anteriores corrian como root y dejaron archivos suyos ahi)
+y lanza gunicorn con ese usuario. El codigo va montado en solo lectura y solo `data/` es
+escribible, asi que un fallo en una herramienta no puede modificar los scripts que el
+vigilante ejecuta en el host. Lleva ademas `no-new-privileges`, 2 GB de memoria como maximo y
+512 procesos.
 
 ### Gestion del servicio (instalacion con `install.sh`)
 

@@ -22,9 +22,14 @@ import zipfile
 
 import httpx
 import qrcode
+import qrcode.exceptions
 import yt_dlp
 from PIL import Image
 from pyzbar import pyzbar
+
+from config import Config
+
+from .proxy_ip_fijada import ProxyIpFijada
 
 # mismo tope que en archivos: leerQr decodifica imagenes subidas por el usuario
 Image.MAX_IMAGE_PIXELS = 40_000_000
@@ -59,7 +64,10 @@ TAMANO_CHUNK_DESCARGA_BYTES = 65536
 # esquivaba y retenia el hilo de gunicorn; este plazo limita la descarga entera
 PLAZO_TOTAL_DESCARGA_SEGUNDOS = 60
 
-RANGOS_BLOQUEADOS_IPV4 = ("127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16")
+MAX_BYTES_QR = 2953
+
+# 100.64.0.0/10 (CGNAT, tambien Tailscale) no cuenta como privada para ipaddress
+RANGOS_BLOQUEADOS_IPV4 = ("127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "100.64.0.0/10")
 RANGOS_BLOQUEADOS_IPV6 = ("::1/128", "fc00::/7")
 UNIDADES_LONGITUD = {"m": 1, "km": 1000, "cm": 0.01, "mm": 0.001, "mi": 1609.344, "yd": 0.9144, "ft": 0.3048, "in": 0.0254}
 UNIDADES_PESO = {"kg": 1, "g": 0.001, "mg": 0.000001, "lb": 0.45359237, "oz": 0.028349523125, "t": 1000}
@@ -206,6 +214,7 @@ def _esIpBloqueada(direccionIp):
         or direccionIp.is_reserved
         or direccionIp.is_multicast
         or direccionIp.is_unspecified
+        or not direccionIp.is_global
     )
 
 
@@ -231,6 +240,48 @@ def _resolverIpSegura(host):
             raise ValueError(f"El host resuelve a una direccion IP no permitida: {direccionIp}")
 
     return ipsResueltas[0]
+
+
+class TransporteIpValidada(httpx.HTTPTransport):
+    """Transporte de httpx que resuelve cada host una sola vez, lo valida y conecta a esa IP.
+
+    Validar con un hook y dejar que httpx resolviese despues dejaba una ventana de DNS
+    rebinding: un dominio con TTL 0 podia dar una IP publica al validar y una interna al
+    conectar. Aqui la IP validada es la misma a la que se conecta; la cabecera Host y el SNI
+    (con el que se verifica el certificado) siguen siendo el nombre original. Se aplica a cada
+    salto de redireccion, porque httpx pasa cada peticion por el transporte.
+
+    Con [osint] permitirRedesInternas = true no valida ni fija nada.
+
+    Example:
+        >>> with httpx.Client(transport=TransporteIpValidada()) as cliente:
+        ...     cliente.get("https://example.com/")
+    """
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        """Envia la peticion a la IP validada del host.
+
+        Args:
+            request: Peticion construida por el cliente.
+
+        Returns:
+            La respuesta del servidor.
+
+        Raises:
+            ValueError: Si el host no resuelve o resuelve a una IP no permitida.
+        """
+        if Config.osintPermitirRedesInternas:
+            return super().handle_request(request)
+        host = request.url.host
+        direccionIp = str(_resolverIpSegura(host))
+        if direccionIp == host:
+            return super().handle_request(request)
+        extensiones = {**request.extensions, "sni_hostname": host}
+        peticionFijada = httpx.Request(
+            request.method, request.url.copy_with(host=direccionIp),
+            headers=request.headers, stream=request.stream, extensions=extensiones,
+        )
+        return super().handle_request(peticionFijada)
 
 
 def _conectarSocketSeguro(host, puerto, esHttps):
@@ -335,8 +386,16 @@ def generarQr(texto):
     texto = (texto or "").strip()
     if not texto:
         raise ValueError("Indica un texto o URL para generar el codigo QR")
+    # el QR mas grande (version 40, correccion L) admite 2953 bytes; qrcode solo lo descubre tras
+    # probar todas las versiones, 2 s de CPU con 1M caracteres
+    if len(texto.encode("utf-8")) > MAX_BYTES_QR:
+        raise ValueError(f"El texto es demasiado largo para un codigo QR (maximo {MAX_BYTES_QR} bytes)")
 
-    imagen = qrcode.make(texto)
+    try:
+        imagen = qrcode.make(texto)
+    except (qrcode.exceptions.DataOverflowError, ValueError):
+        # qrcode lanza "Invalid version (was 41, expected 1 to 40)" cuando no cabe en un QR
+        raise ValueError(f"El texto es demasiado largo para un codigo QR ({len(texto)} caracteres)")
     buffer = io.BytesIO()
     imagen.save(buffer, format="PNG")
     return buffer.getvalue()
@@ -668,8 +727,14 @@ def _validarUrlDescargaWeb(url):
         raise ValueError("La URL no tiene un host valido")
     # misma proteccion SSRF que InternetDownloader: se rechaza el host si resuelve a una IP
     # privada o reservada antes de lanzar wget, que hara su propia resolucion DNS
-    _resolverIpSegura(partes.hostname)
-    return url, partes.hostname
+    direccionIp = _resolverIpSegura(partes.hostname)
+    puerto = partes.port or (443 if partes.scheme == "https" else 80)
+    return url, partes.hostname, str(direccionIp), puerto
+
+
+def _entornoSinExcepcionesDeProxy() -> dict[str, str]:
+    """Entorno para wget sin variables de proxy: con no_proxy podria saltarse el de IP fijada."""
+    return {clave: valor for clave, valor in os.environ.items() if clave.lower() not in ("no_proxy", "http_proxy", "https_proxy")}
 
 
 def descargarPaginaWeb(url, modo):
@@ -680,7 +745,7 @@ def descargarPaginaWeb(url, modo):
     wget por defecto no sale del host de partida (sin --span-hosts), no puede acabar bajando
     dominios ajenos a partir de un enlace de la pagina.
     """
-    url, host = _validarUrlDescargaWeb(url)
+    url, host, direccionIp, puerto = _validarUrlDescargaWeb(url)
     modo = (modo or "pagina").strip().lower()
     if modo not in MODOS_DESCARGA_WEB:
         raise ValueError(f"Modo no soportado: {modo}. Usa: {', '.join(MODOS_DESCARGA_WEB)}")
@@ -706,16 +771,25 @@ def descargarPaginaWeb(url, modo):
             comando += ["--recursive", f"--level={NIVEL_DESCARGA_WEB_SITIO}"]
 
         # wget corre como proceso aparte mientras esta peticion espera su resultado; el timeout
-        # evita que un sitio grande o lento se quede colgando el worker de gunicorn
-        try:
-            proceso = subprocess.run(
-                comando, capture_output=True, text=True, timeout=TIMEOUT_DESCARGA_WEB_SEGUNDOS,
-            )
-            salidaError = proceso.stderr
-        except subprocess.TimeoutExpired as error:
-            salidaError = (error.stderr or "") + "\n(descarga detenida: se supero el tiempo maximo)"
-        except OSError as error:
-            raise ValueError(f"No se pudo ejecutar wget: {error}")
+        # evita que un sitio grande o lento se quede colgando el worker de gunicorn.
+        # Va por un proxy local que solo conecta a la IP validada arriba: wget volveria a
+        # resolver el DNS y un dominio con TTL 0 podria apuntar ya a la red interna (rebinding)
+        with ProxyIpFijada(host, puerto, direccionIp, TIMEOUT_CONEXION_DESCARGA_WEB_SEGUNDOS) as proxy:
+            comando += [
+                "-e", "use_proxy=on", "-e", f"http_proxy={proxy.url}", "-e", f"https_proxy={proxy.url}",
+                # una conexion por peticion: el proxy valida el destino al abrir cada una
+                "--no-http-keep-alive",
+            ]
+            try:
+                proceso = subprocess.run(
+                    comando, capture_output=True, text=True, timeout=TIMEOUT_DESCARGA_WEB_SEGUNDOS,
+                    env=_entornoSinExcepcionesDeProxy(),
+                )
+                salidaError = proceso.stderr
+            except subprocess.TimeoutExpired as error:
+                salidaError = (error.stderr or "") + "\n(descarga detenida: se supero el tiempo maximo)"
+            except OSError as error:
+                raise ValueError(f"No se pudo ejecutar wget: {error}")
 
         archivosDescargados = sorted(
             ruta for ruta in glob.glob(os.path.join(directorioTemporal, "**", "*"), recursive=True)
@@ -833,7 +907,10 @@ def probarApi(url, claveApi, claveSecreta, ubicacionClave, metodo):
     inicio = time.time()
     limiteTiempo = time.monotonic() + PLAZO_TOTAL_PROBADOR_API_SEGUNDOS
     try:
-        with httpx.Client(timeout=TIMEOUT_PROBADOR_API_SEGUNDOS, follow_redirects=False, headers=headers) as cliente:
+        with httpx.Client(
+            timeout=TIMEOUT_PROBADOR_API_SEGUNDOS, follow_redirects=False, headers=headers,
+            transport=TransporteIpValidada(),
+        ) as cliente:
             with cliente.stream(metodo, url, params=params or None, auth=auth) as respuesta:
                 trozos = []
                 leidos = 0

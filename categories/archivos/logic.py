@@ -9,6 +9,7 @@ import shutil
 import sqlite3
 import subprocess
 import tempfile
+import time
 import warnings
 import zlib
 from collections import Counter
@@ -31,15 +32,38 @@ warnings.filterwarnings("error", category=Image.DecompressionBombWarning)
 # solo puede llevar caracteres de nombre de etiqueta
 EXPRESION_ETIQUETA_EXIFTOOL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9:_-]*$")
 
+# pseudo-etiquetas de exiftool que no son metadatos sino operaciones sobre el sistema de archivos:
+# FileName/Directory mueven el archivo a cualquier ruta (creando directorios), HardLink/SymLink
+# crean enlaces, Geotag lee un archivo de track del servidor y las de fecha/permisos tocan el
+# inodo. Se comparan en minusculas contra el nombre base, sin grupo ni sufijo de idioma.
+ETIQUETAS_SISTEMA_EXIFTOOL = frozenset({
+    "filename", "directory", "hardlink", "symlink", "testname",
+    "filemodifydate", "filecreatedate", "fileaccessdate", "fileinodechangedate",
+    "filepermissions", "fileuserid", "filegroupid", "fileattributes",
+    "geotag", "geosync", "geotime", "zoneidentifier",
+})
+PREFIJOS_SISTEMA_EXIFTOOL = ("mditem", "xattr")
+GRUPOS_SISTEMA_EXIFTOOL = frozenset({"file", "system", "extra", "composite", "exiftool"})
+
 ALGORITMOS_HASH = ("md5", "sha1", "sha256", "sha512")
 LONGITUD_MAXIMA_STRINGS = 500
+# va dentro de un cuantificador {n,} de la regex: un numero enorme lanzaba OverflowError (500)
+LONGITUD_MINIMA_MAXIMA_STRINGS = 4096
 TIMEOUT_EXIFTOOL_SEGUNDOS = 10
 
-FIRMA_SQLITE = b"SQLite format 3\x00"
+# medido con una foto de 12 MP: nivel 6 (el de Pillow) 1,69 s y 13,9 MB; nivel 3 0,99 s y
+# 14,4 MB; nivel 1 0,86 s pero 23,9 MB. El 3 ahorra un 40 % de tiempo casi sin crecer el archivo
+NIVEL_COMPRESION_PNG_ESTEGANOGRAFIA = 3
+
+FIRMA_SQLITE =b"SQLite format 3\x00"
 FILAS_MAXIMAS_BD = 200
 FILAS_POR_DEFECTO_BD = 50
 LONGITUD_MAXIMA_CELDA = 500
 BYTES_PREVIA_BLOB = 32
+# una BD subida puede traer vistas recursivas infinitas; las consultas se cortan al superar este
+# tiempo. El timeout de sqlite3.connect solo cubre la espera por bloqueos, no la ejecucion.
+SEGUNDOS_MAXIMOS_CONSULTA_BD = 5
+INSTRUCCIONES_ENTRE_COMPROBACIONES_BD = 10_000
 
 
 def _exiftoolDisponible():
@@ -284,6 +308,23 @@ def _eliminarMetadatosPdf(fileBytes):
     return contenido, "pdf"
 
 
+def _esEtiquetaSistemaExiftool(etiqueta: str) -> bool:
+    """Indica si una etiqueta es una pseudo-etiqueta de exiftool que actua sobre el sistema de archivos.
+
+    Args:
+        etiqueta: Nombre recibido del usuario, con o sin grupo (ej. "System:FileName") y con o sin
+            sufijo de idioma (ej. "Title-es").
+
+    Returns:
+        True si la etiqueta o alguno de sus grupos estan prohibidos.
+    """
+    partes = etiqueta.lower().split(":")
+    if any(grupo in GRUPOS_SISTEMA_EXIFTOOL for grupo in partes[:-1]):
+        return True
+    nombreBase = partes[-1].split("-")[0]
+    return nombreBase in ETIQUETAS_SISTEMA_EXIFTOOL or nombreBase.startswith(PREFIJOS_SISTEMA_EXIFTOOL)
+
+
 def _argumentosEtiquetas(cambios):
     """Convierte {etiqueta: valor} en argumentos -etiqueta=valor seguros para exiftool.
 
@@ -301,6 +342,8 @@ def _argumentosEtiquetas(cambios):
     for etiqueta, valor in cambios.items():
         if not EXPRESION_ETIQUETA_EXIFTOOL.match(etiqueta):
             raise ValueError(f"Etiqueta no valida: '{etiqueta}'. Solo letras, numeros y : _ -")
+        if _esEtiquetaSistemaExiftool(etiqueta):
+            raise ValueError(f"La etiqueta '{etiqueta}' no es un metadato editable")
         if isinstance(valor, (dict, list)):
             raise ValueError(f"El valor de '{etiqueta}' debe ser un texto o un numero")
         valor = str(valor)
@@ -317,6 +360,8 @@ def editarMetadatosImagen(fileBytes, metadatosJson, nombreDeclarado=""):
         cambios = json.loads(metadatosJson) if metadatosJson else {}
     except json.JSONDecodeError as error:
         raise ValueError(f"JSON de metadatos invalido: {error}")
+    except RecursionError:
+        raise ValueError("El JSON de metadatos esta demasiado anidado")
     if not isinstance(cambios, dict) or not cambios:
         raise ValueError("Los metadatos deben ser un objeto JSON de etiqueta:valor, ej. {\"Artist\": \"nombre\"}")
 
@@ -351,13 +396,22 @@ def extraerStrings(fileBytes, longitudMinima=4):
         raise ValueError("Longitud minima invalida")
     if longitudMinima < 1:
         raise ValueError("La longitud minima debe ser mayor que 0")
+    if longitudMinima > LONGITUD_MINIMA_MAXIMA_STRINGS:
+        raise ValueError(f"La longitud minima no puede superar {LONGITUD_MINIMA_MAXIMA_STRINGS}")
 
     patron = re.compile(rb"[\x20-\x7e]{%d,}" % longitudMinima)
-    encontradas = [coincidencia.decode("ascii") for coincidencia in patron.findall(fileBytes)]
+    # solo se materializan las que se devuelven: con longitudMinima=1 un archivo de 32 MB podia
+    # generar millones de coincidencias en memoria para luego quedarse con 500
+    cadenas = []
+    totalEncontradas = 0
+    for coincidencia in patron.finditer(fileBytes):
+        totalEncontradas += 1
+        if len(cadenas) < LONGITUD_MAXIMA_STRINGS:
+            cadenas.append(coincidencia.group().decode("ascii"))
     return {
-        "totalEncontradas": len(encontradas),
-        "cadenas": encontradas[:LONGITUD_MAXIMA_STRINGS],
-        "truncado": len(encontradas) > LONGITUD_MAXIMA_STRINGS,
+        "totalEncontradas": totalEncontradas,
+        "cadenas": cadenas,
+        "truncado": totalEncontradas > LONGITUD_MAXIMA_STRINGS,
     }
 
 
@@ -376,7 +430,22 @@ def _abrirBaseDatosSoloLectura(rutaTemporal):
     uri = f"file:{rutaTemporal}?mode=ro&immutable=1"
     conexion = sqlite3.connect(uri, uri=True, timeout=5)
     conexion.text_factory = lambda dato: dato.decode("utf-8", errors="replace")
+    _limitarTiempoConsultas(conexion, SEGUNDOS_MAXIMOS_CONSULTA_BD)
     return conexion
+
+
+def _limitarTiempoConsultas(conexion: sqlite3.Connection, segundos: float) -> None:
+    """Interrumpe cualquier consulta de la conexion que supere el tiempo indicado en total.
+
+    El limite es para toda la vida de la conexion (listado + consulta), no por sentencia, para
+    que varias vistas lentas no sumen varios limites.
+
+    Args:
+        conexion: Conexion SQLite abierta.
+        segundos: Tiempo maximo acumulado; al superarlo SQLite lanza OperationalError("interrupted").
+    """
+    limite = time.monotonic() + segundos
+    conexion.set_progress_handler(lambda: 1 if time.monotonic() > limite else 0, INSTRUCCIONES_ENTRE_COMPROBACIONES_BD)
 
 
 def _listarObjetos(conexion):
@@ -386,6 +455,10 @@ def _listarObjetos(conexion):
     objetos = []
     for nombre, tipo, sql in filas:
         columnas = [columna[1] for columna in conexion.execute(f'PRAGMA table_info("{nombre}")').fetchall()]
+        if tipo == "view":
+            # contar una vista ejecuta su consulta completa, que puede ser arbitrariamente costosa
+            objetos.append({"nombre": nombre, "tipo": tipo, "columnas": columnas, "filas": None, "sql": sql})
+            continue
         try:
             filasTotales = conexion.execute(f'SELECT COUNT(*) FROM "{nombre}"').fetchone()[0]
         except sqlite3.Error:
@@ -439,7 +512,14 @@ def explorarBaseDatos(fileBytes, tabla="", limite=FILAS_POR_DEFECTO_BD, desplaza
             cursor = conexion.execute(f'SELECT * FROM "{tabla}" LIMIT ? OFFSET ?', (limite, desplazamiento))
             columnas = [descripcion[0] for descripcion in cursor.description]
             filas = [[_formatearCelda(celda) for celda in fila] for fila in cursor.fetchall()]
-            totalFilas = conexion.execute(f'SELECT COUNT(*) FROM "{tabla}"').fetchone()[0]
+            # el listado ya conto las tablas; solo se cuenta aqui si es una vista
+            totalFilas = next(objeto["filas"] for objeto in objetos if objeto["nombre"] == tabla)
+            if totalFilas is None:
+                totalFilas = conexion.execute(f'SELECT COUNT(*) FROM "{tabla}"').fetchone()[0]
+        except sqlite3.OperationalError as error:
+            if "interrupted" in str(error):
+                raise ValueError(f"La consulta supero el limite de {SEGUNDOS_MAXIMOS_CONSULTA_BD} s y se cancelo")
+            raise ValueError(f"Error al leer la base de datos: {error}")
         except sqlite3.Error as error:
             raise ValueError(f"Error al leer la base de datos: {error}")
         finally:
@@ -624,7 +704,7 @@ def ocultarArchivoEnImagen(imagenBytes, secretoBytes, nombreSecreto="", contrase
     if alfa is not None:
         resultado.putalpha(alfa)
     buffer = io.BytesIO()
-    resultado.save(buffer, format="PNG")
+    resultado.save(buffer, format="PNG", compress_level=NIVEL_COMPRESION_PNG_ESTEGANOGRAFIA)
     return buffer.getvalue()
 
 

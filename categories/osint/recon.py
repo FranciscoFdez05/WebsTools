@@ -33,6 +33,7 @@ import trio
 from bs4 import BeautifulSoup, Comment
 from holehe.core import get_functions, import_submodules, launch_module
 
+from categories.osint import logic as logicOsint
 from categories.utilidades import logic as logicUtilidades
 from config import Config
 
@@ -54,7 +55,12 @@ PLAZO_TOTAL_DESCARGA_SEGUNDOS = 30
 MAX_BYTES_SITEMAP_DESCOMPRIMIDO = 10 * 1024 * 1024
 
 EXPRESION_EMAIL = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
-EXPRESION_EMAILS_EN_TEXTO = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
+# cuantificadores acotados y lookbehind que impide empezar a mitad de una secuencia: con "+" sin
+# limite, findall reintentaba desde cada posicion de una tira larga sin "@" y el coste era
+# cuadratico (3 MB de "a" bloqueaban el proceso durante horas)
+EXPRESION_EMAILS_EN_TEXTO = re.compile(
+    r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63}){0,8}\.[A-Za-z]{2,24}"
+)
 
 
 def _normalizarUrl(url):
@@ -79,18 +85,16 @@ def verificarHostPermitido(host):
     Args:
         host: Nombre de host o IP a comprobar.
 
+    Returns:
+        La IP validada, para conectar a ella sin volver a resolver (evita DNS rebinding), o
+        None si las redes internas estan permitidas y no se ha comprobado nada.
+
     Raises:
         ValueError: Si el host no resuelve o apunta a una direccion no permitida.
     """
     if Config.osintPermitirRedesInternas:
-        return
-    logicUtilidades._resolverIpSegura(host)
-
-
-def _validarSalto(peticion):
-    # hook de httpx: se ejecuta antes de cada peticion, tambien las que siguen una redireccion,
-    # asi que un 302 hacia http://127.0.0.1/ o 169.254.169.254 no llega a salir
-    verificarHostPermitido(peticion.url.host)
+        return None
+    return logicUtilidades._resolverIpSegura(host)
 
 
 def _descargar(url, timeout=None, seguirRedirecciones=True):
@@ -104,7 +108,9 @@ def _descargar(url, timeout=None, seguirRedirecciones=True):
     try:
         with httpx.Client(
             timeout=timeout, follow_redirects=seguirRedirecciones, headers={"User-Agent": USER_AGENT_NAVEGADOR},
-            event_hooks={"request": [_validarSalto]},
+            # cada peticion, tambien las que siguen una redireccion, se valida y se envia a la IP
+            # validada: un 302 hacia 127.0.0.1 o un DNS que cambia de IP no llegan a salir
+            transport=logicUtilidades.TransporteIpValidada(),
         ) as cliente:
             with cliente.stream("GET", url) as respuesta:
                 trozos = []
@@ -156,6 +162,8 @@ SITIOS_POPULARES = (
 ALCANCES_SHERLOCK = ("populares", "todos", "todos+nsfw")
 HILOS_SHERLOCK = 40
 TIMEOUT_SHERLOCK_SEGUNDOS = 7
+# la lista real pesa ~100 KB; el tope evita que una URL mal configurada llene la memoria
+MAX_BYTES_LISTA_SHERLOCK = 5 * 1024 * 1024
 EXPRESION_USUARIO = re.compile(r"^[A-Za-z0-9._@-]{1,64}$")
 # el mismo que manda Sherlock: las reglas de deteccion estan afinadas para lo que los sitios
 # devuelven a este navegador
@@ -191,7 +199,7 @@ def _cargarSitiosSherlock():
         peticion = urllib.request.Request(Config.sherlockSitiosUrl, headers={"User-Agent": USER_AGENT_NAVEGADOR})
         try:
             with urllib.request.urlopen(peticion, timeout=Config.osintTimeoutSegundos) as respuesta:
-                sitios = json.loads(respuesta.read().decode("utf-8"))
+                sitios = logicOsint.leerJsonLimitado(respuesta, MAX_BYTES_LISTA_SHERLOCK)
             origen = Config.sherlockSitiosUrl
         except (OSError, ValueError) as error:
             # URLError/HTTPError/timeout son OSError; JSON o UTF-8 invalidos son ValueError
@@ -561,14 +569,29 @@ def _nombreServicio(puerto):
         return None
 
 
-def escanearPuertos(host, puertos=""):
+def escanearPuertos(host, puertos="", ipValidada=None):
+    """Escanea puertos TCP de un host.
+
+    Args:
+        host: Host o IP a escanear.
+        puertos: Lista o rangos de puertos en texto.
+        ipValidada: IP ya comprobada contra las redes internas. Si se indica se conecta a ella
+            en vez de resolver el host otra vez, para que un DNS con TTL 0 no pueda devolver
+            una IP publica al validar y una interna al escanear.
+
+    Returns:
+        Diccionario con los puertos abiertos y datos del escaneo.
+
+    Raises:
+        ValueError: Si el host esta vacio, no resuelve o los puertos no son validos.
+    """
     host = (host or "").strip()
     if not host:
         raise ValueError("Indica un host o una IP")
     lista = parsearPuertos(puertos)
 
     try:
-        familia, _, _, _, direccion = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)[0]
+        familia, _, _, _, direccion = socket.getaddrinfo(str(ipValidada) if ipValidada else host, None, type=socket.SOCK_STREAM)[0]
     except socket.gaierror:
         raise ValueError(f"No se pudo resolver el host '{host}'")
     ip = direccion[0]
@@ -599,10 +622,44 @@ def escanearPuertos(host, puertos=""):
 MAX_REGISTROS_ZONA = 500
 
 
+MAX_NS_EN_PARALELO = 8
+
+
+def _probarTransferencia(servidor: str, dominio: str):
+    """Resuelve un servidor de nombres y le pide la transferencia de zona (AXFR).
+
+    Args:
+        servidor: Nombre del NS.
+        dominio: Zona a pedir.
+
+    Returns:
+        Tupla (entrada, zona): la entrada para la respuesta y la zona obtenida, o None.
+    """
+    entrada = {"servidor": servidor, "ip": None, "transferenciaPermitida": False, "detalle": None}
+    try:
+        entrada["ip"] = dns.resolver.resolve(servidor, "A")[0].to_text()
+    except dns.exception.DNSException as error:
+        entrada["detalle"] = f"no se pudo resolver: {error}"
+        return entrada, None
+
+    try:
+        zona = dns.zone.from_xfr(dns.query.xfr(entrada["ip"], dominio, timeout=Config.osintTimeoutSegundos, lifetime=Config.osintTimeoutSegundos))
+    except Exception as error:
+        # un servidor bien configurado rechaza la peticion (REFUSED), corta la conexion o no
+        # responde; cualquiera de las tres significa que la zona no se puede copiar
+        entrada["detalle"] = f"rechazada ({type(error).__name__})"
+        return entrada, None
+
+    entrada["transferenciaPermitida"] = True
+    entrada["detalle"] = f"{sum(1 for _ in zona.iterate_rdatas())} registros"
+    return entrada, zona
+
+
 def comprobarTransferenciaZona(dominio):
     dominio = (dominio or "").strip().lower().rstrip(".")
     if not dominio:
         raise ValueError("Indica un dominio")
+    logicOsint.validarLongitudDominio(dominio)
 
     try:
         respuestasNs = dns.resolver.resolve(dominio, "NS")
@@ -613,31 +670,16 @@ def comprobarTransferenciaZona(dominio):
     except dns.exception.DNSException as error:
         raise ValueError(f"Error DNS: {error}")
 
+    # cada NS se prueba en paralelo: en serie, con 4 NS que no responden, eran ~40 s
+    nombresNs = [respuesta.to_text().rstrip(".") for respuesta in respuestasNs]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(len(nombresNs), MAX_NS_EN_PARALELO) or 1) as ejecutor:
+        resultados = list(ejecutor.map(lambda servidor: _probarTransferencia(servidor, dominio), nombresNs))
+
     servidores = []
     registros = []
-    for respuesta in respuestasNs:
-        servidor = respuesta.to_text().rstrip(".")
-        entrada = {"servidor": servidor, "ip": None, "transferenciaPermitida": False, "detalle": None}
-        try:
-            entrada["ip"] = dns.resolver.resolve(servidor, "A")[0].to_text()
-        except dns.exception.DNSException as error:
-            entrada["detalle"] = f"no se pudo resolver: {error}"
-            servidores.append(entrada)
-            continue
-
-        try:
-            zona = dns.zone.from_xfr(dns.query.xfr(entrada["ip"], dominio, timeout=Config.osintTimeoutSegundos, lifetime=Config.osintTimeoutSegundos))
-        except Exception as error:
-            # un servidor bien configurado rechaza la peticion (REFUSED), corta la conexion o no
-            # responde; cualquiera de las tres significa que la zona no se puede copiar
-            entrada["detalle"] = f"rechazada ({type(error).__name__})"
-            servidores.append(entrada)
-            continue
-
-        entrada["transferenciaPermitida"] = True
-        entrada["detalle"] = f"{sum(1 for _ in zona.iterate_rdatas())} registros"
+    for entrada, zona in resultados:
         servidores.append(entrada)
-        if not registros:
+        if zona is not None and not registros:
             for nombre, ttl, dato in zona.iterate_rdatas():
                 registros.append({"nombre": f"{nombre}.{dominio}" if str(nombre) != "@" else dominio, "tipo": dns.rdatatype.to_text(dato.rdtype), "valor": dato.to_text()})
                 if len(registros) >= MAX_REGISTROS_ZONA:
@@ -658,6 +700,7 @@ URL_CDX_WAYBACK = "https://web.archive.org/cdx/search/cdx"
 # el indice CDX tarda varios segundos en responder incluso a consultas pequenas
 TIMEOUT_WAYBACK_SEGUNDOS = 30
 ULTIMAS_CAPTURAS = 20
+MAX_BYTES_RESPUESTA_WAYBACK = 5 * 1024 * 1024
 
 
 def _consultarCdx(url, **parametros):
@@ -665,7 +708,7 @@ def _consultarCdx(url, **parametros):
     peticion = urllib.request.Request(f"{URL_CDX_WAYBACK}?{consulta}", headers={"User-Agent": USER_AGENT_NAVEGADOR})
     try:
         with urllib.request.urlopen(peticion, timeout=TIMEOUT_WAYBACK_SEGUNDOS) as respuesta:
-            filas = json.loads(respuesta.read().decode("utf-8") or "[]")
+            filas = logicOsint.leerJsonLimitado(respuesta, MAX_BYTES_RESPUESTA_WAYBACK) or []
     except Exception as error:
         raise ValueError(f"No se pudo consultar la Wayback Machine: {error}")
     # la primera fila es la cabecera con los nombres de campo

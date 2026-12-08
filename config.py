@@ -51,6 +51,11 @@ class Config:
     host = os.environ.get("WEBTOOLS_HOST", _leerStr("server", "host", "0.0.0.0"))
     port = int(os.environ.get("WEBTOOLS_PORT", _leerInt("server", "port", 8580)))
     debug = os.environ.get("FLASK_DEBUG", str(_leerBool("server", "debug", False))).lower() in ("1", "true")
+    # nombres extra aceptados en la cabecera Host (ver app._hostPermitido); las IPs y localhost
+    # siempre valen, asi que vacio no deja fuera a quien entra por IP
+    hostsPermitidos = frozenset(
+        nombre.strip().lower().rstrip(".") for nombre in _leerStr("server", "hostsPermitidos", "").split(",") if nombre.strip()
+    )
 
     secretKey = os.environ.get("SECRET_KEY", _leerStr("app", "secretKey", "dev-secret-key-change-in-production"))
     maxContentLength = _leerInt("app", "maxUploadMb", 32, 1) * 1024 * 1024
@@ -113,7 +118,10 @@ class Config:
     ramaGithub = _leerStr("actualizaciones", "rama", "main")
     actualizacionesCacheSegundos = _leerInt("actualizaciones", "cacheSegundos", 3600, 0)
     actualizacionesTimeoutSegundos = _leerInt("actualizaciones", "timeoutSegundos", 5, 1)
-    permitirAplicarActualizacion = _leerBool("actualizaciones", "permitirAplicar", True)
+    # WEBTOOLS_PERMITIR_APLICAR=false lo pone docker-compose: alli el codigo va en solo lectura
+    permitirAplicarActualizacion = os.environ.get(
+        "WEBTOOLS_PERMITIR_APLICAR", str(_leerBool("actualizaciones", "permitirAplicar", True))
+    ).lower() in ("1", "true")
 
 
 CLAVE_INSEGURA = "dev-secret-key-change-in-production"

@@ -36,6 +36,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     let detenerSolicitado = false;
     let enEjecucion = false;
+    let controladorActual = null;
     let contadores = { aceptadas: 0, rechazadas: 0, otras: 0 };
     let filaDetalleAbierta = null;
 
@@ -168,11 +169,13 @@ document.addEventListener("DOMContentLoaded", () => {
             }
 
             const inicio = performance.now();
+            controladorActual = new AbortController();
             try {
                 const respuesta = await fetch(formulario.dataset.apiUrl, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: cuerpoPeticion,
+                    signal: controladorActual.signal,
                 });
                 const duracionTexto = `${Math.round(performance.now() - inicio)} ms`;
                 const tipoContenido = respuesta.headers.get("Content-Type") || "";
@@ -191,7 +194,12 @@ document.addEventListener("DOMContentLoaded", () => {
                     );
                 }
             } catch (error) {
+                if (detenerSolicitado) {
+                    break;
+                }
                 agregarFila(numero, "fallo-conexion", error.message, "-", "-", { error: error.message });
+            } finally {
+                controladorActual = null;
             }
 
             if (numero < cantidad && intervalo > 0 && !detenerSolicitado) {
@@ -213,5 +221,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
     botonDetener.addEventListener("click", () => {
         detenerSolicitado = true;
+        // sin esto "Detener" esperaba a que terminara la peticion en curso (hasta minutos)
+        if (controladorActual) {
+            controladorActual.abort();
+        }
     });
 });

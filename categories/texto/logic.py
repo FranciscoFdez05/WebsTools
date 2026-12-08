@@ -15,6 +15,10 @@ import zxcvbn
 # zxcvbn crece de forma superlineal con la longitud (400 caracteres repetitivos ~10 s): se
 # analiza solo el comienzo, que es donde esta la informacion util para puntuar una contrasena
 LONGITUD_MAXIMA_ANALISIS = 100
+# difflib es cuadratico con muchas lineas repetidas: 100 000 lineas (700 KB) tardaban 65 s con el
+# GIL tomado. Con estos topes el peor caso medido queda por debajo de 0,1 s.
+MAX_LINEAS_COMPARACION = 5000
+MAX_CARACTERES_COMPARACION = 200_000
 
 FORMATOS_SOPORTADOS = ("base64", "url", "html", "hex", "binario", "ascii")
 VERSIONES_UUID_SOPORTADAS = ("1", "4")
@@ -115,6 +119,11 @@ def comprobarFortalezaContrasena(contrasena):
 def compararTextos(textoA, textoB):
     if textoA is None or textoB is None:
         raise ValueError("Indica ambos textos a comparar")
+    for nombre, texto in (("primer", textoA), ("segundo", textoB)):
+        if len(texto) > MAX_CARACTERES_COMPARACION:
+            raise ValueError(f"El {nombre} texto supera el maximo de {MAX_CARACTERES_COMPARACION} caracteres para comparar")
+        if texto.count("\n") >= MAX_LINEAS_COMPARACION:
+            raise ValueError(f"El {nombre} texto supera el maximo de {MAX_LINEAS_COMPARACION} lineas para comparar")
 
     diferencias = list(difflib.unified_diff(textoA.splitlines(), textoB.splitlines(), lineterm=""))
     similitud = round(difflib.SequenceMatcher(None, textoA, textoB).ratio() * 100, 2)

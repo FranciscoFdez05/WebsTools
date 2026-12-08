@@ -157,14 +157,14 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/herramienta.js') }}"></script>
+<script src="{{ urlEstatico('js/herramienta.js') }}"></script>
 {% if toolSlug in ("generar-bip39", "leer-puntos-bip39") %}
-<script src="{{ url_for('static', filename='js/bip39.js') }}"></script>
+<script src="{{ urlEstatico('js/bip39.js') }}"></script>
 {% endif %}
 {% if toolSlug == "url-directa-video" %}
-<script src="{{ url_for('static', filename='js/url-directa-video.js') }}"></script>
+<script src="{{ urlEstatico('js/url-directa-video.js') }}"></script>
 {% endif %}
 {% if toolSlug == "probador-api" %}
-<script src="{{ url_for('static', filename='js/probador-api.js') }}"></script>
+<script src="{{ urlEstatico('js/probador-api.js') }}"></script>
 {% endif %}
 {% endblock %}

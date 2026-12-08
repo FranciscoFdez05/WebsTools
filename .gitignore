@@ -9,3 +9,8 @@ __pycache__/
 # datos que haya que versionar ni que puedan chocar con el git pull de una actualizacion
 data/
 
+
+# bases de datos locales, entornos virtuales alternativos y memoria de los agentes de Claude
+*.db
+venv/
+.claude/agent-memory*/

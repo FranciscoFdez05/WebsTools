@@ -13,9 +13,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     wget \
     && rm -rf /var/lib/apt/lists/*
 
-# el repo montado en /app pertenece al usuario del host y el contenedor corre como root:
-# sin esto git se niega a trabajar sobre el ("detected dubious ownership")
-RUN git config --global --add safe.directory /app
+# el repo montado en /app pertenece al usuario del host: sin esto git se niega a trabajar
+# sobre el ("detected dubious ownership"). --system para que valga para cualquier usuario
+RUN git config --system --add safe.directory /app
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
@@ -23,6 +23,12 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 
 EXPOSE 8500
+
+# arranca como root solo para dejar data/ a nombre del dueno del clon y baja a ese usuario
+# antes de lanzar la app (ver docker-entrypoint.sh). Fuera del /app montado: asi una imagen
+# siempre usa el entrypoint con el que se construyo
+COPY docker-entrypoint.sh /usr/local/bin/webtools-entrypoint
+ENTRYPOINT ["sh", "/usr/local/bin/webtools-entrypoint"]
 
 # el puerto SIEMPRE viene de WEBTOOLS_PORT (definido en .env y pasado por docker-compose);
 # 8500 solo es el valor por defecto si se ejecuta el contenedor sin esa variable

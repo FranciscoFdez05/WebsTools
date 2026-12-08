@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}WebTools{% endblock %}</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ urlEstatico('css/style.css') }}">
 </head>
 <body class="{% block bodyClass %}{% endblock %}">
     <header class="cabecera">
@@ -94,9 +94,9 @@
         </div>
     </div>
 
-    <script src="{{ url_for('static', filename='js/reloj.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/actualizacion.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/recientes.js') }}"></script>
+    <script src="{{ urlEstatico('js/reloj.js') }}"></script>
+    <script src="{{ urlEstatico('js/actualizacion.js') }}"></script>
+    <script src="{{ urlEstatico('js/recientes.js') }}"></script>
     {% block scripts %}{% endblock %}
 </body>
 </html>

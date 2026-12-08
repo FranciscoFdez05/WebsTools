@@ -29,6 +29,7 @@
 # Puerto HTTP, en claro. Sigue asi tambien con el HTTPS activo: si el
 # certificado deja de valer, por aqui se sigue entrando.
 :{$PORT:8580} {
+	encode zstd gzip
 	reverse_proxy webtools:{$PORT:8580} {
 		# descargas de video y subidas grandes: el minuto por defecto se quedaba corto
 		transport http {

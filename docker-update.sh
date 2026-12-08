@@ -188,6 +188,12 @@ case "$PUERTOS" in
     *)     PORT=8580; CADDY_HTTPS_PORT=8543 ;;
 esac
 export PORT CADDY_HTTPS_PORT
+# instalaciones anteriores a la contrasena obligatoria de Ajustes: se genera aqui para no
+# dejarlas fuera. No se imprime, porque esta salida se ve luego en el panel de Ajustes.
+PASSWORD_NUEVA=$(run_py "import runpy,sys;sys.argv=['tools/password_ajustes.py','.'];runpy.run_path('tools/password_ajustes.py',run_name='__main__')") || PASSWORD_NUEVA=""
+if [ -n "$PASSWORD_NUEVA" ]; then
+    aviso "Se ha generado una contrasena para Ajustes y se ha guardado en .env (AJUSTES_PASSWORD). Consultala en el servidor."
+fi
 # la IP de la LAN se recalcula en cada actualizacion: recrear el contenedor sin ella dejaria
 # al panel de HTTPS sin poder proponerla
 WEBTOOLS_LAN_IP=$(hostname -I 2>/dev/null | awk '{print $1}')
