@@ -3,7 +3,7 @@
 ---
 
 [![CI](https://github.com/FranciscoFdez05/WebsTools/actions/workflows/ci.yml/badge.svg)](https://github.com/FranciscoFdez05/WebsTools/actions/workflows/ci.yml)
-[![versión](https://img.shields.io/badge/versi%C3%B3n-1.8.1-blue)](https://github.com/FranciscoFdez05/WebsTools/releases)
+[![versión](https://img.shields.io/badge/versi%C3%B3n-1.8.2-blue)](https://github.com/FranciscoFdez05/WebsTools/releases)
 [![python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue)](https://www.python.org/)
 [![licencia](https://img.shields.io/badge/licencia-MIT-green)](LICENSE)
 
@@ -443,8 +443,10 @@ dice, en vez de dejar conflictos en un servidor donde nadie los va a resolver.
 > 🔒 Cualquiera que llegue a la web puede pulsar estos botones, y lo que traen es codigo que el
 > servidor ejecutara (la actualizacion completa, ademas, con lo que `docker-update.sh` o
 > `install.sh --actualizar` puedan hacer en el host). En una red en la que no confies del
-> todo, pon `permitirAplicar = false` en `config.ini`: la app seguira avisando de que hay una
-> version nueva, pero solo se podra aplicar a mano desde el servidor. Y pon una
+> todo, pon `permitirAplicar = false` en `config.ini` para quitar "Traer cambios ahora" (el
+> `git pull` dentro del proceso). La actualizacion completa no depende de esa opcion: la piden
+> Ajustes y la ventana "Actualizar WebsTools" de la cabecera, y solo con sesion en Ajustes; si no
+> quieres que se pueda pedir desde la web, no instales el vigilante. Y pon una
 > `ajustesPassword`: sin ella, `/ajustes` y estos botones quedan abiertos a quien llegue a la web.
 
 ### Proteger los ajustes con contrasena
@@ -571,7 +573,7 @@ los definas a mano en `.env` ni en `docker-compose.yml`. Con `install.sh` el pue
 | `[actualizaciones] rama` | Rama de la que se lee `version.py` (y el CHANGELOG para "Que trae"). Debe ser la misma que sigue el servidor con `git pull`. Por defecto `main` |
 | `[actualizaciones] cacheSegundos` | Cuanto se recuerda la respuesta de GitHub. La API sin token admite 60 consultas por hora; "Comprobar versiones" salta la cache |
 | `[actualizaciones] timeoutSegundos` | Timeout de la consulta a la API de GitHub |
-| `[actualizaciones] permitirAplicar` | Deja que el boton de Ajustes traiga la version nueva con `git pull`. En `false` solo avisa. En Docker siempre esta desactivado (`WEBTOOLS_PERMITIR_APLICAR=false`): el codigo va montado en solo lectura y se actualiza con la actualizacion completa |
+| `[actualizaciones] permitirAplicar` | Deja que el boton de Ajustes traiga la version nueva con `git pull`. En `false` ese boton desaparece, pero la actualizacion completa (vigilante) sigue disponible con sesion en Ajustes. En Docker siempre esta desactivado (`WEBTOOLS_PERMITIR_APLICAR=false`): el codigo va montado en solo lectura y se actualiza con la actualizacion completa |
 
 ### Gestion del contenedor
 

@@ -243,3 +243,32 @@ def test_instaladorNoGeneraOtraSiHayPasswordDeLaWeb(tmp_path):
 
     assert modulo.asegurarPassword(tmp_path) == ""
     assert (tmp_path / ".env").read_text(encoding="utf-8") == "AJUSTES_PASSWORD=\n"
+
+
+# --- sesionAjustes en la consulta de version (boton de la ventana de actualizar) -----------
+
+
+@pytest.fixture
+def versionFalsa(monkeypatch):
+    # sin esto la consulta saldria a GitHub
+    import app as modulo
+
+    monkeypatch.setattr(modulo, "comprobarActualizacion", lambda forzar=False: {"versionInstalada": "1.0.0"})
+
+
+def test_versionSinSesionNoPermiteActualizar(cliente, conPassword, versionFalsa):
+    respuesta = cliente.get("/api/ajustes/version", environ_base=REMOTO)
+
+    assert respuesta.status_code == 200
+    assert respuesta.get_json()["sesionAjustes"] is False
+
+
+def test_versionConSesionPermiteActualizar(cliente, conPassword, versionFalsa):
+    _entrar(cliente, "secreta-de-env")
+
+    assert cliente.get("/api/ajustes/version", environ_base=REMOTO).get_json()["sesionAjustes"] is True
+
+
+def test_versionSinPasswordCreadaSoloPermiteLocal(cliente, sinPassword, versionFalsa):
+    assert cliente.get("/api/ajustes/version", environ_base=LOCAL).get_json()["sesionAjustes"] is True
+    assert cliente.get("/api/ajustes/version", environ_base=REMOTO).get_json()["sesionAjustes"] is False

@@ -200,7 +200,8 @@ function prepararActualizacionDeLaApp() {
 
     function pintarComprobacion(info) {
         botonActualizar.hidden = !(info.hayActualizacion && info.puedeAplicar);
-        botonCompleta.hidden = botonActualizar.hidden;
+        // la completa la hace el vigilante del host: no depende de poder hacer git pull aqui
+        botonCompleta.hidden = !info.hayActualizacion;
 
         if (info.error) {
             pintarEstado(estado, info.error, true);
@@ -218,9 +219,9 @@ function prepararActualizacionDeLaApp() {
         let mensaje = `Hay una version nueva: v${info.versionDisponible}${publicada}. Tienes la v${info.versionInstalada}.`;
         if (!info.puedeAplicar) {
             // sin git, con cambios locales o desactivado en config: queda el camino manual
-            mensaje += ` No se puede actualizar desde aqui: ${info.motivoNoAplicar} Actualiza en el servidor con ./docker-update.sh (Docker) o ./install.sh --actualizar (systemd).`;
+            mensaje += ` "Traer cambios ahora" no esta disponible: ${info.motivoNoAplicar} Usa "Actualizacion completa" o, en el servidor, ./docker-update.sh (Docker) o ./install.sh --actualizar (systemd).`;
         }
-        pintarEstado(estado, mensaje, !info.puedeAplicar);
+        pintarEstado(estado, mensaje, false);
         pintarNotas(`Novedades de la v${info.versionDisponible}`, info.notas ? [info.notas] : [], info.url);
     }
 

@@ -212,7 +212,9 @@ document.addEventListener("DOMContentLoaded", () => {
         v.publicada.textContent = info.versionDisponible ? `v${info.versionDisponible}` : "-";
         v.recargar.hidden = true;
         v.actualizar.hidden = false;
-        v.actualizar.disabled = !(info.hayActualizacion && info.puedeAplicar);
+        // sin sesion el boton lleva al formulario de acceso en vez de fallar con un 401
+        v.actualizar.disabled = !info.hayActualizacion;
+        v.actualizar.textContent = info.sesionAjustes ? "Actualizar" : "Entrar para actualizar";
 
         if (info.hayActualizacion) {
             v.resumen.textContent = `Hay una version nueva: pasaras de v${info.versionInstalada} a v${info.versionDisponible}.`;
@@ -224,8 +226,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (info.error) {
             avisar(v.aviso, info.error);
-        } else if (info.hayActualizacion && !info.puedeAplicar) {
-            avisar(v.aviso, `No se puede actualizar desde aqui: ${info.motivoNoAplicar} Hazlo en el servidor con ./docker-update.sh o ./install.sh --actualizar.`);
+        } else if (info.hayActualizacion && !info.sesionAjustes) {
+            avisar(v.aviso, "Actualizar necesita la contrasena de Ajustes: entra y vuelve a abrir esta ventana.");
         } else {
             avisar(v.aviso, "");
         }
@@ -297,7 +299,7 @@ document.addEventListener("DOMContentLoaded", () => {
         v.actualizar.disabled = ok;
         v.recargar.hidden = !ok;
         if (!ok) {
-            v.actualizar.disabled = !(info && info.hayActualizacion && info.puedeAplicar);
+            v.actualizar.disabled = !(info && info.hayActualizacion);
         }
     }
 
@@ -359,7 +361,16 @@ document.addEventListener("DOMContentLoaded", () => {
         terminarSeguimiento(true, "Actualizacion completada. Recarga la pagina para usar la version nueva.");
     }
 
+    function irAlAcceso() {
+        const destino = encodeURIComponent(window.location.pathname + window.location.search);
+        window.location.href = `${ventana.dataset.accesoUrl}?siguiente=${destino}`;
+    }
+
     async function actualizar() {
+        if (info && !info.sesionAjustes) {
+            irAlAcceso();
+            return;
+        }
         empezarSeguimiento();
         try {
             const { cuerpo, error } = await pedirJson(ventana.dataset.actualizarUrl, { method: "POST" });

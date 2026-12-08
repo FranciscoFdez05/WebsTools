@@ -233,6 +233,20 @@ def _esPeticionLocal() -> bool:
         return False
 
 
+def _accesoAjustesConcedido() -> bool:
+    """True si esta peticion pasaria la comprobacion de contrasena de Ajustes.
+
+    Misma regla que pedirPasswordDeAjustes: sin contrasena creada solo vale la propia
+    maquina; con ella, una sesion valida o la contrasena por HTTP Basic.
+
+    Returns:
+        Si el navegador que pregunta puede usar las acciones protegidas de Ajustes.
+    """
+    if not acceso_ajustes.hayPassword():
+        return _esPeticionLocal()
+    return acceso_ajustes.peticionAutenticada()
+
+
 def _destinoSeguro(destino: str | None) -> str:
     """Ruta a la que volver tras entrar en Ajustes, solo si es de esta misma app.
 
@@ -525,7 +539,11 @@ def createApp():
     @limiter.limit("10 per minute")
     def apiVersion():
         # ?forzar=1 lo manda "Comprobar versiones": salta la cache de version_remota
-        return jsonify(comprobarActualizacion(forzar=request.args.get("forzar") == "1"))
+        info = comprobarActualizacion(forzar=request.args.get("forzar") == "1")
+        # la ventana de actualizar de la cabecera habilita el boton con esto: la actualizacion
+        # completa la hace el vigilante y no depende de permitirAplicar (que es el git pull
+        # dentro del proceso), solo de tener sesion en Ajustes
+        return jsonify({**info, "sesionAjustes": _accesoAjustesConcedido()})
 
     # traer y ejecutar codigo nuevo es lo mas sensible que hace la app: limite muy estricto
     @app.route("/api/ajustes/actualizar-app", methods=["POST"])

@@ -6,6 +6,20 @@ Todos los cambios reseñables de WebsTools. El formato sigue
 
 ## [Unreleased]
 
+## [1.8.2] - 2026-12-08
+
+La actualizacion completa vuelve a poderse pedir desde la web con sesion en Ajustes.
+
+### Corregido
+
+- **Ventana "Actualizar WebsTools"**: el boton se quedaba desactivado cuando
+  `[actualizaciones] permitirAplicar` estaba en `false` (siempre en Docker), aunque esa
+  ventana pide la actualizacion completa al vigilante del servidor, que no depende de esa
+  opcion. Ahora se habilita si hay version nueva y basta con tener sesion en Ajustes; sin
+  sesion, el boton pasa a "Entrar para actualizar" y lleva al formulario de acceso.
+- **Ajustes**: "Actualizacion completa" aparece siempre que hay version nueva, aunque
+  "Traer cambios ahora" (el `git pull` dentro del proceso) no este disponible.
+
 ## [1.8.1] - 2026-12-08
 
 Ajustes visuales de la pantalla principal y del formulario de acceso a Ajustes.
