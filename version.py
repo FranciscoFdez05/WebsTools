@@ -6,4 +6,4 @@ comprobador de actualizaciones, que la compara con este mismo fichero en la rama
 y etiquetar el commit con el mismo numero precedido de "v" (por ejemplo, v1.0.0).
 """
 
-VERSION = "1.6.1"
+VERSION = "1.6.2"
