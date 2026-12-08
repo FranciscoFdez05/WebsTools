@@ -55,6 +55,12 @@ Para arreglarlo, edita User= y Group= en $UNIDAD_SERVICIO y luego:
     sudo systemctl daemon-reload && sudo systemctl restart ${SERVICIO}.timer"
 fi
 
+# el contenedor corre como root y, si data/tmp no existe, la crea a nombre de root al pedir
+# una actualizacion: el vigilante no podria tocar el latido ni recoger la senial y el panel
+# diria que "no da senales de vida" aunque el timer este activo
+mkdir -p "$RUTA/data/tmp"
+chown -R "$USUARIO:$GRUPO" "$RUTA/data/tmp"
+
 paso "Registrando $SERVICIO como $USUARIO en $RUTA"
 
 tee "$UNIDAD_SERVICIO" >/dev/null <<FIN

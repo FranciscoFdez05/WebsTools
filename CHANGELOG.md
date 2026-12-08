@@ -15,6 +15,13 @@ Todos los cambios reseñables de WebsTools. El formato sigue
   WebsTools (`/utilidades/vlc`) que lanza un `ffmpeg`, une video y audio sin recodificar y los
   emite como Matroska. La respuesta trae `urlVlc` en lugar de `urlDirecta`, `urlsDirectas`,
   `extension`, `comandoVlc` y `opcionVlcAudio`.
+- **Vigilante de actualizaciones**: con Docker, el contenedor (que corre como root) creaba
+  `data/tmp` a nombre de root al pedir una actualizacion. El vigilante, que corre como el
+  usuario del clon, no podia tocar su latido y fallaba en cada pasada, asi que el panel decia
+  que "no da senales de vida" con el timer activo. Ahora `instalar-vigilante.sh` deja
+  `data/tmp` a nombre de ese usuario y `docker-up.sh` la crea antes de levantar el contenedor.
+- El vigilante explica en el journal por que no puede escribir el latido y con que comando
+  se arregla, en vez de un "Permission denied" suelto.
 
 ### Anadido
 

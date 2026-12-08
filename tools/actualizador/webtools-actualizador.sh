@@ -19,7 +19,13 @@ CERROJO="$DATOS/actualizacion.lock"
 mkdir -p "$DATOS"
 # se toca en cada pasada, haya o no senial: es como el panel de Ajustes sabe que el vigilante
 # esta instalado y vivo, en vez de dejar el boton esperando para siempre a que nadie responda
-touch "$LATIDO"
+if ! touch "$LATIDO" 2>/dev/null; then
+    # el caso tipico: el contenedor (root) creo data/tmp antes que nadie. Sin este mensaje el
+    # journal solo mostraria "Permission denied" y el panel un vigilante "sin senales de vida"
+    echo "ERROR: $(id -un) no puede escribir en $(pwd)/$DATOS (dueno: $(stat -c '%U' "$DATOS" 2>/dev/null))." >&2
+    echo "       Arreglalo con: sudo chown -R $(id -un): $(pwd)/$DATOS" >&2
+    exit 1
+fi
 
 # nada que hacer: la pasada mas barata posible, la de cada 30s sin que nadie haya pulsado nada
 [ -f "$SOLICITADA" ] || exit 0

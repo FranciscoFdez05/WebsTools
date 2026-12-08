@@ -46,6 +46,11 @@ WEBSTOOLS_VERSION=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' version.py | head -n 1)
 [ -n "$WEBSTOOLS_VERSION" ] || WEBSTOOLS_VERSION=latest
 export WEBSTOOLS_VERSION
 
+# El contenedor corre como root: si fuese el primero en crear data/tmp, quedaria a nombre de
+# root y el vigilante de actualizaciones (que corre como este usuario) no podria escribir en
+# ella. Creandola aqui antes, es de quien lanza el stack.
+mkdir -p data/tmp
+
 docker compose up -d --build "$@"
 
 [ -n "$IP" ] || IP="<ip-del-servidor>"

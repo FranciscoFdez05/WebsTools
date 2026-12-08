@@ -408,6 +408,11 @@ instalada con la publicada en la rama de GitHub y, si hay una nueva, muestra:
   Si el vigilante no esta instalado (o lleva mas de 5 minutos sin dar senales), el panel lo
   avisa en vez de dejar el boton esperando para siempre.
 
+  Si el timer esta activo y aun asi el panel dice que no da senales de vida, mira el journal
+  (`sudo journalctl -u webstools-actualizador -n 20`). Lo habitual es que `data/tmp` sea de
+  root porque la creo el contenedor; se arregla con `sudo chown -R "$USER": data/tmp` o
+  volviendo a ejecutar `instalar-vigilante.sh`, que ya la deja a nombre del usuario.
+
 Para que cualquiera de los dos botones funcione, el despliegue tiene que cumplir tres cosas,
 que la propia pantalla comprueba y explica si fallan:
 
