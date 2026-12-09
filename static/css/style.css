@@ -533,7 +533,8 @@ body.sinScroll {
 }
 
 .ipPublica,
-.fechaHora {
+.fechaHora,
+.pastillaEstado {
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
@@ -556,6 +557,74 @@ body.sinScroll {
 /* el reloj escribe texto vacio hasta el primer tick: sin esto se ve una pastilla vacia */
 .fechaHora:empty {
     display: none;
+}
+
+/* --- metricas del servidor en la cabecera (static/js/estado-cabecera.js) --- */
+
+/* el punto de la IP pasa a rojo si WebTools deja de responder o el equipo pierde la red */
+.ipPublica--caida::before {
+    background-color: var(--danger);
+    box-shadow: 0 0 0 3px rgba(255, 107, 107, 0.18);
+}
+
+.pastillaEstado strong {
+    font-weight: 600;
+    color: var(--text);
+}
+
+/* recursos que van justos: se ve de un vistazo sin leer las cifras */
+.pastillaEstado--aviso {
+    border-color: rgba(250, 204, 21, 0.4);
+    background-color: var(--advertencia-soft);
+}
+
+.pastillaEstado--critico {
+    border-color: rgba(255, 107, 107, 0.45);
+    background-color: var(--danger-soft);
+}
+
+.pastillaVelocidad {
+    gap: 0.3rem;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    transition: border-color var(--transicion), background-color var(--transicion);
+}
+
+.pastillaVelocidad:hover:not(:disabled) {
+    border-color: var(--border-hover);
+    background-color: var(--accent-soft);
+}
+
+.pastillaVelocidad:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.flechaVelocidad {
+    color: var(--accent);
+    font-weight: 700;
+}
+
+/* separa el par bajada de la flecha de subida sin meter otro elemento */
+.pastillaVelocidad strong + .flechaVelocidad {
+    margin-left: 0.25rem;
+}
+
+.unidadVelocidad {
+    font-size: 0.72rem;
+}
+
+.pastillaVelocidad--midiendo {
+    cursor: progress;
+    animation: pulsoMedicion 1.2s ease-in-out infinite;
+}
+
+@keyframes pulsoMedicion {
+    50% {
+        border-color: var(--accent);
+        background-color: var(--accent-soft);
+    }
 }
 
 .contenido {
@@ -813,20 +882,20 @@ body.paginaAjustes .contenido {
     width: 3.25rem;
     height: 3.25rem;
     border-radius: 14px;
-    color: var(--accent);
-    background: linear-gradient(145deg, rgba(91, 140, 255, 0.22), rgba(91, 140, 255, 0.05));
-    border: 1px solid rgba(91, 140, 255, 0.25);
     transition: transform var(--transicion), box-shadow var(--transicion);
 }
 
-.iconoHerramienta svg {
-    width: 60%;
-    height: 60%;
+/* la imagen (static/img/herramientas) ya trae su baldosa con degradado, igual que las de
+   categoria; el radio del contenedor recorta la sombra del hover a la misma forma */
+.iconoHerramienta img {
+    display: block;
+    width: 100%;
+    height: 100%;
 }
 
 .botonHerramienta:hover .iconoHerramienta {
     transform: scale(1.06);
-    box-shadow: 0 0 18px rgba(91, 140, 255, 0.25);
+    box-shadow: 0 0 18px rgba(91, 140, 255, 0.35);
 }
 
 .descripcionCorta,
@@ -945,16 +1014,143 @@ body.paginaAjustes .contenido {
 }
 
 body.paginaHerramienta .enlaceVolver,
-body.paginaHerramienta h1,
-body.paginaHerramienta .descripcionHerramienta {
+.cabeceraHerramienta,
+.infoHerramienta {
     display: block;
     width: 100%;
     max-width: 1180px;
     margin-inline: auto;
 }
 
-body.paginaHerramienta .descripcionHerramienta {
-    max-width: 1180px;
+/* --- cabecera de la pagina de herramienta -------------------------------- */
+
+body.paginaHerramienta .cabeceraHerramienta {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.iconoHerramienta--pagina {
+    width: 3.6rem;
+    height: 3.6rem;
+}
+
+.textoCabeceraHerramienta {
+    min-width: 0;
+}
+
+.textoCabeceraHerramienta .etiquetaCategoria {
+    display: inline-block;
+    margin-bottom: 0;
+}
+
+.cabeceraHerramienta h1 {
+    margin: 0.2rem 0 0.25rem;
+}
+
+.cabeceraHerramienta .descripcionHerramienta {
+    margin: 0;
+    max-width: 75ch;
+}
+
+.infoHerramienta {
+    margin-bottom: 0.5rem;
+    background-color: var(--bg-vidrio);
+    border: 1px solid var(--borde-vidrio);
+    border-radius: var(--radio);
+    box-shadow: var(--brillo-vidrio);
+}
+
+.infoHerramienta summary {
+    padding: 0.6rem 1rem;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    cursor: pointer;
+    user-select: none;
+    transition: color var(--transicion);
+}
+
+.infoHerramienta summary:hover,
+.infoHerramienta[open] summary {
+    color: var(--text);
+}
+
+.cuerpoInfoHerramienta {
+    padding: 0 1rem 0.9rem;
+    font-size: 0.9rem;
+    color: var(--text-muted);
+    max-width: 90ch;
+}
+
+.cuerpoInfoHerramienta p {
+    margin: 0 0 0.6rem;
+}
+
+.cuerpoInfoHerramienta ul {
+    margin: 0;
+    padding-left: 1.2rem;
+}
+
+.cuerpoInfoHerramienta li + li {
+    margin-top: 0.25rem;
+}
+
+.contadorCampo {
+    align-self: flex-end;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    min-height: 1em;
+}
+
+.atajoTeclado kbd {
+    font-family: inherit;
+    font-size: 0.72rem;
+}
+
+.formHerramienta button.botonAccion--cancelar {
+    background-color: var(--danger);
+}
+
+.formHerramienta button.botonAccion--cancelar:hover {
+    background-color: var(--danger);
+    box-shadow: 0 4px 14px rgba(255, 107, 107, 0.3);
+}
+
+/* --- barra sobre las tablas de resultado ---------------------------------- */
+
+.barraTabla {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.recuentoTabla {
+    margin-right: auto;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.filtroTabla {
+    background-color: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.3rem 0.6rem;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 0.8rem;
+    width: min(220px, 100%);
+}
+
+.filtroTabla:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .diseñoHerramienta {
@@ -1123,8 +1319,17 @@ body.paginaHerramienta .descripcionHerramienta {
 
 /* --- herramientas usadas recientemente ---------------------------------- */
 
+/* Panel de vidrio como las tarjetas: sin el, titulo, chips y boton Borrar flotaban sueltos
+   sobre el fondo de circuito y el boton quedaba descolgado en el extremo derecho. */
 .seccionRecientes {
     margin-top: 1.5rem;
+    padding: 0.9rem 1.1rem 1rem;
+    background-color: var(--bg-vidrio);
+    backdrop-filter: var(--desenfoque-vidrio);
+    -webkit-backdrop-filter: var(--desenfoque-vidrio);
+    border: 1px solid var(--borde-vidrio);
+    border-radius: var(--radio);
+    box-shadow: var(--brillo-vidrio);
 }
 
 .cabeceraRecientes {
@@ -1136,38 +1341,69 @@ body.paginaHerramienta .descripcionHerramienta {
 }
 
 .tituloRecientes {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
     margin: 0;
-    font-size: 0.8rem;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--text-muted);
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.06em;
+}
+
+/* icono de reloj como fondo para no tocar la plantilla */
+.tituloRecientes::before {
+    content: "";
+    width: 14px;
+    height: 14px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235b8cff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") no-repeat center;
+}
+
+.cabeceraRecientes .botonSecundario--pequeno {
+    padding: 0.2rem 0.65rem;
+    border-color: var(--borde-vidrio);
+    border-radius: 999px;
+    font-size: 0.74rem;
+}
+
+.cabeceraRecientes .botonSecundario--pequeno:hover {
+    border-color: rgba(255, 107, 107, 0.45);
+    background-color: var(--danger-soft);
+    color: var(--danger);
 }
 
 .listaRecientes {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
-    margin-top: 0.7rem;
+    margin-top: 0.75rem;
 }
 
 .chipReciente {
     display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.4rem 0.8rem;
+    gap: 0.55rem;
+    padding: 0.3rem 0.85rem 0.3rem 0.3rem;
     border-radius: 999px;
-    background-color: var(--bg-card);
-    border: 1px solid var(--border);
+    background-color: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--borde-vidrio);
     color: var(--text);
     font-size: 0.85rem;
+    line-height: 1.3;
     text-decoration: none;
-    transition: border-color var(--transicion), background-color var(--transicion);
+    transition: border-color var(--transicion), background-color var(--transicion), transform var(--transicion);
+}
+
+/* sin etiqueta de categoria el chip no necesita el relleno izquierdo reducido */
+.chipReciente:not(:has(.chipCategoria)) {
+    padding-left: 0.85rem;
 }
 
 .chipReciente:hover {
-    border-color: var(--border-hover);
-    background-color: var(--bg-card-hover);
+    border-color: rgba(91, 140, 255, 0.55);
+    background-color: var(--accent-soft);
+    transform: translateY(-1px);
 }
 
 .chipReciente:focus-visible {
@@ -1176,8 +1412,11 @@ body.paginaHerramienta .descripcionHerramienta {
 }
 
 .chipCategoria {
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    background-color: var(--accent-soft);
     color: var(--accent);
-    font-size: 0.68rem;
+    font-size: 0.66rem;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -1861,20 +2100,26 @@ body.paginaAjustes .enlaceAjustes {
 .cabeceraIndice {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
+    /* centrado y no flex-end: el buscador queda a media altura del bloque titulo + subtitulo */
+    align-items: center;
     justify-content: space-between;
     gap: 0.8rem 1.5rem;
+    padding: 0.25rem 0 0.25rem 1rem;
+    border-left: 3px solid var(--accent);
 }
 
 .cabeceraIndice h1 {
     margin: 0;
+    font-size: 1.85rem;
     line-height: 1.15;
+    letter-spacing: -0.02em;
 }
 
 .subtituloIndice {
-    margin: 0.35rem 0 0;
-    font-size: 0.88rem;
+    margin: 0.3rem 0 0;
+    font-size: 0.86rem;
     color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
 }
 
 .buscador {
@@ -1884,7 +2129,8 @@ body.paginaAjustes .enlaceAjustes {
 }
 
 .entradaBuscador {
-    width: min(340px, 60vw);
+    width: min(380px, 60vw);
+    height: 2.75rem;
     background-color: var(--bg-vidrio);
     /* lupa dibujada como fondo: evita tocar las plantillas y buscador.js */
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23a0a4b8' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E");

@@ -121,6 +121,39 @@ TOOLS = {
             {"nombre": "textoB", "tipo": "textarea", "etiqueta": "Texto B"},
         ],
     },
+    "extraer-iocs": {
+        "nombre": "Extractor de IoCs",
+        "descripcion": "Extrae IPs, dominios, URLs, emails, hashes y CVEs de un texto, y los desactiva (defang) o reactiva (refang)",
+        "detalle": "Busca indicadores de compromiso en un log, un informe o un correo: IPv4 e IPv6 validadas, dominios, URLs, emails, hashes MD5/SHA1/SHA256/SHA512 y CVEs, sin duplicados. Reconoce tambien los ya desactivados (hxxp, [.]) y puede convertir un texto a formato defang para compartirlo sin enlaces vivos, o al reves.",
+        "casosUso": [
+            "Sacar los indicadores de un informe de amenazas para cargarlos en el SIEM",
+            "Compartir un analisis de phishing sin enlaces clicables",
+            "Recuperar las URLs reales de un informe ya desactivado",
+        ],
+        "icono": '<path d="M4 4h10l4 4v6"/><path d="M14 4v4h4"/><path d="M4 4v16h7"/><path d="M7 10h6M7 13h4"/><circle cx="17" cy="17" r="3.5"/><path d="M17 15.3v1.9M17 18.6v.1"/>',
+        "campos": [
+            {"nombre": "texto", "tipo": "textarea", "etiqueta": "Texto", "requerido": True},
+            {"nombre": "modo", "tipo": "select", "etiqueta": "Accion", "opciones": list(logic.MODOS_IOC)},
+        ],
+    },
+    "probador-regex": {
+        "nombre": "Probador de Regex",
+        "descripcion": "Prueba una expresion regular: coincidencias, grupos, reemplazo y division",
+        "detalle": "Aplica una expresion regular de Python a un texto y muestra cada coincidencia con su posicion y sus grupos, o el resultado de reemplazar o dividir. Se ejecuta en un proceso aparte con un plazo de pocos segundos, asi que una expresion con retroceso catastrofico se detiene en vez de colgar el servidor.",
+        "casosUso": [
+            "Afinar una expresion para filtrar logs o validar formularios",
+            "Comprobar grupos de captura antes de usarlos en un script",
+            "Detectar expresiones vulnerables a ReDoS",
+        ],
+        "icono": '<path d="M5 7c-2 3-2 7 0 10M19 7c2 3 2 7 0 10"/><path d="M12 7v6M9.4 8.5l5.2 3M9.4 11.5l5.2-3"/><circle cx="9" cy="16.5" r="1" fill="currentColor"/>',
+        "campos": [
+            {"nombre": "patron", "tipo": "text", "etiqueta": "Expresion regular", "placeholder": r"(\d{1,3}\.){3}\d{1,3}", "requerido": True},
+            {"nombre": "texto", "tipo": "textarea", "etiqueta": "Texto de prueba"},
+            {"nombre": "flags", "tipo": "text", "etiqueta": "Flags (i = ignorar mayusculas, m = multilinea, s = punto incluye salto, x = verbose)"},
+            {"nombre": "accion", "tipo": "select", "etiqueta": "Accion", "opciones": list(logic.ACCIONES_REGEX)},
+            {"nombre": "reemplazo", "tipo": "text", "etiqueta": "Reemplazo", "ayuda": r"Solo para reemplazar; admite \1 y \g<nombre>"},
+        ],
+    },
 }
 
 
@@ -211,5 +244,26 @@ def apiCompararTextos():
     datos = leerDatos()
     try:
         return jsonify(logic.compararTextos(datos.get("textoA", ""), datos.get("textoB", "")))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@textoBp.route("/api/extraer-iocs", methods=["POST"])
+def apiExtraerIocs():
+    datos = leerDatos()
+    try:
+        return jsonify(logic.procesarIocs(datos.get("texto", ""), datos.get("modo", "extraer")))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@textoBp.route("/api/probador-regex", methods=["POST"])
+def apiProbadorRegex():
+    datos = leerDatos()
+    try:
+        return jsonify(logic.probarRegex(
+            datos.get("patron", ""), datos.get("texto", ""), datos.get("flags", ""),
+            datos.get("accion", "buscar"), datos.get("reemplazo", ""),
+        ))
     except ValueError as error:
         return jsonify({"error": str(error)}), 400

@@ -4,6 +4,7 @@ WORKDIR /app
 
 # git: lo usa el boton "Actualizar ahora" de Ajustes para traer la version nueva del repo
 # wget: lo usa el Descargador de Paginas Web para bajar una pagina o un sitio con sus recursos
+# iputils-ping y traceroute: las herramientas Ping, Traceroute y Barrido de la LAN
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libmagic1 \
     libzbar0 \
@@ -11,6 +12,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg \
     git \
     wget \
+    iputils-ping \
+    traceroute \
     && rm -rf /var/lib/apt/lists/*
 
 # el repo montado en /app pertenece al usuario del host: sin esto git se niega a trabajar

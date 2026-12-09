@@ -105,3 +105,132 @@ def test_compararTextos_diferentes():
     resultado = logic.compararTextos("hola\nmundo", "hola\npython")
     assert resultado["identicos"] is False
     assert "python" in resultado["diff"]
+
+
+# --- Extractor de IoCs -----------------------------------------------------------------------
+
+TEXTO_IOCS = (
+    "Descarga desde hxxps://malo[.]example/a.php?x=1 (C2 en 203.0.113.7 y 2001:db8::5). "
+    "Correo de soporte@corp.example.org; adjunto factura.pdf con MD5 44d88612fea8a8f36de82e1278abb02f "
+    "y SHA256 " + "a" * 64 + ". Explota cve-2024-3094. Hora 10:30:00, version 1.2.3.4.5, IP mala 999.1.1.1"
+)
+
+
+def test_extraerIocs_encuentraCadaTipo():
+    resultado = logic.extraerIocs(TEXTO_IOCS)
+    assert resultado["urls"] == ["https://malo.example/a.php?x=1"]
+    assert resultado["ipv4"] == ["203.0.113.7"]
+    assert resultado["ipv6"] == ["2001:db8::5"]
+    assert resultado["emails"] == ["soporte@corp.example.org"]
+    assert resultado["md5"] == ["44d88612fea8a8f36de82e1278abb02f"]
+    assert resultado["sha256"] == ["a" * 64]
+    assert resultado["cves"] == ["CVE-2024-3094"]
+    assert "malo.example" in resultado["dominios"]
+
+
+def test_extraerIocs_descartaFalsosPositivos():
+    resultado = logic.extraerIocs(TEXTO_IOCS)
+    assert "factura.pdf" not in resultado["dominios"]
+    assert "999.1.1.1" not in resultado["ipv4"]
+    # una version con 5 numeros no es una IP, ni una hora una IPv6
+    assert all(not ip.startswith("2.3.4") for ip in resultado["ipv4"])
+    assert resultado["ipv6"] == ["2001:db8::5"]
+    # un hash SHA256 no se cuenta ademas como MD5 o SHA1
+    assert len(resultado["md5"]) == 1 and resultado["sha1"] == []
+
+
+def test_extraerIocs_sinDuplicados():
+    resultado = logic.extraerIocs("8.8.8.8 y otra vez 8.8.8.8")
+    assert resultado["ipv4"] == ["8.8.8.8"]
+    assert resultado["total"] == 1
+
+
+def test_extraerIocs_textoVacio():
+    with pytest.raises(ValueError):
+        logic.extraerIocs("   ")
+
+
+def test_extraerIocs_textoLargoSinSeparadoresEsLineal():
+    import time
+
+    inicio = time.perf_counter()
+    logic.extraerIocs("a" * 300_000 + "." + "1" * 300_000)
+    assert time.perf_counter() - inicio < 5
+
+
+def test_defang():
+    texto = logic.defang("ver https://evil.com/x, 1.2.3.4, a@b.com, informe.pdf")
+    assert "hxxps://evil[.]com/x" in texto
+    assert "1[.]2[.]3[.]4" in texto
+    assert "a[@]b[.]com" in texto
+    assert "informe.pdf" in texto
+
+
+def test_refang():
+    assert logic.refang("hxxps[:]//evil[.]com y user[at]mail(.)com") == "https://evil.com y user@mail.com"
+
+
+def test_defangYRefangSonInversos():
+    original = "https://evil.com/x y 10.0.0.1 y a@b.com"
+    assert logic.refang(logic.defang(original)) == original
+
+
+def test_procesarIocs_modos():
+    assert logic.procesarIocs("evil.com", "defang")["resultado"] == "evil[.]com"
+    assert logic.procesarIocs("evil[.]com", "refang")["resultado"] == "evil.com"
+    with pytest.raises(ValueError):
+        logic.procesarIocs("evil.com", "otro")
+    with pytest.raises(ValueError):
+        logic.procesarIocs("", "defang")
+
+
+# --- Probador de regex -----------------------------------------------------------------------
+
+def test_probarRegex_buscarConGrupos():
+    resultado = logic.probarRegex(r"(?P<usuario>\w+)@(\w+)", "a@b y c@d")
+    assert resultado["total"] == 2
+    primera = resultado["coincidencias"][0]
+    assert primera["texto"] == "a@b"
+    assert primera["grupos"] == ["a", "b"]
+    assert primera["gruposConNombre"] == {"usuario": "a"}
+    assert (primera["inicio"], primera["fin"]) == (0, 3)
+
+
+def test_probarRegex_flags():
+    assert logic.probarRegex("^hola", "x\nHOLA", flags="im")["total"] == 1
+    assert logic.probarRegex("^hola", "x\nHOLA")["total"] == 0
+
+
+def test_probarRegex_reemplazarYDividir():
+    assert logic.probarRegex(r"(\d)", "a1b2", accion="reemplazar", reemplazo=r"<\1>")["resultado"] == "a<1>b<2>"
+    assert logic.probarRegex(r"[,;]", "a,b;c", accion="dividir")["trozos"] == ["a", "b", "c"]
+
+
+def test_probarRegex_truncaCoincidencias():
+    resultado = logic.probarRegex("a", "a" * (logic.MAX_COINCIDENCIAS_REGEX + 10))
+    assert resultado["truncado"] is True
+    assert resultado["total"] == logic.MAX_COINCIDENCIAS_REGEX
+
+
+@pytest.mark.parametrize("patron, flags, accion, reemplazo", [
+    ("(", "", "buscar", ""),
+    ("a", "z", "buscar", ""),
+    ("a", "", "otra", ""),
+    ("", "", "buscar", ""),
+    ("(a)", "", "reemplazar", r"\5"),
+])
+def test_probarRegex_entradasInvalidas(patron, flags, accion, reemplazo):
+    with pytest.raises(ValueError):
+        logic.probarRegex(patron, "aaa", flags, accion, reemplazo)
+
+
+def test_probarRegex_retrocesoCatastroficoSeCorta():
+    with pytest.raises(ValueError, match="tardo mas"):
+        logic.probarRegex(r"(a+)+$", "a" * 60 + "b")
+
+
+def test_probarRegex_limitesDeTamano():
+    with pytest.raises(ValueError):
+        logic.probarRegex("a" * (logic.MAX_CARACTERES_PATRON + 1), "a")
+    with pytest.raises(ValueError):
+        logic.probarRegex("a", "a" * (logic.MAX_CARACTERES_TEXTO_REGEX + 1))

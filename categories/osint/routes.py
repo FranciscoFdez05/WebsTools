@@ -1,8 +1,8 @@
-from flask import Blueprint, jsonify, render_template
+from flask import Blueprint, jsonify, render_template, request
 
 from entrada import leerDatos
 
-from . import logic, recon
+from . import dominios, logic, recon
 
 osintBp = Blueprint("osint", __name__, url_prefix="/osint")
 
@@ -250,6 +250,84 @@ TOOLS = {
         "icono": '<rect x="5" y="8" width="14" height="11" rx="2"/><path d="M12 8V5.5"/><circle cx="12" cy="4" r="1.3"/><circle cx="9" cy="12.5" r="1.1"/><circle cx="15" cy="12.5" r="1.1"/><path d="M9.5 16h5M3 12v3M21 12v3"/>',
         "campos": [{"nombre": "url", "tipo": "text", "etiqueta": "Sitio (ej. example.com)"}],
     },
+    "cabeceras-correo": {
+        "nombre": "Analizar Cabeceras de Correo",
+        "descripcion": "Reconstruye el camino de un correo, su IP de origen y el resultado de SPF, DKIM y DMARC",
+        "detalle": "Lee las cabeceras de un correo (un .eml o las copiadas desde 'ver original') y muestra el camino de servidores con sus retrasos, la IP publica de origen, los resultados de SPF, DKIM y DMARC y quien firma el mensaje. Avisa de las incoherencias tipicas del phishing: Return-Path o Reply-To de otro dominio, firma DKIM ajena o fallos de autenticacion. No hace consultas de red.",
+        "casosUso": [
+            "Decidir si un correo sospechoso es phishing",
+            "Averiguar desde que servidor o IP se envio un mensaje",
+            "Depurar por que tus correos llegan a spam",
+        ],
+        "icono": '<rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M3 7l9 6 9-6"/><circle cx="18" cy="17" r="3" fill="none"/><path d="M20.2 19.2l1.8 1.8"/>',
+        "campos": [
+            {"nombre": "archivo", "tipo": "file", "etiqueta": "Archivo .eml", "requerido": False},
+            {"nombre": "cabeceras", "tipo": "textarea", "etiqueta": "O pega aqui las cabeceras"},
+        ],
+    },
+    "certificado-tls": {
+        "nombre": "Certificado TLS de un Host",
+        "descripcion": "Descarga el certificado de un servidor HTTPS y comprueba validez, caducidad y versiones TLS",
+        "detalle": "Conecta al servidor, comprueba si un navegador confiaria en el (cadena y nombre) y muestra el certificado: emisor, caducidad y dias restantes, nombres alternativos, clave y huellas. Ademas prueba que versiones de TLS acepta y avisa de las obsoletas (1.0 y 1.1). Admite otros puertos, como 8443 o 993.",
+        "casosUso": [
+            "Comprobar cuando caduca el certificado de tu web",
+            "Detectar servidores que aun aceptan TLS 1.0",
+            "Ver que nombres cubre un certificado y quien lo emitio",
+        ],
+        "icono": '<rect x="4" y="10" width="11" height="10" rx="1.5"/><path d="M6.5 10V7.5a3 3 0 0 1 6 0V10"/><circle cx="18" cy="7" r="3"/><path d="M16.8 7l.9.9 1.6-1.7"/>',
+        "campos": [
+            {"nombre": "host", "tipo": "text", "etiqueta": "Host (ej. example.com o example.com:8443)", "requerido": True},
+            {"nombre": "puerto", "tipo": "number", "etiqueta": "Puerto (ej. 443)"},
+        ],
+    },
+    "contrasena-filtrada": {
+        "nombre": "Contrasena Filtrada (Pwned Passwords)",
+        "descripcion": "Comprueba si una contrasena aparece en filtraciones conocidas sin enviarla",
+        "detalle": "Consulta la base de Have I Been Pwned con k-anonimato: solo se envian los 5 primeros caracteres del SHA-1 de la contrasena y la comparacion se hace en el servidor de WebsTools, con relleno para que ni la longitud de la respuesta delate nada. Indica cuantas veces aparece en filtraciones.",
+        "casosUso": [
+            "Comprobar si una contrasena que usas ya circula en filtraciones",
+            "Validar contrasenas antes de permitirlas en un sistema",
+            "Concienciar a usuarios sobre contrasenas reutilizadas",
+        ],
+        "icono": '<rect x="3" y="9" width="18" height="7" rx="1.5"/><path d="M7 12.5h.01M10 12.5h.01M13 12.5h.01"/><path d="M17 5l2 2M19 5l-2 2M15 19l1.5-1.5L18 19l1.5-1.5L21 19"/>',
+        "campos": [{"nombre": "contrasena", "tipo": "password", "etiqueta": "Contrasena"}],
+    },
+    "listas-negras": {
+        "nombre": "Listas Negras (DNSBL)",
+        "descripcion": "Comprueba si una IP o un dominio esta en las principales listas negras de spam",
+        "detalle": "Consulta una IPv4 en listas como Spamhaus ZEN, SpamCop, Barracuda o UCEPROTECT, y un dominio en Spamhaus DBL, SURBL y URIBL ademas de sus IPs. Muestra en cuales esta listado y el motivo que publica cada lista. Algunas listas rechazan consultas que llegan por resolvers publicos (8.8.8.8); se indica cuando pasa.",
+        "casosUso": [
+            "Averiguar por que tus correos rebotan o llegan a spam",
+            "Revisar la reputacion de la IP de un servidor nuevo",
+            "Valorar si una IP o un dominio de un incidente es conocido",
+        ],
+        "icono": '<path d="M4 5h16M4 10h16M4 15h7M4 20h7"/><circle cx="17.5" cy="17.5" r="3.5"/><path d="M15 20l5-5"/>',
+        "campos": [{"nombre": "objetivo", "tipo": "text", "etiqueta": "IPv4 o dominio (ej. 203.0.113.5 o example.com)"}],
+    },
+    "typosquatting": {
+        "nombre": "Detector de Typosquatting",
+        "descripcion": "Genera dominios parecidos al tuyo y comprueba cuales estan registrados",
+        "detalle": "Crea variantes de un dominio como las que usan los atacantes (letras omitidas, repetidas o cambiadas, teclas vecinas, homoglifos como 0 por o, guiones y otras extensiones) y comprueba cuales resuelven y cuales tienen MX, que es la senal de que pueden enviar o recibir correo de phishing.",
+        "casosUso": [
+            "Vigilar dominios que imitan al de tu empresa",
+            "Preparar una lista de bloqueo de dominios de phishing",
+            "Decidir que variantes conviene registrar para protegerte",
+        ],
+        "icono": '<path d="M3 7h8M3 12h5"/><path d="M13 7h8M16 12h5"/><path d="M5 17h14"/><path d="M10 15l-2 2 2 2M14 15l2 2-2 2"/>',
+        "campos": [{"nombre": "dominio", "tipo": "text", "etiqueta": "Dominio (ej. example.com)"}],
+    },
+    "politicas-dominio": {
+        "nombre": "Politicas de Seguridad del Dominio",
+        "descripcion": "Revisa CAA, DNSSEC, MTA-STS, TLS-RPT, BIMI y security.txt de un dominio",
+        "detalle": "Comprueba las politicas de seguridad que publica un dominio: que autoridades pueden emitir sus certificados (CAA), si su DNS esta firmado (DNSSEC), si exige TLS al recibir correo (MTA-STS y TLS-RPT), su logotipo verificado (BIMI) y su contacto de seguridad (security.txt) con su caducidad. Da una puntuacion de cuantas tiene.",
+        "casosUso": [
+            "Auditar la configuracion de tu propio dominio",
+            "Encontrar a quien avisar de una vulnerabilidad (security.txt)",
+            "Comparar la madurez de seguridad de varios proveedores",
+        ],
+        "icono": '<path d="M12 3l8 3v6c0 4.5-3.5 7.8-8 9-4.5-1.2-8-4.5-8-9V6z"/><path d="M8.5 10h7M8.5 13h7M8.5 16h4"/>',
+        "campos": [{"nombre": "dominio", "tipo": "text", "etiqueta": "Dominio (ej. example.com)"}],
+    },
 }
 
 
@@ -439,5 +517,63 @@ def apiRobotsSitemap():
     datos = leerDatos()
     try:
         return jsonify(recon.analizarRobotsSitemap(datos.get("url", "")))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@osintBp.route("/api/cabeceras-correo", methods=["POST"])
+def apiCabecerasCorreo():
+    archivo = request.files.get("archivo")
+    if archivo is not None and archivo.filename:
+        texto = archivo.read().decode("utf-8", errors="replace")
+    else:
+        texto = leerDatos().get("cabeceras", "")
+    try:
+        return jsonify(dominios.analizarCabecerasCorreo(texto))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@osintBp.route("/api/certificado-tls", methods=["POST"])
+def apiCertificadoTls():
+    datos = leerDatos()
+    try:
+        return jsonify(dominios.certificadoTlsHost(datos.get("host", ""), datos.get("puerto", "")))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@osintBp.route("/api/contrasena-filtrada", methods=["POST"])
+def apiContrasenaFiltrada():
+    datos = leerDatos()
+    try:
+        return jsonify(dominios.comprobarContrasenaFiltrada(datos.get("contrasena", "")))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@osintBp.route("/api/listas-negras", methods=["POST"])
+def apiListasNegras():
+    datos = leerDatos()
+    try:
+        return jsonify(dominios.comprobarListasNegras(datos.get("objetivo", "")))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@osintBp.route("/api/typosquatting", methods=["POST"])
+def apiTyposquatting():
+    datos = leerDatos()
+    try:
+        return jsonify(dominios.buscarTyposquatting(datos.get("dominio", "")))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@osintBp.route("/api/politicas-dominio", methods=["POST"])
+def apiPoliticasDominio():
+    datos = leerDatos()
+    try:
+        return jsonify(dominios.comprobarPoliticasDominio(datos.get("dominio", "")))
     except ValueError as error:
         return jsonify({"error": str(error)}), 400

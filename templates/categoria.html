@@ -25,7 +25,8 @@
     {% for toolSlug, tool in tools.items() %}
     {{ tarjetaHerramienta(tool,
                           url_for(categoriaSlug.replace('-', '_') ~ '.herramienta', toolSlug=toolSlug),
-                          tool.nombre ~ ' ' ~ tool.descripcion ~ ' ' ~ (tool.detalle or '') ~ ' ' ~ toolSlug) }}
+                          tool.nombre ~ ' ' ~ tool.descripcion ~ ' ' ~ (tool.detalle or '') ~ ' ' ~ toolSlug,
+                          urlIconoHerramienta(categoriaSlug, toolSlug)) }}
     {% endfor %}
 </div>
 <p class="mensajeVacio" id="sinResultadosCategoria" hidden>Ninguna herramienta coincide con el filtro.</p>

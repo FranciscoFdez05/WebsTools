@@ -4,7 +4,7 @@ from urllib.parse import quote
 
 from flask import Blueprint, Response, jsonify, render_template, request
 
-from . import logic
+from . import comprimidos, ejecutables, inspeccion, logic, macros
 
 archivosBp = Blueprint("archivos", __name__, url_prefix="/archivos")
 
@@ -175,6 +175,70 @@ TOOLS = {
             {"nombre": "imagen", "tipo": "file", "etiqueta": "Imagen con el archivo oculto (PNG)"},
             {"nombre": "contrasena", "tipo": "password", "etiqueta": "Contrasena (si se uso al ocultarlo)"},
         ],
+    },
+    "inspeccionar-comprimido": {
+        "nombre": "Inspeccionar ZIP / TAR",
+        "descripcion": "Lista el contenido de un ZIP o TAR sin extraerlo y avisa de rutas peligrosas, enlaces y bombas",
+        "detalle": "Muestra cada entrada con su tamano, ratio de compresion y fecha sin descomprimir nada en el servidor, y detecta lo que haria danino extraerlo: rutas que salen del destino (Zip Slip), enlaces simbolicos, bombas de descompresion, entradas cifradas, ejecutables o dobles extensiones y bits setuid. Admite ZIP, TAR, .tar.gz, .tar.bz2 y .tar.xz.",
+        "casosUso": [
+            "Revisar un adjunto comprimido antes de abrirlo",
+            "Comprobar un paquete o backup antes de extraerlo en un servidor",
+            "Detectar archivos manipulados en un reto CTF",
+        ],
+        "icono": '<path d="M5 3h14v18H5z"/><path d="M11 3v2h2v2h-2v2h2v2h-2"/><rect x="10" y="13" width="4" height="4" rx=".8"/>',
+        "campos": [{"nombre": "archivo", "tipo": "file", "etiqueta": "Archivo ZIP o TAR"}],
+    },
+    "analizar-pdf": {
+        "nombre": "Analizar PDF Sospechoso",
+        "descripcion": "Busca JavaScript, acciones automaticas, archivos incrustados y enlaces en un PDF",
+        "detalle": "Cuenta en los bytes del PDF, sin abrirlo ni renderizarlo, las palabras clave que dan capacidades peligrosas (JavaScript, OpenAction, Launch, archivos incrustados, formularios que envian datos), incluidas las escritas con escapes para esquivar filtros. Extrae las URLs y fragmentos de JavaScript visibles y da una valoracion del riesgo.",
+        "casosUso": [
+            "Revisar una factura en PDF recibida por correo antes de abrirla",
+            "Triar documentos en un analisis de phishing",
+            "Encontrar el JavaScript de un PDF en un reto forense",
+        ],
+        "icono": '<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/><path d="M12 11v4M12 17.5v.5"/>',
+        "campos": [{"nombre": "archivo", "tipo": "file", "etiqueta": "Archivo PDF"}],
+    },
+    "visor-hexadecimal": {
+        "nombre": "Visor Hexadecimal",
+        "descripcion": "Muestra el contenido de un archivo en hexadecimal y ASCII, como hexdump -C",
+        "detalle": "Vuelca una parte del archivo en hexadecimal con su desplazamiento y su representacion ASCII, al estilo de hexdump -C. Se puede empezar en cualquier desplazamiento (decimal o 0x) y pasar de pagina con el siguiente desplazamiento que devuelve.",
+        "casosUso": [
+            "Ver la cabecera real de un archivo (magic bytes)",
+            "Buscar datos ocultos al final de una imagen o un ejecutable",
+            "Inspeccionar un formato binario desconocido",
+        ],
+        "icono": '<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M7 9h2M11 9h2M15 9h2M7 13h2M11 13h2M7 17h2"/>',
+        "campos": [
+            {"nombre": "archivo", "tipo": "file", "etiqueta": "Archivo"},
+            {"nombre": "desplazamiento", "tipo": "text", "etiqueta": "Desplazamiento (ej. 0 o 0x200)"},
+            {"nombre": "longitud", "tipo": "number", "etiqueta": "Bytes a mostrar (maximo 16384)", "defecto": "1024"},
+        ],
+    },
+    "analizar-ejecutable": {
+        "nombre": "Analizar Ejecutable (PE / ELF)",
+        "descripcion": "Arquitectura, secciones, imports, protecciones y APIs sospechosas de un ejecutable",
+        "detalle": "Analisis estatico de ejecutables de Windows (PE) y Linux (ELF): arquitectura, fecha de compilacion, secciones con su entropia (delata empaquetadores como UPX), bibliotecas importadas, funciones tipicas de malware (inyeccion, descarga, evasion, persistencia), imphash y protecciones (ASLR, DEP/NX, CFG, PIE, RELRO). Nunca se ejecuta el archivo.",
+        "casosUso": [
+            "Triar un binario sospechoso antes de llevarlo a un sandbox",
+            "Comprobar si tu ejecutable se compilo con las protecciones activadas",
+            "Detectar si un programa esta empaquetado u ofuscado",
+        ],
+        "icono": '<rect x="6" y="6" width="12" height="12" rx="1.5"/><path d="M9 3v3M12 3v3M15 3v3M9 18v3M12 18v3M15 18v3M3 9h3M3 12h3M3 15h3M18 9h3M18 12h3M18 15h3"/><path d="M10 10h4v4h-4z"/>',
+        "campos": [{"nombre": "archivo", "tipo": "file", "etiqueta": "Ejecutable (.exe, .dll, ELF)"}],
+    },
+    "analizar-macros": {
+        "nombre": "Analizar Macros de Office",
+        "descripcion": "Extrae y valora las macros VBA y XLM de documentos de Word, Excel y PowerPoint",
+        "detalle": "Extrae con olevba (oletools) el codigo de las macros VBA y las macros XLM de Excel 4.0, sin abrir el documento, y senala lo peligroso: ejecucion automatica al abrir, llamadas a shell o PowerShell, descargas, cadenas ofuscadas y URLs o IPs. Admite .doc, .docm, .xls, .xlsm, .ppt, .pptm, RTF y codigo VBA suelto. Se analiza en un proceso aparte con plazo.",
+        "casosUso": [
+            "Revisar un Word o un Excel adjunto antes de habilitar las macros",
+            "Ver que hace la macro de un documento de phishing",
+            "Extraer los indicadores (URLs, IPs) de un documento malicioso",
+        ],
+        "icono": '<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/><path d="M8 12l2 5 2-4 2 4 2-5"/>',
+        "campos": [{"nombre": "archivo", "tipo": "file", "etiqueta": "Documento de Office"}],
     },
 }
 
@@ -369,3 +433,49 @@ def apiExtraerDeImagen():
         return jsonify({"error": str(error)}), 400
     # con el tipo real la pagina previsualiza el archivo si es una imagen
     return _respuestaDescarga(datos, nombre, mimetypes.guess_type(nombre)[0] or "application/octet-stream")
+
+
+def _ejecutarSobreArchivo(funcion, *argumentos):
+    """Lee el archivo subido y aplica la funcion, convirtiendo los errores esperados en 400."""
+    archivo = request.files.get("archivo")
+    if archivo is None:
+        return jsonify({"error": "Falta el archivo"}), 400
+    try:
+        return jsonify(funcion(archivo.read(), *argumentos))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@archivosBp.route("/api/inspeccionar-comprimido", methods=["POST"])
+def apiInspeccionarComprimido():
+    return _ejecutarSobreArchivo(comprimidos.inspeccionarComprimido)
+
+
+@archivosBp.route("/api/analizar-pdf", methods=["POST"])
+def apiAnalizarPdf():
+    return _ejecutarSobreArchivo(inspeccion.analizarPdf)
+
+
+@archivosBp.route("/api/visor-hexadecimal", methods=["POST"])
+def apiVisorHexadecimal():
+    return _ejecutarSobreArchivo(
+        inspeccion.volcadoHexadecimal,
+        request.form.get("desplazamiento", "0"),
+        request.form.get("longitud", inspeccion.BYTES_POR_DEFECTO_HEX),
+    )
+
+
+@archivosBp.route("/api/analizar-ejecutable", methods=["POST"])
+def apiAnalizarEjecutable():
+    return _ejecutarSobreArchivo(ejecutables.analizarEjecutable)
+
+
+@archivosBp.route("/api/analizar-macros", methods=["POST"])
+def apiAnalizarMacros():
+    archivo = request.files.get("archivo")
+    if archivo is None:
+        return jsonify({"error": "Falta el archivo"}), 400
+    try:
+        return jsonify(macros.analizarMacros(archivo.read(), archivo.filename or ""))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400

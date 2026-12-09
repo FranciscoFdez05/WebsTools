@@ -32,7 +32,26 @@
             </div>
         </div>
         <div class="cabeceraDerecha">
-            <span class="ipPublica">IP publica: {{ clientIp }}</span>
+            <!-- metricas del servidor: las rellena static/js/estado-cabecera.js y siguen ocultas
+                 mientras no haya dato (o en sistemas sin /proc, donde no lo habra) -->
+            <span class="pastillaEstado" id="estadoRecursos" hidden
+                  data-api-url="{{ url_for('estado.apiSistema') }}">
+                <span>CPU <strong id="estadoCpu">-</strong></span>
+                <span>RAM <strong id="estadoRam">-</strong></span>
+                <span>Disco <strong id="estadoDisco">-</strong></span>
+            </span>
+            <span class="pastillaEstado" id="estadoUptime" hidden>Activo <strong id="estadoUptimeValor">-</strong></span>
+            <button type="button" class="pastillaEstado pastillaVelocidad" id="estadoVelocidad"
+                    data-api-url="{{ url_for('estado.apiUltimaVelocidad') }}"
+                    title="Medir la velocidad de Internet del servidor">
+                <span class="flechaVelocidad" aria-hidden="true">&darr;</span><strong id="estadoBajada">-</strong>
+                <span class="flechaVelocidad" aria-hidden="true">&uarr;</span><strong id="estadoSubida">-</strong>
+                <span class="unidadVelocidad">Mbps</span>
+            </button>
+            <span class="pastillaEstado" id="estadoLatencia" hidden
+                  data-salud-url="{{ url_for('healthz') }}"
+                  title="Tiempo de respuesta de WebTools desde este navegador">Latencia <strong id="estadoLatenciaValor">-</strong></span>
+            <span class="ipPublica" id="estadoIp" title="Tu IP vista por WebTools: {{ clientIp }}">IP publica: <span id="estadoIpValor">-</span></span>
             <span class="fechaHora" id="fechaHora"></span>
             <a class="avisoActualizacion" id="avisoActualizacion" href="{{ url_for('ajustes') }}"
                data-api-url="{{ url_for('apiVersion') }}" hidden>Actualizacion disponible</a>
@@ -98,6 +117,7 @@
     </div>
 
     <script src="{{ urlEstatico('js/reloj.js') }}"></script>
+    <script src="{{ urlEstatico('js/estado-cabecera.js') }}"></script>
     <script src="{{ urlEstatico('js/actualizacion.js') }}"></script>
     <script src="{{ urlEstatico('js/recientes.js') }}"></script>
     {% block scripts %}{% endblock %}

@@ -106,6 +106,67 @@ TOOLS = {
             {"nombre": "tecnica", "tipo": "select", "etiqueta": "Tecnica", "opciones": list(logic.TECNICAS_OFUSCACION_JS)},
         ],
     },
+    "convertir-formato": {
+        "nombre": "Conversor JSON / YAML / TOML / CSV",
+        "descripcion": "Convierte datos entre JSON, YAML, TOML y CSV",
+        "detalle": "Lee los datos en el formato de origen y los escribe en el de destino. CSV necesita una lista de objetos (los valores anidados van como JSON en la celda) y TOML un objeto sin valores null. YAML se lee en modo seguro y con un tope de alias contra la expansion exponencial.",
+        "casosUso": [
+            "Pasar un docker-compose o un manifiesto de Kubernetes a JSON",
+            "Convertir la respuesta de una API en un CSV para Excel",
+            "Migrar una configuracion de YAML a TOML (pyproject, Cargo)",
+        ],
+        "icono": '<path d="M4 7h12M13 4l3 3-3 3"/><path d="M20 17H8M11 14l-3 3 3 3"/><path d="M4 12h3M17 12h3"/>',
+        "campos": [
+            {"nombre": "texto", "tipo": "textarea", "etiqueta": "Datos", "requerido": True},
+            {"nombre": "origen", "tipo": "select", "etiqueta": "Formato de origen", "opciones": list(logic.FORMATOS_DATOS)},
+            {"nombre": "destino", "tipo": "select", "etiqueta": "Formato de destino", "opciones": list(logic.FORMATOS_DATOS), "defecto": "yaml"},
+        ],
+    },
+    "jsonpath": {
+        "nombre": "Consulta JSONPath",
+        "descripcion": "Extrae valores de un JSON con una expresion JSONPath",
+        "detalle": "Evalua una expresion JSONPath y devuelve cada valor con su ruta exacta. Admite claves, indices (tambien negativos), comodin *, descenso recursivo .., listas [a,b], rangos [inicio:fin] y filtros [?(@.campo op valor)].",
+        "casosUso": [
+            "Sacar un campo concreto de una respuesta de API enorme",
+            "Probar la expresion antes de usarla en un script o en una alerta",
+            "Filtrar los elementos de una lista que cumplen una condicion",
+        ],
+        "icono": '<path d="M7 4c-2 0-2.5 1-2.5 3v3L3 12l1.5 2v3c0 2 .5 3 2.5 3"/><path d="M9 9h1.5M9 12h1.5"/><circle cx="15.5" cy="12" r="3.5"/><path d="M18 14.5l3 3"/>',
+        "campos": [
+            {"nombre": "textoJson", "tipo": "textarea", "etiqueta": "JSON", "requerido": True},
+            {"nombre": "expresion", "tipo": "text", "etiqueta": "Expresion", "placeholder": "$.items[?(@.precio < 10)].nombre", "requerido": True},
+        ],
+    },
+    "diff-json": {
+        "nombre": "Diff de JSON",
+        "descripcion": "Compara dos JSON por estructura: claves anadidas, eliminadas y valores cambiados",
+        "detalle": "Compara dos documentos JSON sin importar el orden de las claves ni el formato, y lista cada diferencia con su ruta: anadida, eliminada o modificada (con el valor anterior y el nuevo). Las listas se comparan posicion a posicion.",
+        "casosUso": [
+            "Ver que cambio entre dos respuestas de una API",
+            "Revisar diferencias entre configuraciones de dos entornos",
+            "Comprobar el efecto de una migracion de datos",
+        ],
+        "icono": '<rect x="3" y="4" width="7.5" height="16" rx="1"/><rect x="13.5" y="4" width="7.5" height="16" rx="1"/><path d="M5 9h3.5M15.5 9h3.5M5 13h2M17.25 11.5v3M15.5 13h3.5"/>',
+        "campos": [
+            {"nombre": "textoA", "tipo": "textarea", "etiqueta": "JSON original", "requerido": True},
+            {"nombre": "textoB", "tipo": "textarea", "etiqueta": "JSON modificado", "requerido": True},
+        ],
+    },
+    "formatear-sql": {
+        "nombre": "Formatear SQL",
+        "descripcion": "Indenta una consulta SQL con las palabras clave en mayusculas, o la minifica",
+        "detalle": "Reorganiza una o varias sentencias SQL con sangrado y palabras clave en mayusculas para leerlas mejor, o las compacta en una linea sin comentarios. Funciona con los dialectos habituales (MySQL, PostgreSQL, SQLite, SQL Server).",
+        "casosUso": [
+            "Leer una consulta generada por un ORM o copiada de un log",
+            "Dejar presentable una consulta para documentacion o un ticket",
+            "Compactar una consulta para pegarla en codigo",
+        ],
+        "icono": '<ellipse cx="9" cy="6" rx="6" ry="2.5"/><path d="M3 6v12c0 1.4 2.7 2.5 6 2.5M15 6v4"/><path d="M3 12c0 1.4 2.7 2.5 6 2.5"/><path d="M13 14h8M15 17.5h6M13 21h8"/>',
+        "campos": [
+            {"nombre": "textoSql", "tipo": "textarea", "etiqueta": "SQL", "requerido": True},
+            {"nombre": "modo", "tipo": "select", "etiqueta": "Modo", "opciones": list(logic.MODOS_SQL)},
+        ],
+    },
 }
 
 
@@ -187,5 +248,41 @@ def apiOfuscarJs():
     datos = leerDatos()
     try:
         return jsonify(logic.ofuscarJavascript(datos.get("textoJs", ""), datos.get("tecnica", "charcode")))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@jsonProgBp.route("/api/convertir-formato", methods=["POST"])
+def apiConvertirFormato():
+    datos = leerDatos()
+    try:
+        return jsonify(logic.convertirFormato(datos.get("texto", ""), datos.get("origen", "json"), datos.get("destino", "yaml")))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@jsonProgBp.route("/api/jsonpath", methods=["POST"])
+def apiJsonPath():
+    datos = leerDatos()
+    try:
+        return jsonify(logic.consultarJsonPath(datos.get("textoJson", ""), datos.get("expresion", "")))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@jsonProgBp.route("/api/diff-json", methods=["POST"])
+def apiDiffJson():
+    datos = leerDatos()
+    try:
+        return jsonify(logic.compararJson(datos.get("textoA", ""), datos.get("textoB", "")))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@jsonProgBp.route("/api/formatear-sql", methods=["POST"])
+def apiFormatearSql():
+    datos = leerDatos()
+    try:
+        return jsonify(logic.formatearSql(datos.get("textoSql", ""), datos.get("modo", "formatear")))
     except ValueError as error:
         return jsonify({"error": str(error)}), 400

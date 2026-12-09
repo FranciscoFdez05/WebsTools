@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="fondo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5b8cff"/>
+      <stop offset="1" stop-color="#8b5cf6"/>
+    </linearGradient>
+    <linearGradient id="brillo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.22"/>
+      <stop offset="0.55" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#fondo)"/>
+  <rect width="64" height="64" rx="16" fill="url(#brillo)"/>
+  <g transform="translate(12 13.4) scale(1.6667)" color="#3b2fa0" opacity="0.35" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7c-2 3-2 7 0 10M19 7c2 3 2 7 0 10"/><path d="M12 7v6M9.4 8.5l5.2 3M9.4 11.5l5.2-3"/><circle cx="9" cy="16.5" r="1" fill="currentColor"/></g>
+  <g transform="translate(12 12) scale(1.6667)" color="#fff" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7c-2 3-2 7 0 10M19 7c2 3 2 7 0 10"/><path d="M12 7v6M9.4 8.5l5.2 3M9.4 11.5l5.2-3"/><circle cx="9" cy="16.5" r="1" fill="currentColor"/></g>
+</svg>

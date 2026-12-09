@@ -6,8 +6,33 @@
 
 {% block content %}
 <a class="enlaceVolver" href="{{ url_for(categoriaSlug.replace('-', '_') ~ '.index') }}">&larr; Volver a {{ nombreCategoria(categoriaSlug) }}</a>
-<h1>{{ tool.nombre }}</h1>
-<p class="descripcionHerramienta">{{ tool.descripcion }}</p>
+
+{# el icono es SVG escrito a mano en el TOOLS de cada categoria, igual que en las tarjetas #}
+<header class="cabeceraHerramienta">
+    <span class="iconoHerramienta iconoHerramienta--pagina" aria-hidden="true">
+        <img src="{{ urlIconoHerramienta(categoriaSlug, toolSlug) }}" alt="" width="64" height="64">
+    </span>
+    <div class="textoCabeceraHerramienta">
+        <span class="etiquetaCategoria">{{ nombreCategoria(categoriaSlug) }}</span>
+        <h1>{{ tool.nombre }}</h1>
+        <p class="descripcionHerramienta">{{ tool.descripcion }}</p>
+    </div>
+</header>
+
+{% if tool.detalle or tool.casosUso %}
+<details class="infoHerramienta">
+    <summary>Como funciona y cuando usarla</summary>
+    <div class="cuerpoInfoHerramienta">
+        {% if tool.detalle %}<p>{{ tool.detalle }}</p>{% endif %}
+        {% if tool.casosUso %}
+        <p class="tituloCasosUso">Casos de uso</p>
+        <ul>
+            {% for caso in tool.casosUso %}<li>{{ caso }}</li>{% endfor %}
+        </ul>
+        {% endif %}
+    </div>
+</details>
+{% endif %}
 
 {# lo lee recientes.js para anotar la visita en el navegador; el servidor no guarda nada #}
 <div id="datosHerramienta" hidden
@@ -33,6 +58,7 @@
                       placeholder="{{ campo.placeholder | default('', true) }}"
                       {% if campo.requerido %}data-requerido="true"{% endif %}
                       spellcheck="false">{{ campo.defecto | default('', true) }}</textarea>
+            <span class="contadorCampo" data-contador-de="{{ campo.nombre }}" aria-live="off"></span>
             {% elif campo.tipo == "select" %}
             <select id="campo-{{ campo.nombre }}" name="{{ campo.nombre }}">
                 {% for opcion in campo.opciones %}
@@ -60,7 +86,9 @@
         <div class="accionesFormulario">
             <button type="submit" class="botonAccion">Ejecutar</button>
             <button type="button" class="botonSecundario" id="botonLimpiar">Limpiar</button>
-            <span class="atajoTeclado" title="Atajo para ejecutar">Ctrl + Enter</span>
+            <span class="atajoTeclado" title="Ejecutar con el teclado; Esc cancela la ejecucion en curso">
+                <kbd id="teclaModificadora">Ctrl</kbd> + <kbd>Enter</kbd>
+            </span>
         </div>
     </form>
 

@@ -5,7 +5,8 @@ dnspython==2.6.1
 python-whois==0.9.4
 pytest==8.2.2
 Flask-Limiter==3.8.0
-cryptography==42.0.8
+# 51 trae ML-KEM y ML-DSA (Claves Poscuanticas) sobre el OpenSSL de sus ruedas; la 42 no los tenia
+cryptography==51.0.1
 pefile==2023.2.7
 Pillow==12.3.0
 pypdf==6.21.4
@@ -23,3 +24,18 @@ yt-dlp
 holehe==1.61
 httpx==0.28.1
 trio==0.34.0
+# Conversor de formatos de datos (JSON y Programacion): YAML no esta en la libreria estandar y
+# tomllib solo lee TOML, no lo escribe
+PyYAML==6.0.4
+tomli-w==1.2.0
+# Hash de contrasenas (Criptografia) y .htpasswd (Utilidades): bcrypt y Argon2 no estan en la
+# libreria estandar y escribirlos a mano seria inseguro
+bcrypt==5.1.0
+argon2-cffi==25.1.0
+# Formateador SQL (JSON y Programacion): tokenizador tolerante a varios dialectos
+sqlparse==0.6.1
+# Analizar Macros de Office (Archivos): olevba extrae y clasifica macros VBA y XLM; no hay
+# alternativa en la libreria estandar para leer el formato OLE/VBA. pyparsing se fija porque
+# oletools 0.60 usa su API antigua (camelCase), que una 4.x podria retirar
+oletools==0.60.2
+pyparsing==3.3.3

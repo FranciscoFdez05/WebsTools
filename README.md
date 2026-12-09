@@ -3,11 +3,11 @@
 ---
 
 [![CI](https://github.com/FranciscoFdez05/WebsTools/actions/workflows/ci.yml/badge.svg)](https://github.com/FranciscoFdez05/WebsTools/actions/workflows/ci.yml)
-[![versión](https://img.shields.io/badge/versi%C3%B3n-1.8.2-blue)](https://github.com/FranciscoFdez05/WebsTools/releases)
+[![versión](https://img.shields.io/badge/versi%C3%B3n-2.0.0-blue)](https://github.com/FranciscoFdez05/WebsTools/releases)
 [![python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue)](https://www.python.org/)
 [![licencia](https://img.shields.io/badge/licencia-MIT-green)](LICENSE)
 
-Navaja suiza web para ciberseguridad y administracion de sistemas: **79 herramientas** de
+Navaja suiza web para ciberseguridad y administracion de sistemas: **116 herramientas** de
 analisis de archivos, criptografia, OSINT, redes, texto, utilidades y descargas, reunidas en una sola
 interfaz. Se despliega con un unico comando en un servidor de la red local —con Docker o como
 servicio de systemd en Ubuntu Server— y queda accesible desde el navegador de cualquier
@@ -21,7 +21,7 @@ dispositivo de la LAN, sin instalar nada en los clientes.
 
 ---
 
-### 📁 Analisis de Archivos (12)
+### 📁 Analisis de Archivos (17)
 
 | Herramienta | Descripcion |
 | --- | --- |
@@ -37,8 +37,13 @@ dispositivo de la LAN, sin instalar nada en los clientes.
 | Analizar Firma Digital | Comprueba la firma Authenticode de un ejecutable PE de Windows |
 | Ocultar Archivo en Imagen | Esteganografia LSB: esconde una imagen o cualquier archivo dentro de otra imagen, con contrasena opcional |
 | Extraer Archivo de Imagen | Recupera el archivo oculto con su nombre original |
+| Inspeccionar ZIP / TAR | Lista el contenido sin extraerlo y avisa de Zip Slip, enlaces, bombas de descompresion, cifrado, ejecutables y setuid |
+| Analizar PDF Sospechoso | Cuenta JavaScript, OpenAction, Launch, archivos incrustados (tambien ofuscados con `#xx`) y extrae URLs, sin abrir el PDF |
+| Visor Hexadecimal | Volcado al estilo `hexdump -C` desde cualquier desplazamiento, por paginas |
+| Analizar Ejecutable (PE / ELF) | Secciones con entropia, imports, APIs sospechosas, empaquetadores, imphash y protecciones (ASLR, DEP/NX, CFG, PIE, RELRO) |
+| Analizar Macros de Office | Extrae con olevba las macros VBA y XLM y senala autoejecucion, shell, descargas, ofuscacion e IoCs (en un proceso aparte con plazo) |
 
-### 🔐 Criptografia (11)
+### 🔐 Criptografia (18)
 
 | Herramienta | Descripcion |
 | --- | --- |
@@ -53,8 +58,15 @@ dispositivo de la LAN, sin instalar nada en los clientes.
 | Generador de Frases BIP39 | De 1 a 10 frases de 12 a 24 palabras en ingles o espanol, con entropia adicional, puntos, semilla, contrasena y clave |
 | Lector de Puntos BIP39 | Rellena los puntos de cada palabra y obtiene la frase y su validez; incluye el diccionario con sus puntos |
 | Generar Certificado Autofirmado | Certificado X.509 autofirmado junto a su clave privada |
+| Decodificar Certificado / CSR | Campos, caducidad, nombres alternativos, clave y huellas de uno o varios PEM (tambien cadenas completas y CSR) |
+| TOTP (2FA) | Genera secretos con su URI `otpauth://` y QR, calcula el codigo actual y verifica codigos (RFC 6238) |
+| Identificar Tipo de Hash | Mas de 30 formatos con su modo de hashcat y formato de John the Ripper; admite lineas `usuario:hash` |
+| Hash de Contrasena (Argon2 / bcrypt) | Genera hashes Argon2id o bcrypt y verifica contrasenas contra un hash, con topes de coste |
+| Claves SSH | Pares Ed25519 o RSA 4096 en formato OpenSSH, con frase opcional, y huella de una clave publica |
+| Claves Poscuanticas (ML-KEM / ML-DSA) | Pares ML-KEM-768/1024 y ML-DSA-44/65/87 en PEM compatible con OpenSSL 3.5; encapsula y desencapsula secretos, firma y verifica |
+| Cifrados Clasicos (CTF) | Cesar, ROT13, ROT47, Atbash, Vigenere y XOR, con fuerza bruta para Cesar y XOR de un byte |
 
-### 🔎 OSINT (19)
+### 🔎 OSINT (25)
 
 | Herramienta | Descripcion |
 | --- | --- |
@@ -77,8 +89,14 @@ dispositivo de la LAN, sin instalar nada en los clientes.
 | Wayback Machine | Primera captura, ultimas capturas y enlaces al historico de una URL en archive.org |
 | Extraer Datos de una Pagina | Emails, telefonos, perfiles en redes sociales, dominios enlazados, scripts externos y comentarios HTML |
 | robots.txt y Sitemap | Rutas que el sitio pide no indexar y URLs que publica en su sitemap |
+| Analizar Cabeceras de Correo | Camino de servidores, IP de origen, SPF/DKIM/DMARC y avisos de suplantacion de un `.eml` o de las cabeceras pegadas |
+| Certificado TLS de un Host | Validez para un navegador, caducidad, nombres, huellas y versiones de TLS aceptadas (avisa de 1.0 y 1.1) |
+| Contrasena Filtrada (Pwned Passwords) | Cuantas veces aparece en filtraciones, por k-anonimato: solo sale el prefijo del SHA-1 |
+| Listas Negras (DNSBL) | Una IPv4 o un dominio (y sus IPs) en Spamhaus, SpamCop, Barracuda, SURBL y otras, con el motivo |
+| Detector de Typosquatting | Variantes de un dominio (omisiones, teclas vecinas, homoglifos, otras extensiones) que estan registradas y si tienen MX |
+| Politicas de Seguridad del Dominio | CAA, DNSSEC, MTA-STS, TLS-RPT, BIMI y `security.txt`, con puntuacion |
 
-### 🌐 Redes (7)
+### 🌐 Redes (15)
 
 | Herramienta | Descripcion |
 | --- | --- |
@@ -89,8 +107,16 @@ dispositivo de la LAN, sin instalar nada en los clientes.
 | Conversor IP ↔ Decimal | IPv4 a su representacion decimal y viceversa |
 | Conversor IPv4 ↔ IPv6 | IPv4 a IPv6 mapeada (`::ffff:a.b.c.d`) y viceversa |
 | Generador de MAC Aleatorias | Direccion MAC unicast administrada localmente |
+| Wake-on-LAN | Enciende un equipo de la LAN con el paquete magico (solo con `install.sh`; en Docker el broadcast no sale del contenedor) |
+| Fabricante por MAC | Fabricante de una o varias MAC con la base OUI del IEEE embebida, sin conexion |
+| Calculadora VLSM | Reparte una red IPv4 en subredes de tamano variable segun los hosts de cada una |
+| Agregar CIDRs | Une IPs, CIDRs y rangos `inicio-fin` en el menor numero de bloques (IPv4 e IPv6) |
+| IP en Lista de Rangos | En que rangos de una lista esta cada IP |
+| Ping | Si un host responde desde el servidor, perdida y latencias. IPs internas: con sesion de Ajustes |
+| Traceroute | Saltos desde el servidor hasta un destino con su latencia. IPs internas: con sesion de Ajustes |
+| Barrido de la LAN | Equipos activos de una red privada (hasta una /24) con nombre, puertos y, con `install.sh`, MAC y fabricante. Solo con sesion de Ajustes |
 
-### 📝 Texto (8)
+### 📝 Texto (10)
 
 | Herramienta | Descripcion |
 | --- | --- |
@@ -102,8 +128,10 @@ dispositivo de la LAN, sin instalar nada en los clientes.
 | Generador de Passphrase | Estilo diceware, a partir de una wordlist embebida |
 | Comprobar Fortaleza de Contrasena | Analisis con la libreria zxcvbn |
 | Comparador de Textos (Diff) | Compara dos textos y muestra las diferencias linea a linea |
+| Extractor de IoCs | IPs, dominios, URLs, emails, hashes y CVEs de un texto, y conversion defang/refang (`hxxp`, `[.]`) |
+| Probador de Regex | Coincidencias, grupos, reemplazo y division, en un proceso aparte que corta las expresiones con retroceso catastrofico |
 
-### 🛠️ Utilidades (10)
+### 🛠️ Utilidades (15)
 
 | Herramienta | Descripcion |
 | --- | --- |
@@ -117,6 +145,11 @@ dispositivo de la LAN, sin instalar nada en los clientes.
 | Generador de Lorem Ipsum | Parrafos de texto de relleno |
 | Generador de Nombres Aleatorios | Nombres y apellidos aleatorios |
 | Generador de User-Agent | User-Agent real de una lista curada por navegador |
+| Explicador de Cron | Explica una linea de cron (o `@daily`...) y calcula sus proximas ejecuciones |
+| Calculadora chmod | Permisos entre octal y simbolico, con setuid, setgid y sticky y el comando `chmod` |
+| docker run a Compose | Convierte un `docker run` en un servicio de `docker-compose.yml` y lista lo que no se pudo traducir |
+| Generador de .htpasswd | Linea `usuario:hash` bcrypt con ejemplos para Apache, nginx y Caddy |
+| Analizador de auth.log | Fallos de SSH por IP y usuario, accesos, sudo e IPs que fallaron y luego entraron |
 
 ### Descargas (4)
 
@@ -130,7 +163,7 @@ dispositivo de la LAN, sin instalar nada en los clientes.
 Las URLs antiguas bajo `/utilidades/` de estas cuatro herramientas y `/utilidades/vlc`
 redirigen a `/descargas/`.
 
-### 💻 JSON y Programacion (8)
+### 💻 JSON y Programacion (12)
 
 | Herramienta | Descripcion |
 | --- | --- |
@@ -142,6 +175,10 @@ redirigen a `/descargas/`.
 | Beautify CSS | Indenta y da formato legible a un CSS |
 | Beautify JavaScript | Indenta y da formato legible a un JavaScript |
 | Ofuscar JavaScript | Ofusca codigo JavaScript para dificultar su lectura manteniendolo ejecutable |
+| Conversor JSON / YAML / TOML / CSV | Convierte datos entre los cuatro formatos (YAML en modo seguro y con tope de alias) |
+| Consulta JSONPath | Valores y rutas de un JSON con claves, indices, comodines, `..`, rangos y filtros `[?(@.campo op valor)]` |
+| Diff de JSON | Claves anadidas, eliminadas y valores cambiados entre dos JSON, con su ruta |
+| Formatear SQL | Indenta una consulta con palabras clave en mayusculas, o la minifica |
 
 ### Ademas
 
@@ -158,8 +195,9 @@ redirigen a `/descargas/`.
 - ⌨️ **Formularios con ayudas** — ejemplos dentro del campo, campos obligatorios marcados y
   validados antes de enviar, `Ctrl + Enter` para ejecutar y `Limpiar` para empezar de cero.
 - 🔒 **Rate limiting por IP** — 20 ejecuciones/minuto de forma global, 15 en OSINT, 6 en el
-  descargador de video, 3 en Buscar Usuario, Comprobar Email y el Escaner de Puertos (cada
-  ejecucion abre cientos de conexiones) y 2 al actualizar la aplicacion, para evitar abusos desde la red. Solo cuentan las llamadas a las
+  descargador de video, 3 en Buscar Usuario, Comprobar Email, el Escaner de Puertos, el
+  Detector de Typosquatting y el Barrido de la LAN (cada ejecucion abre cientos de conexiones),
+  y en Traceroute y Analizar Macros (lanzan un proceso de hasta un minuto), y 2 al actualizar la aplicacion, para evitar abusos desde la red. Solo cuentan las llamadas a las
   herramientas: navegar por el catalogo no gasta cupo. Al alcanzarlo, la respuesta dice en JSON
   cuantos segundos faltan y lo repite en la cabecera `Retry-After`.
 - 🐳 **Despliegue en un comando** — `./docker-up.sh` genera el `.env`, crea la `SECRET_KEY` y
@@ -177,6 +215,13 @@ redirigen a `/descargas/`.
 - 🕘 **Herramientas recientes** — la pantalla principal recuerda las ultimas seis que has
   abierto y las deja a un clic. Se guardan en tu navegador, no en el servidor, asi que cada
   dispositivo tiene las suyas.
+- 📈 **Estado del servidor en la cabecera** — uso de CPU, RAM y disco del servidor (en
+  amarillo o rojo si alguno va justo), tiempo encendido, la IP publica con la que el servidor
+  sale a Internet y la latencia de tu navegador hasta WebTools; el punto de la IP se pone rojo
+  si la app deja de responder. El boton de velocidad mide la bajada, la subida y el ping de la
+  conexion **del servidor** contra `speed.cloudflare.com` (unos 35 MB por prueba, una a la vez
+  y como mucho una por minuto) y recuerda el ultimo resultado. CPU, RAM y tiempo encendido del
+  host se leen de `/proc`, asi que solo aparecen en Linux (Docker o `install.sh`).
 - 🔔 **Aviso de version nueva** — si hay una version publicada mas reciente aparece un
   indicador en la cabecera de cualquier pagina, sin tener que entrar a mirar en ajustes.
 - 🔑 **Ajustes con contrasena** — `AJUSTES_PASSWORD` (o `ajustesPassword`) protege la pantalla
@@ -201,7 +246,7 @@ libres y abiertos en el firewall, y una de estas dos cosas:
 - **Sin Docker:** Ubuntu Server 24.04 (o 22.04, o Debian 12) con `sudo`; `install.sh` instala
   lo demas.
 
-Varias herramientas dependen de cinco paquetes nativos, que la imagen Docker ya incluye y que
+Varias herramientas dependen de siete paquetes nativos, que la imagen Docker ya incluye y que
 `install.sh` instala con `apt`:
 
 | Paquete | Herramientas que lo necesitan |
@@ -211,14 +256,16 @@ Varias herramientas dependen de cinco paquetes nativos, que la imagen Docker ya 
 | `libimage-exiftool-perl` | Ver, editar y eliminar metadatos de imagenes |
 | `ffmpeg` | Conversion de video/audio del descargador multimedia y streams para VLC |
 | `wget` | Descargador de Paginas Web |
+| `iputils-ping` | Ping y Barrido de la LAN |
+| `traceroute` | Traceroute |
 
-Para una instalacion a mano (desarrollo) hacen falta Python 3.11+ y esos cinco paquetes:
+Para una instalacion a mano (desarrollo) hacen falta Python 3.11+ y esos siete paquetes:
 
 ```bash
-sudo apt-get install libmagic1 libzbar0 libimage-exiftool-perl ffmpeg wget
+sudo apt-get install libmagic1 libzbar0 libimage-exiftool-perl ffmpeg wget iputils-ping traceroute
 ```
 
-> ⚠️ En **Windows** la app arranca pero muestra un aviso: esas cinco dependencias no vienen de
+> ⚠️ En **Windows** la app arranca pero muestra un aviso: esas dependencias no vienen de
 > serie y las herramientas que las usan fallaran. Para funcionalidad completa, usa Linux o Docker.
 
 ## 📦 Guía de instalación ⚙️
@@ -336,6 +383,25 @@ reproductor y MB enviados) y tiene **Finalizar** para cortar uno. Al cerrar VLC 
 libera solo. Caben `[limites] maxStreamsVlc` a la vez (4 por defecto); el siguiente recibe un
 error 503 hasta que se libere uno.
 
+### Sondear la red local: ping, traceroute y barrido
+
+Ping, Traceroute y Barrido de la LAN ejecutan `ping` y `traceroute` en el servidor, siempre
+con una lista fija de argumentos (sin shell) y pasandoles la IP ya resuelta y validada:
+
+- Las **IPs publicas** se pueden sondear sin mas, como con el Escaner de Puertos.
+- Las **IPs internas** (privadas, loopback, enlace local) y el **barrido** de una red solo
+  funcionan con la **sesion de Ajustes iniciada** (o con la contrasena por HTTP Basic). Sin
+  ella responden `403`. Si Ajustes aun no tiene contrasena, hay que crearla primero. Asi,
+  cualquiera que llegue a la web no puede usar el servidor para explorar la red interna.
+- El barrido abarca como mucho una `/24` (254 equipos) de una red privada. En modo `icmp+tcp`
+  tambien prueba los puertos 22, 80, 443, 445, 3389 y 8080, para encontrar equipos que no
+  contestan al ping.
+- La MAC y el fabricante de cada equipo solo aparecen con la instalacion de `install.sh` en la
+  propia LAN: en Docker el servidor ve la red del contenedor, no la tabla ARP de la LAN.
+
+Por lo mismo, **Wake-on-LAN** solo funciona con `install.sh`: en Docker el broadcast se queda
+en la red del contenedor (la herramienta lo avisa en su respuesta).
+
 ### Frases BIP39
 
 **No uses estas herramientas para carteras con fondos reales**: la frase pasa por el servidor y,
@@ -362,6 +428,24 @@ mano e incluye el diccionario completo con sus puntos y un filtro por palabra o 
 Cada palabra se codifica con su numero en el diccionario (de 1 a 2048) sobre 12 puntos que valen
 1, 2, 4, 8... 2048 de izquierda a derecha: `abandon` es 1 (primer punto) y `actual` es 24
 (puntos 8 y 16).
+
+### Claves poscuanticas
+
+**Claves Poscuanticas** (Criptografia) usa los dos estandares del NIST de 2024 que resisten a un
+ordenador cuantico, implementados en `cryptography` (OpenSSL 3.5 incluido en sus ruedas):
+
+- **ML-KEM** (FIPS 203, antes Kyber) sustituye al intercambio de claves RSA o ECDH. *Encapsular*
+  con la clave publica del destinatario da un secreto de 32 bytes y un texto cifrado;
+  *desencapsular* ese texto con la clave privada devuelve el mismo secreto. El secreto sirve
+  directamente como clave de Cifrar AES-GCM. ML-KEM no avisa si el texto cifrado es de otra
+  clave o esta alterado: devuelve un secreto distinto (rechazo implicito del estandar).
+- **ML-DSA** (FIPS 204, antes Dilithium) sustituye a las firmas RSA o ECDSA. Admite la cadena
+  de contexto opcional del estandar (hasta 255 bytes), que debe ser identica al verificar.
+
+Las claves salen en PEM PKCS#8 / SubjectPublicKeyInfo con los OID del NIST, las mismas que genera
+`openssl genpkey -algorithm ML-KEM-768`, y la privada se puede cifrar con frase de paso. Al usar
+una clave no hace falta elegir el algoritmo: se deduce de ella. Por defecto se ofrece el nivel 3
+del NIST (ML-KEM-768, ML-DSA-65). ML-KEM-512 no esta disponible en `cryptography`.
 
 ### Actualizar WebsTools a una version nueva
 
@@ -573,6 +657,12 @@ los definas a mano en `.env` ni en `docker-compose.yml`. Con `install.sh` el pue
 | `[actualizaciones] rama` | Rama de la que se lee `version.py` (y el CHANGELOG para "Que trae"). Debe ser la misma que sigue el servidor con `git pull`. Por defecto `main` |
 | `[actualizaciones] cacheSegundos` | Cuanto se recuerda la respuesta de GitHub. La API sin token admite 60 consultas por hora; "Comprobar versiones" salta la cache |
 | `[actualizaciones] timeoutSegundos` | Timeout de la consulta a la API de GitHub |
+| `[estado] ipPublicaUrl` | De donde saca la cabecera la IP publica del servidor (formato `clave=valor` de `/cdn-cgi/trace`). Se recuerda `ipPublicaCacheSegundos` (600) |
+| `[estado] velocidadUrl` | Servicio de la prueba de velocidad (`/__down` y `/__up` de Cloudflare) |
+| `[estado] velocidadMbBajada` / `velocidadMbSubida` | MB que mueve como mucho cada fase de la prueba (25 y 10). En lineas muy rapidas, subirlos da cifras mas fieles a costa de mas datos |
+| `[estado] velocidadSegundosMax` | Tope de tiempo de cada fase (10 s): en lineas lentas corta antes de llegar a los MB |
+| `[estado] velocidadEsperaSegundos` | Espera minima entre dos pruebas (60 s); cualquiera que abra la web puede lanzarlas |
+| `[estado] timeoutSegundos` | Timeout de las peticiones de red de la IP publica y la prueba de velocidad |
 | `[actualizaciones] permitirAplicar` | Deja que el boton de Ajustes traiga la version nueva con `git pull`. En `false` ese boton desaparece, pero la actualizacion completa (vigilante) sigue disponible con sesion en Ajustes. En Docker siempre esta desactivado (`WEBTOOLS_PERMITIR_APLICAR=false`): el codigo va montado en solo lectura y se actualiza con la actualizacion completa |
 
 ### Gestion del contenedor
@@ -675,6 +765,19 @@ Las contribuciones son bienvenidas. Para proponer un cambio:
    | `ayuda` | Aclaracion bajo el campo. Si no se indica, se saca de la etiqueta cuando acaba en otro parentesis, como `(4-128)` |
    | `requerido` | Marca el campo como obligatorio y lo valida antes de enviar. Ya lo son por defecto los archivos y el campo unico de una herramienta |
    | `defecto` | Valor con el que aparece relleno el campo |
+
+   El `icono` de la herramienta es un dibujo de trazo SVG en una rejilla de 24x24. La app no lo
+   pinta directamente: muestra el archivo generado a partir de el en
+   `static/img/herramientas/<categoria>/<herramienta>.svg`, una baldosa con el mismo degradado
+   que las ilustraciones de categoria. Tras anadir o cambiar un icono, regeneralos (solo
+   biblioteca estandar; no reescribe los que no cambian):
+
+   ```bash
+   python tools/generar_iconos_herramientas.py
+   ```
+
+   Mientras no se genere, la herramienta usa `static/img/herramientas/_defecto.svg`, y el test
+   `tests/test_iconos_herramientas.py` falla para avisar de que el archivo no esta al dia.
 4. Acompana el cambio con tests en [tests/](tests/) y comprueba que `pytest` pasa en verde.
 5. Abre un Pull Request explicando que aporta el cambio.
 

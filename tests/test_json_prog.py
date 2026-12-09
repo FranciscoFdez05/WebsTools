@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from categories.json_prog import logic
@@ -101,3 +103,155 @@ def test_ofuscarJavascript_vacio():
 def test_ofuscarJavascript_tecnica_invalida():
     with pytest.raises(ValueError):
         logic.ofuscarJavascript("alert(1)", "inexistente")
+
+
+# --- Conversor de formatos -------------------------------------------------------------------
+
+def test_convertirFormato_yamlAJson():
+    resultado = logic.convertirFormato("a: 1\nb: [x, y]\nfecha: 2024-01-01", "yaml", "json")
+    assert json.loads(resultado["resultado"]) == {"a": 1, "b": ["x", "y"], "fecha": "2024-01-01"}
+
+
+def test_convertirFormato_jsonACsvConColumnasDispares():
+    resultado = logic.convertirFormato('[{"a": 1, "b": {"c": 2}}, {"a": 3, "z": 1}]', "json", "csv")
+    assert resultado["resultado"] == 'a,b,z\n1,"{""c"": 2}",\n3,,1\n'
+
+
+def test_convertirFormato_csvConPuntoYComa():
+    resultado = logic.convertirFormato("nombre;edad\nana;3\nluis;4", "csv", "json")
+    assert json.loads(resultado["resultado"]) == [{"nombre": "ana", "edad": "3"}, {"nombre": "luis", "edad": "4"}]
+
+
+def test_convertirFormato_tomlIdaYVuelta():
+    toml = 'titulo = "x"\n\n[servidor]\npuerto = 8080\n'
+    comoJson = logic.convertirFormato(toml, "toml", "json")["resultado"]
+    assert logic.convertirFormato(comoJson, "json", "toml")["resultado"] == toml
+
+
+def test_convertirFormato_clavesNoTextoDeYaml():
+    resultado = logic.convertirFormato("2024-01-01: x\n1: y", "yaml", "json")
+    assert json.loads(resultado["resultado"]) == {"2024-01-01": "x", "1": "y"}
+
+
+@pytest.mark.parametrize("texto, origen, destino", [
+    ('{"a": null}', "json", "toml"),
+    ("[1, 2]", "json", "toml"),
+    ("5", "json", "csv"),
+    ("{no json", "json", "yaml"),
+    ("a: [", "yaml", "json"),
+    ("a = ", "toml", "json"),
+    ("solo-cabecera", "csv", "json"),
+    ("a: 1", "xml", "json"),
+    ("", "json", "yaml"),
+])
+def test_convertirFormato_errores(texto, origen, destino):
+    with pytest.raises(ValueError):
+        logic.convertirFormato(texto, origen, destino)
+
+
+def test_convertirFormato_yamlNoEjecutaEtiquetasPython():
+    with pytest.raises(ValueError):
+        logic.convertirFormato("!!python/object/apply:os.system ['echo hola']", "yaml", "json")
+
+
+def test_convertirFormato_bombaDeAliasYaml():
+    lineas = ["a: &a [x, x]"]
+    anterior = "a"
+    for nivel in range(9):
+        lineas.append(f"b{nivel}: &b{nivel} [*{anterior}, *{anterior}]")
+        anterior = f"b{nivel}"
+    with pytest.raises(ValueError, match="alias"):
+        logic.convertirFormato("\n".join(lineas), "yaml", "json")
+
+
+def test_convertirFormato_pocosAliasSiSeAdmiten():
+    resultado = logic.convertirFormato("base: &b {x: 1}\ncopia: *b", "yaml", "json")
+    assert json.loads(resultado["resultado"]) == {"base": {"x": 1}, "copia": {"x": 1}}
+
+
+def test_convertirFormato_anidamientoProfundo():
+    with pytest.raises(ValueError):
+        logic.convertirFormato("[" * 100_000 + "]" * 100_000, "json", "yaml")
+
+
+# --- JSONPath --------------------------------------------------------------------------------
+
+DOCUMENTO_JSONPATH = json.dumps({
+    "tienda": {"libros": [{"t": "A", "p": 8}, {"t": "B", "p": 12}, {"t": "C"}], "bici": {"p": 19}},
+})
+
+
+@pytest.mark.parametrize("expresion, esperado", [
+    ("$.tienda.libros[*].t", ["A", "B", "C"]),
+    ("$..p", [8, 12, 19]),
+    ("$.tienda.libros[?(@.p < 10)].t", ["A"]),
+    ("$.tienda.libros[?(@.t == 'B')].p", [12]),
+    ("$.tienda.libros[?(@.p)].t", ["A", "B"]),
+    ("$.tienda.libros[-1].t", ["C"]),
+    ("$.tienda.libros[0:2].t", ["A", "B"]),
+    ("$.tienda.libros[0,2].t", ["A", "C"]),
+    ("$['tienda']['bici'].p", [19]),
+    ("$.no.existe", []),
+])
+def test_consultarJsonPath(expresion, esperado):
+    resultado = logic.consultarJsonPath(DOCUMENTO_JSONPATH, expresion)
+    assert [fila["valor"] for fila in resultado["resultados"]] == esperado
+
+
+def test_consultarJsonPath_devuelveLaRuta():
+    resultado = logic.consultarJsonPath(DOCUMENTO_JSONPATH, "$.tienda.libros[1].t")
+    assert resultado["resultados"] == [{"ruta": '$["tienda"]["libros"][1]["t"]', "valor": "B"}]
+
+
+@pytest.mark.parametrize("expresion", ["tienda", "$.", "$[", "$[?(@.p ~ 1)]", "$[1:2:3]", "$[x]", "$.a b"])
+def test_consultarJsonPath_expresionesInvalidas(expresion):
+    with pytest.raises(ValueError):
+        logic.consultarJsonPath(DOCUMENTO_JSONPATH, expresion)
+
+
+def test_consultarJsonPath_trunca():
+    documento = json.dumps(list(range(logic.MAX_RESULTADOS_JSONPATH + 5)))
+    resultado = logic.consultarJsonPath(documento, "$[*]")
+    assert resultado["truncado"] is True
+    assert len(resultado["resultados"]) == logic.MAX_RESULTADOS_JSONPATH
+
+
+# --- Diff de JSON ----------------------------------------------------------------------------
+
+def test_compararJson_detectaCadaTipo():
+    resultado = logic.compararJson('{"a": 1, "b": [1, 2], "c": true}', '{"b": [1], "c": 1, "a": 1.0, "d": 2}')
+    porRuta = {diferencia["ruta"]: diferencia for diferencia in resultado["diferencias"]}
+    assert porRuta["$.b[1]"]["tipo"] == "eliminado"
+    assert porRuta["$.d"]["tipo"] == "anadido"
+    assert porRuta["$.c"] == {"tipo": "modificado", "ruta": "$.c", "antes": True, "despues": 1}
+    # 1 y 1.0 son el mismo numero en JSON
+    assert "$.a" not in porRuta
+    assert (resultado["anadidos"], resultado["eliminados"], resultado["modificados"]) == (1, 1, 1)
+
+
+def test_compararJson_iguales():
+    assert logic.compararJson('{"a": 1, "b": 2}', '{"b":2,"a":1}')["iguales"] is True
+
+
+def test_compararJson_invalido():
+    with pytest.raises(ValueError, match="modificado"):
+        logic.compararJson("{}", "{no")
+
+
+# --- Formatear SQL ---------------------------------------------------------------------------
+
+def test_formatearSql():
+    resultado = logic.formatearSql("select a,b from t where x=1;update t set a=1")
+    assert resultado["sentencias"] == 2
+    assert resultado["resultado"].startswith("SELECT a,\n")
+    assert "\nFROM t\nWHERE x=1" in resultado["resultado"]
+
+
+def test_minificarSql():
+    assert logic.formatearSql("select a,\n   b from t -- comentario", "minificar")["resultado"] == "select a, b from t"
+
+
+@pytest.mark.parametrize("texto, modo", [("", "formatear"), ("select 1", "otro"), ("(" * 5000, "formatear")])
+def test_formatearSql_errores(texto, modo):
+    with pytest.raises(ValueError):
+        logic.formatearSql(texto, modo)

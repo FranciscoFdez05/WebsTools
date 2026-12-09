@@ -121,6 +121,17 @@ class Config:
     ramaGithub = _leerStr("actualizaciones", "rama", "main")
     actualizacionesCacheSegundos = _leerInt("actualizaciones", "cacheSegundos", 3600, 0)
     actualizacionesTimeoutSegundos = _leerInt("actualizaciones", "timeoutSegundos", 5, 1)
+    # metricas de la cabecera (ver estado_servidor.py): IP publica del servidor y prueba de
+    # velocidad de su conexion. Los topes de MB y segundos acotan lo que gasta cada prueba
+    estadoTimeoutSegundos = _leerInt("estado", "timeoutSegundos", 10, 1)
+    ipPublicaUrl = _leerStr("estado", "ipPublicaUrl", "https://www.cloudflare.com/cdn-cgi/trace")
+    ipPublicaCacheSegundos = _leerInt("estado", "ipPublicaCacheSegundos", 600, 0)
+    velocidadUrl = _leerStr("estado", "velocidadUrl", "https://speed.cloudflare.com")
+    velocidadMbBajada = _leerInt("estado", "velocidadMbBajada", 25, 1)
+    velocidadMbSubida = _leerInt("estado", "velocidadMbSubida", 10, 1)
+    velocidadSegundosMax = _leerInt("estado", "velocidadSegundosMax", 10, 1)
+    velocidadEsperaSegundos = _leerInt("estado", "velocidadEsperaSegundos", 60, 0)
+
     # WEBTOOLS_PERMITIR_APLICAR=false lo pone docker-compose: alli el codigo va en solo lectura
     permitirAplicarActualizacion = os.environ.get(
         "WEBTOOLS_PERMITIR_APLICAR", str(_leerBool("actualizaciones", "permitirAplicar", True))

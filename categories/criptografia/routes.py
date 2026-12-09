@@ -2,7 +2,9 @@ from flask import Blueprint, Response, jsonify, render_template
 
 from entrada import leerDatos
 
-from . import bip39, logic
+from categories.utilidades import logic as logicUtilidades
+
+from . import bip39, certificados, clasicos, claves, hashes, logic, poscuanticas
 
 criptografiaBp = Blueprint("criptografia", __name__, url_prefix="/criptografia")
 
@@ -173,6 +175,122 @@ TOOLS = {
             {"nombre": "tamanoClave", "tipo": "select", "etiqueta": "Tamano de clave (bits)", "opciones": list(logic.TAMANOS_RSA)},
         ],
     },
+    "decodificar-certificado": {
+        "nombre": "Decodificar Certificado / CSR",
+        "descripcion": "Muestra los campos de un certificado X.509 o de una CSR en formato PEM",
+        "detalle": "Lee uno o varios bloques PEM (un certificado, una cadena completa o una peticion de firma) y muestra sujeto, emisor, validez y dias restantes, nombres alternativos, tipo y tamano de clave, algoritmo de firma, usos y huellas SHA-256 y SHA-1. En una CSR comprueba ademas que su firma sea valida.",
+        "casosUso": [
+            "Ver cuando caduca un certificado antes de renovarlo",
+            "Comprobar que la CSR lleva los nombres correctos antes de enviarla a la CA",
+            "Revisar el orden y el contenido de un fullchain.pem",
+        ],
+        "icono": '<path d="M14 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H10"/><path d="M7 8h7M7 11h5M7 14h3"/><circle cx="16" cy="15" r="3.5"/><path d="M18.5 17.5L21 20"/>',
+        "campos": [{"nombre": "pem", "tipo": "textarea", "etiqueta": "Certificado o CSR en PEM", "placeholder": "-----BEGIN CERTIFICATE-----"}],
+    },
+    "totp": {
+        "nombre": "TOTP (2FA)",
+        "descripcion": "Genera secretos TOTP, calcula el codigo actual, lo verifica o crea su QR",
+        "detalle": "Implementa el segundo factor TOTP (RFC 6238) que usan Google Authenticator, Aegis o 1Password: genera un secreto con su URI otpauth://, calcula el codigo vigente y los segundos que le quedan, verifica un codigo con tolerancia de un periodo y genera el QR para darlo de alta en la app.",
+        "casosUso": [
+            "Anadir 2FA a una aplicacion propia y probarlo",
+            "Recuperar el codigo de una cuenta si tienes el secreto de respaldo",
+            "Comprobar si un fallo de 2FA se debe al desfase del reloj",
+        ],
+        "icono": '<rect x="6" y="2.5" width="12" height="19" rx="2"/><path d="M10 18.5h4"/><path d="M8.5 9h1.5M11.25 9h1.5M14 9h1.5M8.5 12.5h1.5M11.25 12.5h1.5M14 12.5h1.5"/>',
+        "campos": [
+            {"nombre": "accion", "tipo": "select", "etiqueta": "Accion", "opciones": list(claves.ACCIONES_TOTP)},
+            {"nombre": "secreto", "tipo": "text", "etiqueta": "Secreto Base32 (vacio al generar)"},
+            {"nombre": "codigo", "tipo": "text", "etiqueta": "Codigo (solo para verificar)"},
+            {"nombre": "cuenta", "tipo": "text", "etiqueta": "Cuenta (ej. usuario@ejemplo.com)"},
+            {"nombre": "emisor", "tipo": "text", "etiqueta": "Emisor (ej. MiServicio)"},
+            {"nombre": "digitos", "tipo": "select", "etiqueta": "Digitos", "opciones": list(claves.DIGITOS_TOTP)},
+            {"nombre": "algoritmo", "tipo": "select", "etiqueta": "Algoritmo", "opciones": list(claves.ALGORITMOS_TOTP)},
+        ],
+    },
+    "identificar-hash": {
+        "nombre": "Identificar Tipo de Hash",
+        "descripcion": "Propone el algoritmo de un hash con su modo de hashcat y su formato de John",
+        "detalle": "Reconoce por su forma mas de 30 tipos de hash (MD5, NTLM, SHA, bcrypt, Argon2, SHA-512 crypt de /etc/shadow, phpass, MySQL, LDAP, Django...) y da para cada candidato el modo de hashcat y el formato de John the Ripper. Admite varios a la vez y lineas usuario:hash.",
+        "casosUso": [
+            "Saber que modo de hashcat usar en una auditoria de contrasenas",
+            "Identificar los hashes de un volcado en un reto CTF",
+            "Comprobar con que algoritmo guarda las contrasenas una aplicacion",
+        ],
+        "icono": '<path d="M9 4l-1.5 16M15.5 4L14 20M4.5 9h15M4 15h15"/><circle cx="19" cy="19" r="2.5"/>',
+        "campos": [{"nombre": "hashes", "tipo": "textarea", "etiqueta": "Hashes, uno por linea"}],
+    },
+    "hash-contrasena": {
+        "nombre": "Hash de Contrasena (Argon2 / bcrypt)",
+        "descripcion": "Genera el hash Argon2id o bcrypt de una contrasena, o comprueba si coincide con un hash",
+        "detalle": "Calcula el hash de una contrasena con Argon2id (el recomendado hoy) o bcrypt, con sal aleatoria, listo para guardarlo en una base de datos; o verifica una contrasena contra un hash existente de cualquiera de los dos. La contrasena no se guarda ni se registra.",
+        "casosUso": [
+            "Crear a mano el usuario administrador de una aplicacion",
+            "Comprobar si la contrasena de una cuenta es la que crees",
+            "Probar la integracion del hash de contrasenas de tu codigo",
+        ],
+        "icono": '<rect x="4" y="10" width="11" height="9" rx="1.5"/><path d="M6.5 10V7.5a3 3 0 0 1 6 0V10"/><path d="M17 8h4M17 12h4M17 16h4"/>',
+        "campos": [
+            {"nombre": "accion", "tipo": "select", "etiqueta": "Accion", "opciones": list(hashes.ACCIONES_CONTRASENA)},
+            {"nombre": "contrasena", "tipo": "password", "etiqueta": "Contrasena", "requerido": True},
+            {"nombre": "algoritmo", "tipo": "select", "etiqueta": "Algoritmo (al generar)", "opciones": list(hashes.ALGORITMOS_CONTRASENA)},
+            {"nombre": "hash", "tipo": "text", "etiqueta": "Hash (solo para verificar)"},
+        ],
+    },
+    "clave-ssh": {
+        "nombre": "Claves SSH",
+        "descripcion": "Genera un par de claves SSH Ed25519 o RSA, o calcula la huella de una clave publica",
+        "detalle": "Genera un par de claves en formato OpenSSH (Ed25519, o RSA 4096 para sistemas antiguos), opcionalmente protegido con frase de paso, con sus huellas SHA256 y MD5 como las muestra ssh-keygen. Tambien calcula tipo, tamano y huella de una clave publica de authorized_keys.",
+        "casosUso": [
+            "Crear una clave para un despliegue o un equipo sin ssh-keygen",
+            "Comprobar la huella que muestra el servidor al conectar",
+            "Identificar que clave de authorized_keys es cada una",
+        ],
+        "icono": '<circle cx="7.5" cy="12" r="3.5"/><path d="M11 12h10M17 12v3M20 12v2"/><path d="M3 5h4M3 19h4"/>',
+        "campos": [
+            {"nombre": "accion", "tipo": "select", "etiqueta": "Accion", "opciones": list(claves.ACCIONES_SSH)},
+            {"nombre": "tipo", "tipo": "select", "etiqueta": "Tipo de clave", "opciones": list(claves.TIPOS_CLAVE_SSH)},
+            {"nombre": "comentario", "tipo": "text", "etiqueta": "Comentario (ej. usuario@equipo)"},
+            {"nombre": "frase", "tipo": "password", "etiqueta": "Frase de paso (recomendada)"},
+            {"nombre": "clavePublica", "tipo": "textarea", "etiqueta": "Clave publica (solo para huella)"},
+        ],
+    },
+    "claves-poscuanticas": {
+        "nombre": "Claves Poscuanticas (ML-KEM / ML-DSA)",
+        "descripcion": "Genera claves ML-KEM y ML-DSA, encapsula y desencapsula secretos, y firma o verifica mensajes",
+        "detalle": "Criptografia resistente a ordenadores cuanticos estandarizada por el NIST en 2024. ML-KEM (FIPS 203, antes Kyber) sustituye al intercambio de claves RSA o ECDH: con la clave publica del destinatario se encapsula un secreto de 32 bytes que solo su clave privada recupera. ML-DSA (FIPS 204, antes Dilithium) sustituye a las firmas RSA o ECDSA. Las claves salen en PEM compatible con OpenSSL 3.5, con frase de paso opcional. Al usar una clave, el algoritmo se deduce de ella.",
+        "casosUso": [
+            "Probar un intercambio de claves poscuantico antes de llevarlo a una aplicacion",
+            "Crear claves ML-KEM o ML-DSA para OpenSSL 3.5 o un laboratorio de migracion PQC",
+            "Firmar un mensaje y verificarlo con la clave publica del firmante",
+        ],
+        "icono": '<circle cx="12" cy="12" r="1.6"/><ellipse cx="12" cy="12" rx="9" ry="3.6"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(120 12 12)"/>',
+        "campos": [
+            {"nombre": "accion", "tipo": "select", "etiqueta": "Accion", "opciones": list(poscuanticas.ACCIONES_POSCUANTICAS)},
+            {"nombre": "algoritmo", "tipo": "select", "etiqueta": "Algoritmo (al generar)", "opciones": list(poscuanticas.ALGORITMOS_POSCUANTICOS)},
+            {"nombre": "frase", "tipo": "password", "etiqueta": "Frase de paso de la clave privada (opcional)"},
+            {"nombre": "clave", "tipo": "textarea", "etiqueta": "Clave PEM: publica para encapsular y verificar, privada para desencapsular y firmar"},
+            {"nombre": "mensaje", "tipo": "textarea", "etiqueta": "Mensaje (firmar y verificar)"},
+            {"nombre": "contexto", "tipo": "text", "etiqueta": "Contexto ML-DSA (opcional, hasta 255 bytes)"},
+            {"nombre": "datosBase64", "tipo": "textarea", "etiqueta": "Texto cifrado (desencapsular) o firma (verificar) en Base64"},
+        ],
+    },
+    "cifrados-clasicos": {
+        "nombre": "Cifrados Clasicos (CTF)",
+        "descripcion": "Cesar, ROT13, ROT47, Atbash, Vigenere y XOR, con fuerza bruta para Cesar y XOR",
+        "detalle": "Cifra y descifra con los cifrados clasicos habituales en retos CTF. La fuerza bruta prueba los 25 desplazamientos de Cesar o las 255 claves de XOR de un byte y ordena los resultados por su parecido a un texto en castellano o ingles. XOR trabaja en hexadecimal.",
+        "casosUso": [
+            "Resolver retos de criptografia en un CTF",
+            "Desofuscar cadenas de malware cifradas con XOR de un byte",
+            "Ensenar por que los cifrados clasicos no son seguros",
+        ],
+        "icono": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/>',
+        "campos": [
+            {"nombre": "texto", "tipo": "textarea", "etiqueta": "Texto", "requerido": True},
+            {"nombre": "algoritmo", "tipo": "select", "etiqueta": "Algoritmo", "opciones": list(clasicos.ALGORITMOS_CLASICOS)},
+            {"nombre": "accion", "tipo": "select", "etiqueta": "Accion", "opciones": list(clasicos.ACCIONES_CLASICAS)},
+            {"nombre": "clave", "tipo": "text", "etiqueta": "Clave (desplazamiento, palabra o hex como 0x41)"},
+        ],
+    },
 }
 
 
@@ -315,5 +433,89 @@ def apiGenerarCertificado():
     datos = leerDatos()
     try:
         return jsonify(logic.generarCertificadoAutofirmado(datos.get("nombreComun", ""), datos.get("diasValidez", 365), datos.get("tamanoClave", 2048)))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@criptografiaBp.route("/api/decodificar-certificado", methods=["POST"])
+def apiDecodificarCertificado():
+    datos = leerDatos()
+    try:
+        return jsonify(certificados.decodificarPem(datos.get("pem", "")))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@criptografiaBp.route("/api/totp", methods=["POST"])
+def apiTotp():
+    datos = leerDatos()
+    accion = datos.get("accion", "generar")
+    parametros = {
+        "cuenta": datos.get("cuenta", ""), "emisor": datos.get("emisor", ""),
+        "digitos": datos.get("digitos", 6), "algoritmo": datos.get("algoritmo", "SHA1"),
+    }
+    try:
+        if accion == "qr":
+            uri = claves.uriTotpParaQr(datos.get("secreto", ""), periodo=datos.get("periodo", claves.PERIODO_TOTP_POR_DEFECTO), **parametros)
+            return Response(logicUtilidades.generarQr(uri), mimetype="image/png", headers={"Content-Disposition": 'attachment; filename="totp-qr.png"'})
+        return jsonify(claves.gestionarTotp(
+            accion, datos.get("secreto", ""), datos.get("codigo", ""),
+            periodo=datos.get("periodo", claves.PERIODO_TOTP_POR_DEFECTO), **parametros,
+        ))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@criptografiaBp.route("/api/identificar-hash", methods=["POST"])
+def apiIdentificarHash():
+    datos = leerDatos()
+    try:
+        return jsonify(hashes.identificarHashes(datos.get("hashes", "")))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@criptografiaBp.route("/api/hash-contrasena", methods=["POST"])
+def apiHashContrasena():
+    datos = leerDatos()
+    try:
+        return jsonify(hashes.gestionarHashContrasena(
+            datos.get("accion", "generar"), datos.get("contrasena", ""), datos.get("algoritmo", "argon2id"), datos.get("hash", ""),
+        ))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@criptografiaBp.route("/api/clave-ssh", methods=["POST"])
+def apiClaveSsh():
+    datos = leerDatos()
+    try:
+        return jsonify(claves.gestionarClaveSsh(
+            datos.get("accion", "generar"), datos.get("tipo", "ed25519"), datos.get("comentario", ""),
+            datos.get("frase", ""), datos.get("clavePublica", ""),
+        ))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@criptografiaBp.route("/api/claves-poscuanticas", methods=["POST"])
+def apiClavesPoscuanticas() -> Response | tuple[Response, int]:
+    """Genera o usa claves ML-KEM y ML-DSA; sin cache porque la respuesta lleva claves y secretos."""
+    datos = leerDatos()
+    try:
+        return _respuestaSinCache(poscuanticas.gestionarClavesPoscuanticas(
+            datos.get("accion", "generar"), datos.get("algoritmo", "ML-KEM-768"), datos.get("frase", ""),
+            datos.get("clave", ""), datos.get("mensaje", ""), datos.get("contexto", ""), datos.get("datosBase64", ""),
+        ))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+@criptografiaBp.route("/api/cifrados-clasicos", methods=["POST"])
+def apiCifradosClasicos():
+    datos = leerDatos()
+    try:
+        return jsonify(clasicos.aplicarCifradoClasico(
+            datos.get("texto", ""), datos.get("algoritmo", "cesar"), datos.get("accion", "cifrar"), datos.get("clave", ""),
+        ))
     except ValueError as error:
         return jsonify({"error": str(error)}), 400

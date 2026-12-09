@@ -7,6 +7,8 @@
 
 const LIMITE_TEXTO_EN_LINEA = 90;
 const MAX_FILAS_TABLA = 250;
+// por debajo de este numero de filas un filtro estorba mas de lo que ayuda
+const MIN_FILAS_FILTRO = 8;
 
 // siglas que quedan feas al capitalizarlas como una palabra normal
 const SIGLAS = {
@@ -132,11 +134,39 @@ document.addEventListener("DOMContentLoaded", () => {
     const TIEMPO_MAXIMO_PETICION_MS = 170 * 1000;
     let peticionEnCurso = null;
 
+    let cronometro = null;
+
     // mientras se ejecuta, el boton de enviar pasa a ser "Cancelar" en vez de quedar deshabilitado
     function bloquear(activo) {
         botonLimpiar.disabled = activo;
         botonEnviar.textContent = activo ? "Cancelar" : "Ejecutar";
+        botonEnviar.classList.toggle("botonAccion--cancelar", activo);
         panel.classList.toggle("panelResultado--cargando", activo);
+        panel.setAttribute("aria-busy", String(activo));
+    }
+
+    // las herramientas lentas (escaneos, descargas, whois) tardan segundos: ver el tiempo
+    // corriendo distingue "sigue trabajando" de "se ha colgado"
+    function iniciarCronometro(inicio) {
+        detenerCronometro();
+        cronometro = setInterval(() => {
+            const segundos = Math.floor((performance.now() - inicio) / 1000);
+            marcarEstado(`Ejecutando... ${segundos} s (Esc para cancelar)`, "cargando");
+        }, 1000);
+    }
+
+    function detenerCronometro() {
+        clearInterval(cronometro);
+        cronometro = null;
+    }
+
+    // con el formulario y el resultado apilados (movil), el resultado queda fuera de la vista
+    function llevarAlResultado() {
+        const rectangulo = panel.getBoundingClientRect();
+        const apilado = rectangulo.top >= formulario.getBoundingClientRect().bottom;
+        if (apilado && rectangulo.top > window.innerHeight * 0.6) {
+            panel.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
     }
 
     formulario.addEventListener("submit", async (evento) => {
@@ -155,6 +185,7 @@ document.addEventListener("DOMContentLoaded", () => {
         bloquear(true);
         marcarEstado("Ejecutando...", "cargando");
         const inicio = performance.now();
+        iniciarCronometro(inicio);
 
         try {
             const respuesta = await fetch(formulario.dataset.apiUrl, {
@@ -178,8 +209,10 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         } finally {
             clearTimeout(temporizador);
+            detenerCronometro();
             peticionEnCurso = null;
             bloquear(false);
+            llevarAlResultado();
         }
     });
 
@@ -197,16 +230,17 @@ document.addEventListener("DOMContentLoaded", () => {
                 // el servidor si respondio: no es un fallo de conexion sino un cuerpo truncado o roto
                 mostrarAcciones(false);
                 pintar(crearAviso("Respuesta no valida del servidor", `Estado ${respuesta.status}: el cuerpo no es un JSON valido.`));
-                marcarEstado(`Error ${respuesta.status} - ${duracion} ms`, "error");
+                marcarEstado(`Error ${respuesta.status} - ${formatearDuracion(duracion)}`, "error");
                 return;
             }
             guardarRespuesta(datos);
             if (respuesta.ok) {
                 dibujarCuerpo();
-                marcarEstado(`OK - ${duracion} ms`, "ok");
+                const tamano = formatearTamano(new Blob([ultimaRespuesta.texto]).size);
+                marcarEstado(`OK - ${formatearDuracion(duracion)} - ${tamano}`, "ok");
             } else {
                 pintar(crearAviso(tituloDeEstado(respuesta.status), datos.error || mensajeDeEstado(respuesta.status)));
-                marcarEstado(`Error ${respuesta.status} - ${duracion} ms`, "error");
+                marcarEstado(`Error ${respuesta.status} - ${formatearDuracion(duracion)}`, "error");
             }
             return;
         }
@@ -215,7 +249,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!respuesta.ok) {
             mostrarAcciones(false);
             pintar(crearAviso(tituloDeEstado(respuesta.status), mensajeDeEstado(respuesta.status)));
-            marcarEstado(`Error ${respuesta.status} - ${duracion} ms`, "error");
+            marcarEstado(`Error ${respuesta.status} - ${formatearDuracion(duracion)}`, "error");
             return;
         }
 
@@ -256,7 +290,7 @@ document.addEventListener("DOMContentLoaded", () => {
         tarjeta.appendChild(enlace);
 
         pintar(tarjeta);
-        marcarEstado(`Archivo listo - ${duracion} ms`, "ok");
+        marcarEstado(`Archivo listo - ${formatearDuracion(duracion)}`, "ok");
     }
 
     // --- pintado del resultado -------------------------------------------
@@ -316,6 +350,7 @@ document.addEventListener("DOMContentLoaded", () => {
         formulario.querySelectorAll(".archivoElegido").forEach((etiqueta) => {
             etiqueta.textContent = "";
         });
+        formulario.querySelectorAll("textarea").forEach(actualizarContador);
         reiniciarPanel();
         const primero = formulario.querySelector("input, textarea, select");
         if (primero) {
@@ -334,9 +369,38 @@ document.addEventListener("DOMContentLoaded", () => {
         setTimeout(() => objetivo.classList.remove("valorCopiado"), 900);
     });
 
+    function actualizarContador(area) {
+        const contador = formulario.querySelector(`[data-contador-de="${area.name}"]`);
+        if (!contador) {
+            return;
+        }
+        const texto = area.value;
+        const lineas = texto === "" ? 0 : texto.split("\n").length;
+        contador.textContent = texto === ""
+            ? ""
+            : `${texto.length.toLocaleString("es-ES")} caracteres - ${lineas.toLocaleString("es-ES")} ${lineas === 1 ? "linea" : "lineas"}`;
+    }
+
     formulario.addEventListener("input", (evento) => {
         if (evento.target.dataset.requerido) {
             marcarErrorCampo(evento.target, "");
+        }
+        if (evento.target.tagName === "TEXTAREA") {
+            actualizarContador(evento.target);
+        }
+    });
+    formulario.querySelectorAll("textarea").forEach(actualizarContador);
+
+    // en Mac el atajo es Cmd y no Ctrl: el aviso debe decir la tecla que funciona
+    const teclaModificadora = document.getElementById("teclaModificadora");
+    if (teclaModificadora && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) {
+        teclaModificadora.textContent = "Cmd";
+    }
+
+    // Esc cancela desde cualquier punto de la pagina, no solo con el foco en el formulario
+    document.addEventListener("keydown", (evento) => {
+        if (evento.key === "Escape" && peticionEnCurso) {
+            peticionEnCurso.abort("cancelada");
         }
     });
 
@@ -508,6 +572,7 @@ function crearTabla(filas) {
     });
 
     const contenedor = crearElemento("div", "contenedorTabla");
+    contenedor.appendChild(crearBarraTabla(tabla, filas, columnas));
     contenedor.appendChild(tabla);
     if (filas.length > MAX_FILAS_TABLA) {
         contenedor.appendChild(crearElemento(
@@ -517,6 +582,59 @@ function crearTabla(filas) {
         ));
     }
     return contenedor;
+}
+
+// recuento, filtro de filas y copia en CSV: el CSV lleva todas las filas, tambien las que no
+// se pintan por MAX_FILAS_TABLA, para pegarlo tal cual en una hoja de calculo
+function crearBarraTabla(tabla, filas, columnas) {
+    const barra = crearElemento("div", "barraTabla");
+    const recuento = crearElemento("span", "recuentoTabla", `${filas.length} ${filas.length === 1 ? "fila" : "filas"}`);
+    barra.appendChild(recuento);
+
+    if (filas.length >= MIN_FILAS_FILTRO) {
+        const filtro = crearElemento("input", "filtroTabla");
+        filtro.type = "search";
+        filtro.placeholder = "Filtrar filas...";
+        filtro.setAttribute("aria-label", "Filtrar las filas de la tabla");
+        filtro.autocomplete = "off";
+        filtro.spellcheck = false;
+        filtro.addEventListener("input", () => {
+            const termino = filtro.value.trim().toLowerCase();
+            const filasHtml = Array.from(tabla.tBodies[0].rows);
+            let visibles = 0;
+            filasHtml.forEach((fila) => {
+                const coincide = termino === "" || fila.textContent.toLowerCase().includes(termino);
+                fila.hidden = !coincide;
+                visibles += coincide ? 1 : 0;
+            });
+            recuento.textContent = termino === ""
+                ? `${filas.length} ${filas.length === 1 ? "fila" : "filas"}`
+                : `${visibles} de ${filasHtml.length} filas`;
+        });
+        barra.appendChild(filtro);
+    }
+
+    const botonCsv = crearElemento("button", "botonSecundario botonSecundario--pequeno", "Copiar CSV");
+    botonCsv.type = "button";
+    botonCsv.addEventListener("click", async () => {
+        const copiado = await copiarTexto(tablaACsv(filas, columnas));
+        confirmarEnBoton(botonCsv, copiado ? "Copiado" : "No se pudo copiar", "Copiar CSV");
+    });
+    barra.appendChild(botonCsv);
+    return barra;
+}
+
+function tablaACsv(filas, columnas) {
+    const escapar = (valor) => {
+        if (valor === null || valor === undefined) {
+            return "";
+        }
+        const texto = typeof valor === "object" ? JSON.stringify(valor) : String(valor);
+        return /[",\n\r]/.test(texto) ? `"${texto.replace(/"/g, '""')}"` : texto;
+    };
+    const lineas = [columnas.map(escapar).join(",")];
+    filas.forEach((fila) => lineas.push(columnas.map((columna) => escapar(fila[columna])).join(",")));
+    return lineas.join("\r\n");
 }
 
 function crearListaDatos(objeto) {
@@ -568,6 +686,13 @@ function formatearTamano(bytes) {
         return `${(bytes / 1024).toFixed(1)} KB`;
     }
     return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function formatearDuracion(milisegundos) {
+    if (milisegundos < 1000) {
+        return `${milisegundos} ms`;
+    }
+    return `${(milisegundos / 1000).toFixed(milisegundos < 10000 ? 2 : 1)} s`;
 }
 
 function marcaDeTiempo() {

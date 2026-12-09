@@ -46,6 +46,7 @@
     {{ tarjetaHerramienta(herramienta,
                           url_for(herramienta.blueprint ~ '.herramienta', toolSlug=herramienta.slug),
                           herramienta.nombre ~ ' ' ~ herramienta.descripcion ~ ' ' ~ herramienta.detalle ~ ' ' ~ herramienta.categoriaNombre ~ ' ' ~ herramienta.slug,
+                          urlIconoHerramienta(herramienta.categoriaSlug, herramienta.slug),
                           etiqueta=herramienta.categoriaNombre) }}
     {% endfor %}
 </div>

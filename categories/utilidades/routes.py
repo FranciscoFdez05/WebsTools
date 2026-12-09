@@ -2,7 +2,7 @@ from flask import Blueprint, Response, jsonify, redirect, render_template, reque
 
 from entrada import leerDatos
 
-from . import logic
+from . import logic, sysadmin
 
 utilidadesBp = Blueprint("utilidades", __name__, url_prefix="/utilidades")
 
@@ -166,6 +166,79 @@ TOOLS = {
             {"nombre": "metodo", "tipo": "select", "etiqueta": "Metodo HTTP", "opciones": list(logic.METODOS_PROBADOR_API)},
         ],
     },
+    "cron": {
+        "nombre": "Explicador de Cron",
+        "descripcion": "Explica una linea de cron y calcula sus proximas ejecuciones",
+        "detalle": "Interpreta los cinco campos de cron (o macros como @daily) con rangos, pasos, listas y nombres de mes o dia, los explica en castellano y calcula las proximas ejecuciones con la hora del servidor. Si la linea trae el comando, lo separa.",
+        "casosUso": [
+            "Comprobar que una tarea programada se ejecuta cuando crees",
+            "Entender el crontab heredado de otro administrador",
+            "Detectar expresiones que nunca se ejecutan",
+        ],
+        "icono": '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M4 4.5L7 2M20 4.5L17 2"/>',
+        "campos": [
+            {"nombre": "expresion", "tipo": "text", "etiqueta": "Linea de cron (ej. */15 9-17 * * mon-fri)", "requerido": True},
+            {"nombre": "cantidad", "tipo": "number", "etiqueta": "Proximas ejecuciones (1-50)", "defecto": "10"},
+        ],
+    },
+    "chmod": {
+        "nombre": "Calculadora chmod",
+        "descripcion": "Traduce permisos de Unix entre octal (755) y simbolico (rwxr-xr-x)",
+        "detalle": "Convierte permisos de octal a simbolico y al reves, incluidos setuid, setgid y sticky bit, y da el comando chmod equivalente en ambas notaciones con el desglose por propietario, grupo y otros.",
+        "casosUso": [
+            "Saber que numero poner en chmod para unos permisos concretos",
+            "Interpretar la salida de ls -l",
+            "Revisar permisos peligrosos como 777 o setuid",
+        ],
+        "icono": '<rect x="5" y="10" width="14" height="10" rx="1.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M9 15h1M11.5 15h1M14 15h1"/>',
+        "campos": [{"nombre": "permisos", "tipo": "text", "etiqueta": "Permisos (ej. 755 o rwxr-xr-x)"}],
+    },
+    "docker-run-compose": {
+        "nombre": "docker run a Compose",
+        "descripcion": "Convierte un comando docker run en un servicio de docker-compose",
+        "detalle": "Traduce las opciones habituales de docker run (puertos, volumenes, variables, red, reinicio, limites, capacidades, healthcheck...) a un docker-compose.yml. Las opciones sin equivalente directo se listan aparte para revisarlas a mano.",
+        "casosUso": [
+            "Pasar a compose un contenedor que arrancaste a mano",
+            "Convertir las instrucciones de docker run de un README",
+            "Documentar un contenedor existente como codigo",
+        ],
+        "icono": '<rect x="3" y="9" width="4" height="4"/><rect x="7.5" y="9" width="4" height="4"/><rect x="7.5" y="4.5" width="4" height="4"/><path d="M2 14h15c1.5 0 3-1 4-3"/><path d="M14 18h7M18 15.5l3 2.5-3 2.5"/>',
+        "campos": [
+            {"nombre": "comando", "tipo": "textarea", "etiqueta": "Comando docker run", "placeholder": "docker run -d --name web -p 8080:80 nginx", "requerido": True},
+            {"nombre": "servicio", "tipo": "text", "etiqueta": "Nombre del servicio (vacio = el de --name o la imagen)"},
+        ],
+    },
+    "htpasswd": {
+        "nombre": "Generador de .htpasswd",
+        "descripcion": "Crea una linea usuario:hash bcrypt para la autenticacion basica de Apache, nginx o Caddy",
+        "detalle": "Genera la entrada de .htpasswd con hash bcrypt (el unico formato seguro que aceptan a la vez Apache, nginx y Caddy) y muestra como configurarlo en cada servidor. La contrasena no se guarda ni se registra.",
+        "casosUso": [
+            "Proteger con contrasena un panel o un directorio web",
+            "Anadir un usuario sin tener instalado apache2-utils",
+            "Configurar basic_auth en Caddy",
+        ],
+        "icono": '<path d="M4 6h16v12H4z"/><path d="M7 10.5h4M7 13.5h2.5"/><circle cx="15.5" cy="12" r="2"/><path d="M15.5 14v2"/>',
+        "campos": [
+            {"nombre": "usuario", "tipo": "text", "etiqueta": "Usuario", "requerido": True},
+            {"nombre": "contrasena", "tipo": "password", "etiqueta": "Contrasena", "requerido": True},
+            {"nombre": "coste", "tipo": "number", "etiqueta": "Coste bcrypt (4-14)", "defecto": "10"},
+        ],
+    },
+    "analizar-auth-log": {
+        "nombre": "Analizador de auth.log",
+        "descripcion": "Resume los intentos de acceso SSH y el uso de sudo de un auth.log",
+        "detalle": "Cuenta los fallos de SSH por IP y por usuario, lista los accesos correctos y los comandos de sudo, y destaca las IPs que fallaron varias veces y despues consiguieron entrar (posible fuerza bruta con exito). Admite /var/log/auth.log y la salida de journalctl de sshd.",
+        "casosUso": [
+            "Ver quien esta intentando entrar por fuerza bruta en tu servidor",
+            "Comprobar si algun ataque llego a tener exito",
+            "Elegir que IPs bloquear o ajustar fail2ban",
+        ],
+        "icono": '<path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4"/><path d="M8 11h8M8 14h5M8 17h3"/><path d="M15 15.5l3 3M18 15.5l-3 3"/>',
+        "campos": [
+            {"nombre": "archivo", "tipo": "file", "etiqueta": "auth.log", "requerido": False},
+            {"nombre": "texto", "tipo": "textarea", "etiqueta": "O pega aqui las lineas del log"},
+        ],
+    },
 }
 
 
@@ -291,5 +364,54 @@ def apiProbadorApi():
             datos.get("ubicacionClave", logic.UBICACIONES_CLAVE_API[0]),
             datos.get("metodo", "GET"),
         ))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@utilidadesBp.route("/api/cron", methods=["POST"])
+def apiCron():
+    datos = leerDatos()
+    try:
+        return jsonify(sysadmin.analizarCron(datos.get("expresion", ""), datos.get("cantidad", sysadmin.EJECUCIONES_CRON_POR_DEFECTO)))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@utilidadesBp.route("/api/chmod", methods=["POST"])
+def apiChmod():
+    datos = leerDatos()
+    try:
+        return jsonify(sysadmin.convertirPermisos(datos.get("permisos", "")))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@utilidadesBp.route("/api/docker-run-compose", methods=["POST"])
+def apiDockerRunCompose():
+    datos = leerDatos()
+    try:
+        return jsonify(sysadmin.dockerRunACompose(datos.get("comando", ""), datos.get("servicio", "")))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@utilidadesBp.route("/api/htpasswd", methods=["POST"])
+def apiHtpasswd():
+    datos = leerDatos()
+    try:
+        return jsonify(sysadmin.generarHtpasswd(datos.get("usuario", ""), datos.get("contrasena", ""), datos.get("coste", "")))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@utilidadesBp.route("/api/analizar-auth-log", methods=["POST"])
+def apiAnalizarAuthLog():
+    archivo = request.files.get("archivo")
+    if archivo is not None and archivo.filename:
+        texto = archivo.read().decode("utf-8", errors="replace")
+    else:
+        texto = leerDatos().get("texto", "")
+    try:
+        return jsonify(sysadmin.analizarAuthLog(texto))
     except ValueError as error:
         return jsonify({"error": str(error)}), 400

@@ -6,6 +6,76 @@ Todos los cambios reseñables de WebsTools. El formato sigue
 
 ## [Unreleased]
 
+### Cambiado
+
+- **Iconos de herramienta como imagenes SVG**: cada herramienta tiene ahora su icono en
+  `static/img/herramientas/<categoria>/<herramienta>.svg`, una baldosa con el mismo degradado
+  azul-violeta que las ilustraciones de categoria en lugar del trazo fino sobre fondo
+  translucido. Se generan con `tools/generar_iconos_herramientas.py` a partir del `icono` de
+  cada `TOOLS`; las herramientas sin archivo generado usan `_defecto.svg`.
+
+## [2.0.0] - 2026-12-09
+
+Estado del servidor y prueba de velocidad en la cabecera, 37 herramientas nuevas (de 79 a 116)
+y pagina de herramienta renovada.
+
+**Al actualizar desde la 1.8.x:**
+
+- Hay dependencias nuevas de Python y de sistema (`iputils-ping` y `traceroute`). En Docker,
+  usa la actualizacion completa, que reconstruye la imagen; con `install.sh`, vuelve a
+  ejecutarlo o instala esos dos paquetes con `apt`. Un `git pull` solo no basta.
+- Ping y Traceroute hacia IPs internas y el Barrido de la LAN piden la sesion de Ajustes; sin
+  ella responden `403`.
+
+### Anadido
+
+- **Estado del servidor en la cabecera**: CPU, RAM y disco del servidor, tiempo encendido,
+  IP publica real del servidor (antes la pastilla mostraba la IP del cliente, que pasa al
+  tooltip) y latencia del navegador hasta WebTools. El punto de la IP se pone rojo si la app
+  deja de responder o el equipo pierde la red.
+- **Prueba de velocidad**: boton en la cabecera que mide bajada, subida, ping y jitter de la
+  conexion del servidor contra `speed.cloudflare.com`. Una prueba a la vez, como mucho una por
+  minuto, y el ultimo resultado se guarda en `data/estado/velocidad.json`. Se configura en la
+  seccion `[estado]` de `config.ini`.
+- **37 herramientas nuevas** (de 79 a 116):
+  - *Analisis de Archivos*: Inspeccionar ZIP / TAR, Analizar PDF Sospechoso, Visor
+    Hexadecimal, Analizar Ejecutable (PE / ELF) y Analizar Macros de Office.
+  - *Criptografia*: Decodificar Certificado / CSR, TOTP (2FA), Identificar Tipo de Hash, Hash
+    de Contrasena (Argon2 / bcrypt), Claves SSH, Claves Poscuanticas (ML-KEM / ML-DSA) y
+    Cifrados Clasicos (CTF).
+  - *OSINT*: Analizar Cabeceras de Correo, Certificado TLS de un Host, Contrasena Filtrada
+    (Pwned Passwords), Listas Negras (DNSBL), Detector de Typosquatting y Politicas de
+    Seguridad del Dominio.
+  - *Redes*: Wake-on-LAN, Fabricante por MAC (base OUI del IEEE embebida y regenerable con
+    `tools/generar_oui.py`), Calculadora VLSM, Agregar CIDRs, IP en Lista de Rangos, Ping,
+    Traceroute y Barrido de la LAN.
+  - *Texto*: Extractor de IoCs y Probador de Regex.
+  - *Utilidades*: Explicador de Cron, Calculadora chmod, docker run a Compose, Generador de
+    .htpasswd y Analizador de auth.log.
+  - *JSON y Programacion*: Conversor JSON / YAML / TOML / CSV, Consulta JSONPath, Diff de JSON
+    y Formatear SQL.
+- **Sondeo de la red interna con sesion de Ajustes**: Ping y Traceroute hacia IPs internas y el
+  Barrido de la LAN solo funcionan con la sesion de Ajustes iniciada; sin ella responden `403`.
+
+### Cambiado
+
+- **Dependencias**: nuevas `PyYAML`, `tomli-w`, `bcrypt`, `argon2-cffi`, `sqlparse`, `oletools`
+  y `pyparsing`, y los paquetes del sistema `iputils-ping` y `traceroute` en la imagen Docker y
+  en `install.sh`. Al actualizar, la actualizacion completa reconstruye la imagen; con
+  `install.sh`, vuelve a ejecutarlo o instala esos dos paquetes con `apt`.
+- **cryptography** pasa de 42.0.8 a 51.0.1: trae ML-KEM y ML-DSA para Claves Poscuanticas.
+- **Limites de peticiones**: Detector de Typosquatting, Traceroute, Barrido de la LAN y
+  Analizar Macros usan el limite de las herramientas pesadas (`rateLimitPesadas`).
+- **Pagina de herramienta**: cabecera con el icono de la herramienta y la categoria, y un
+  desplegable "Como funciona y cuando usarla" con el detalle y los casos de uso que antes solo
+  se veian en la tarjeta.
+- **Uso de las herramientas**: contador de caracteres y lineas en los campos de texto, tiempo
+  transcurrido mientras se ejecuta, `Esc` cancela la ejecucion en curso, el atajo muestra `Cmd`
+  en Mac y el estado final indica duracion y tamano de la respuesta. En movil la pagina baja
+  sola hasta el resultado.
+- **Tablas de resultado**: recuento de filas, filtro de filas (a partir de 8) y boton
+  "Copiar CSV" con todas las filas, tambien las que no se pintan.
+
 ## [1.8.2] - 2026-12-08
 
 La actualizacion completa vuelve a poderse pedir desde la web con sesion en Ajustes.

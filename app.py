@@ -65,6 +65,7 @@ from categories.descargas.routes import descargasBp
 from categories.json_prog.routes import jsonProgBp
 from tls import convergerEnSegundoPlano, leerEstado, normalizarNombres
 from tls_routes import VISTAS_TLS, tlsBp
+from estado_routes import VISTAS_ESTADO_SIN_LIMITE, estadoBp
 
 # mensajes propios para lo que mas se ve desde el navegador: los de Werkzeug son genericos y en ingles
 MENSAJES_ERROR = {
@@ -103,6 +104,8 @@ VISTAS_ACCESO = frozenset({"accesoAjustes", "salirAjustes"})
 
 
 SEGUNDOS_CACHE_ESTATICOS = 365 * 24 * 3600
+# dentro de static/; la rellena tools/generar_iconos_herramientas.py
+CARPETA_ICONOS_HERRAMIENTA = "img/herramientas"
 
 # metodos que cambian algo: solo estos se protegen frente a CSRF
 METODOS_SEGUROS = frozenset({"GET", "HEAD", "OPTIONS"})
@@ -141,6 +144,26 @@ def _urlEstatico(nombreArchivo: str) -> str:
     except OSError:
         marca = VERSION
     return url_for("static", filename=nombreArchivo, v=marca)
+
+
+def _urlIconoHerramienta(categoriaSlug: str, toolSlug: str) -> str:
+    """URL del icono SVG de una herramienta, o del icono por defecto si no se ha generado.
+
+    Los iconos los genera tools/generar_iconos_herramientas.py a partir del ``icono`` de cada
+    TOOLS. Una herramienta recien anadida sin volver a lanzar el script cae al icono por
+    defecto en lugar de mostrar una imagen rota.
+
+    Args:
+        categoriaSlug: Slug de la categoria, p. ej. "json-prog".
+        toolSlug: Slug de la herramienta, p. ej. "verificar-hash".
+
+    Returns:
+        URL versionada del SVG dentro de static/img/herramientas.
+    """
+    nombreArchivo = f"{CARPETA_ICONOS_HERRAMIENTA}/{categoriaSlug}/{toolSlug}.svg"
+    if not os.path.isfile(os.path.join(app.static_folder, nombreArchivo)):
+        nombreArchivo = f"{CARPETA_ICONOS_HERRAMIENTA}/_defecto.svg"
+    return _urlEstatico(nombreArchivo)
 
 
 def _nombreDeHost(cabeceraHost: str) -> str:
@@ -309,6 +332,7 @@ def createApp():
     # cachearse un ano sin revalidar, porque al cambiar el archivo cambia la URL
     app.config["SEND_FILE_MAX_AGE_DEFAULT"] = SEGUNDOS_CACHE_ESTATICOS
     app.jinja_env.globals["urlEstatico"] = _urlEstatico
+    app.jinja_env.globals["urlIconoHerramienta"] = _urlIconoHerramienta
     # cabeceras X-RateLimit-* y Retry-After en las respuestas de las herramientas
     app.config["RATELIMIT_HEADERS_ENABLED"] = True
     # la cookie de Ajustes: dura dias y se renueva con cada visita. Lax para que un enlace
@@ -340,15 +364,27 @@ def createApp():
     limiter.limit("30 per minute")(tlsBp)
     app.register_blueprint(tlsBp)
 
+    # metricas de la cabecera: las consultas se refrescan solas en cada pestana abierta y no
+    # gastan cupo; la prueba de velocidad mueve decenas de MB y tiene limite propio (ademas de
+    # la espera minima entre pruebas que impone estado_servidor)
+    app.register_blueprint(estadoBp)
+    for vistaEstado in VISTAS_ESTADO_SIN_LIMITE:
+        limiter.exempt(app.view_functions[vistaEstado])
+    limiter.limit("3 per minute")(app.view_functions["estado.apiMedirVelocidad"])
+
     # descargas de video/audio y de paginas web son costosas en CPU/red/disco; limite mas
     # estricto que el resto de utilidades
     for vistaDescarga in ("descargas.apiDescargadorVideo", "descargas.apiDescargadorPaginasWeb", "descargas.streamVlc"):
         limiter.limit("6 per minute")(app.view_functions[vistaDescarga])
 
     # cada una de estas lanza cientos de conexiones por ejecucion (400 sitios, 120 servicios,
-    # hasta 1024 puertos): pocas por minuto bastan para usarlas y evitan que una sola IP
-    # tenga al servidor ocupado en eso todo el rato
-    for vista in ("osint.apiBuscarUsuario", "osint.apiComprobarEmail", "osint.apiEscanerPuertos"):
+    # hasta 1024 puertos, 250 variantes de dominio, 254 equipos) o un proceso de hasta un minuto
+    # (traceroute, macros): pocas por minuto bastan para usarlas y evitan que una sola IP tenga
+    # al servidor ocupado en eso todo el rato
+    for vista in (
+        "osint.apiBuscarUsuario", "osint.apiComprobarEmail", "osint.apiEscanerPuertos", "osint.apiTyposquatting",
+        "redes.apiTraceroute", "redes.apiBarridoLan", "archivos.apiAnalizarMacros",
+    ):
         limiter.limit(Config.rateLimitPesadas)(app.view_functions[vista])
 
     # Las herramientas se consumen por fetch desde el navegador y esperan JSON. Sin esto, un
