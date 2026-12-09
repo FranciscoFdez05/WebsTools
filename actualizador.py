@@ -9,6 +9,7 @@ la peticion, siempre los suyos.
 """
 
 import json
+import logging
 import re
 import shutil
 import subprocess
@@ -20,6 +21,8 @@ import version_remota
 from catalogo import recargarHerramientas
 from config import Config
 from version import VERSION
+
+logger = logging.getLogger(__name__)
 
 # raiz del proyecto: es tambien el clon de git sobre el que se actualiza
 RAIZ = Path(__file__).resolve().parent
@@ -36,6 +39,15 @@ RUTA_DATOS = RAIZ / "data" / "tmp"
 RUTA_SOLICITADA = RUTA_DATOS / "actualizacion.solicitada.json"
 RUTA_ESTADO = RUTA_DATOS / "actualizacion.estado.json"
 RUTA_LATIDO = RUTA_DATOS / "vigilante.latido"
+# paso en curso que anuncian docker-update.sh e install.sh (funcion fase()) mientras el
+# vigilante los ejecuta: es lo que mueve la lista de pasos de la ventana de actualizacion
+RUTA_FASE = RUTA_DATOS / "actualizacion.fase"
+
+# las claves que escriben los scripts; cualquier otra cosa en el fichero se ignora en vez de
+# reenviarla tal cual a la pagina
+FASES_CONOCIDAS = frozenset(
+    {"comprobando", "descargando", "construyendo", "levantando", "esperando", "correcta", "volviendo"}
+)
 
 # pasado este tiempo sin que nadie consuma la senial ni actualice el estado, se da la
 # actualizacion "en marcha" por perdida en vez de dejar el boton esperando para siempre
@@ -259,6 +271,23 @@ def _fechaAEpoch(fechaIso):
         return None
 
 
+def _leerFase() -> dict | None:
+    """Paso en curso de la actualizacion completa, tal y como lo dejo el script del host.
+
+    Returns:
+        Diccionario con ``fase`` (una de FASES_CONOCIDAS), ``momento`` y ``detalle``, o None
+        si no hay fichero o no tiene la forma esperada.
+    """
+    fase = _leerJson(RUTA_FASE)
+    if not isinstance(fase, dict) or fase.get("fase") not in FASES_CONOCIDAS:
+        return None
+    return {
+        "fase": fase["fase"],
+        "momento": str(fase.get("momento") or ""),
+        "detalle": str(fase.get("detalle") or ""),
+    }
+
+
 def panelActualizacion():
     """Estado de la actualizacion completa: si hay una en marcha, desde hace cuanto, si el
     vigilante del host esta vivo y el resultado de la ultima vez que corrio.
@@ -310,6 +339,9 @@ def panelActualizacion():
         "solicitadaHaceSegundos": solicitadaHaceSegundos,
         "vigilanteVisto": vigilanteVisto,
         "ultimoResultado": ultimoResultado,
+        # solo mientras el vigilante trabaja: antes de recogerla, o ya terminada, el fichero
+        # que haya es de otra vez y la ventana daria por hechos pasos que no han empezado
+        "fase": _leerFase() if enMarcha and estado.get("estado") == "en_marcha" else None,
     }
 
 
@@ -322,6 +354,13 @@ def solicitarActualizacion():
     panel = panelActualizacion()
     if panel["enMarcha"]:
         return {"aceptada": False, **panel}
+
+    # la fase de la vez anterior (normalmente "correcta") haria creer a la ventana que esta
+    # ya ha terminado; el vigilante tambien la borra, pero pasa a recoger cada 30s
+    try:
+        RUTA_FASE.unlink(missing_ok=True)
+    except OSError as error:
+        logger.warning("No se pudo borrar la fase anterior de la actualizacion: %s", error)
 
     _escribirJsonAtomico(RUTA_SOLICITADA, {
         "solicitadaEn": datetime.now().isoformat(timespec="seconds"),

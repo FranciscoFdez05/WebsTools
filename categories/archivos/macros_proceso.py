@@ -1,31 +1,17 @@
-"""Proceso aislado que analiza las macros de un documento de Office con olevba (oletools).
+"""Extraccion de las macros de un documento de Office con olevba (oletools).
 
 Un documento malicioso esta hecho para romper a quien lo lee, y olevba recorre estructuras OLE
 y XML que vienen del atacante. Por eso no se analiza dentro de la aplicacion: ``macros.py``
-lanza este script, le pasa el archivo por la entrada estandar y lo mata si se pasa del plazo.
-
-Entrada: los bytes del documento por stdin y su nombre como unico argumento (olevba lo usa
-para elegir el formato). Salida: un JSON por stdout con el resultado o con ``error``.
+pide ``analizar`` al proceso aislado (ver ``sandbox.py``), que lo mata si se pasa del plazo.
 """
 
-import json
 import re
-import sys
 import warnings
 
 MAX_CARACTERES_CODIGO = 20_000
 MAX_MODULOS = 50
-MAX_MEMORIA_BYTES = 1024 * 1024 * 1024
 # codigo VBA suelto (un .bas o lo que exporta el editor de macros): alguna cabecera o funcion
 _PARECE_VBA = re.compile(rb"(?im)^[ \t]*(?:Attribute VB_|(?:Private |Public )?(?:Sub|Function)[ \t]+\w)")
-
-
-def _limitarMemoria() -> None:
-    try:
-        import resource
-    except ImportError:
-        return
-    resource.setrlimit(resource.RLIMIT_AS, (MAX_MEMORIA_BYTES, MAX_MEMORIA_BYTES))
 
 
 def analizar(datos: bytes, nombre: str) -> dict:
@@ -78,19 +64,3 @@ def analizar(datos: bytes, nombre: str) -> dict:
         }
     finally:
         analizador.close()
-
-
-def main() -> None:
-    _limitarMemoria()
-    nombre = sys.argv[1] if len(sys.argv) > 1 else "documento"
-    try:
-        respuesta = analizar(sys.stdin.buffer.read(), nombre)
-    except ValueError as error:
-        respuesta = {"error": str(error)}
-    except MemoryError:
-        respuesta = {"error": "El documento necesita demasiada memoria para analizarlo"}
-    sys.stdout.write(json.dumps(respuesta))
-
-
-if __name__ == "__main__":
-    main()

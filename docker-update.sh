@@ -105,8 +105,26 @@ aviso()  { printf '\n\033[33m%s\033[0m\n' "$*"; }
 error()  { printf '\n\033[31m%s\033[0m\n' "$*" >&2; }
 paso()   { printf '\n\033[36m── %s\033[0m\n' "$*"; }
 
+# Fase en curso, para la lista de pasos de la ventana de actualizacion. Solo si la pide el
+# vigilante (WT_FASE_ARCHIVO): a mano por SSH no hace falta. $1 es una clave fija que entiende
+# la ventana; $2, un texto opcional (la version). Temporal y renombrado: la app lo lee cada
+# pocos segundos y nunca debe ver un JSON a medias. Si falla, la actualizacion sigue igual.
+fase() {
+    [ -n "$WT_FASE_ARCHIVO" ] || return 0
+    # mktemp: el directorio lo comparte el contenedor, y un nombre predecible le dejaria
+    # plantar un enlace simbolico que este `>` seguiria en el host
+    temporal=$(mktemp "$WT_FASE_ARCHIVO.tmp.XXXXXX" 2>/dev/null) || return 0
+    # mktemp crea en 0600 y mv lo conserva: la app (otro usuario en Docker) debe poder leerlo
+    chmod 644 "$temporal" 2>/dev/null || true
+    printf '{"fase": "%s", "momento": "%s", "detalle": "%s"}\n' "$1" "$(date -Is)" "${2:-}" \
+        > "$temporal" 2>/dev/null && mv -f "$temporal" "$WT_FASE_ARCHIVO" 2>/dev/null \
+        || rm -f "$temporal" 2>/dev/null
+    return 0
+}
+
 # ── 1. Comprobaciones previas ─────────────────────────────────────────────────
 paso "Comprobando el estado local"
+fase comprobando
 
 if [ ! -f .env ]; then
     error "No hay .env. Esto es una instalacion nueva: usa ./docker-up.sh."
@@ -155,6 +173,7 @@ echo "Version instalada: $VERSION_ANTERIOR"
 # ── 2. Traer los cambios ──────────────────────────────────────────────────────
 if [ "$SIN_PULL" -eq 0 ]; then
     paso "Descargando la version nueva"
+    fase descargando
     # --ff-only: si la rama local ha divergido, mejor parar que dejar un
     # conflicto a medias en un servidor donde nadie lo va a resolver
     if ! git pull --ff-only $AUTOSTASH; then
@@ -202,9 +221,11 @@ export WEBSTOOLS_VERSION="$VERSION_NUEVA"
 
 # ── 4. Construir y levantar ───────────────────────────────────────────────────
 paso "Construyendo la imagen $IMAGEN:$VERSION_NUEVA"
+fase construyendo "$VERSION_NUEVA"
 docker compose build
 
 paso "Levantando"
+fase levantando "$VERSION_NUEVA"
 docker compose up -d
 
 # ── 5. Comprobar que arranca de verdad ────────────────────────────────────────
@@ -212,6 +233,7 @@ docker compose up -d
 # catalogo y responde 503 si no se ha cargado ninguna, que es exactamente lo que
 # rompe una actualizacion con un modulo de categoria a medio migrar.
 paso "Esperando a que responda (hasta ${ESPERA_SALUD}s)"
+fase esperando "$VERSION_NUEVA"
 
 sano=0
 i=0
@@ -228,6 +250,7 @@ printf '\n'
 
 if [ "$sano" -eq 1 ]; then
     paso "Actualizacion correcta"
+    fase correcta "$VERSION_NUEVA"
     comprobar_salud || true
     printf '\n\nVersion %s en marcha: HTTP en el puerto %s, HTTPS en el %s.\n' "$VERSION_NUEVA" "$PORT" "$CADDY_HTTPS_PORT"
     exit 0
@@ -235,6 +258,7 @@ fi
 
 # ── 6. Vuelta atras ───────────────────────────────────────────────────────────
 error "La version $VERSION_NUEVA no responde tras ${ESPERA_SALUD}s. Volviendo atras."
+fase volviendo "$VERSION_ANTERIOR"
 
 echo
 echo "Ultimas lineas del log:"

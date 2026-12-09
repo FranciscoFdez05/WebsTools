@@ -72,6 +72,35 @@ const INTERVALO_ESTADO_MS = 4000;
 // tras reiniciar, el servidor tarda en volver: se sigue preguntando sin dar la actualizacion
 // por fallida mientras no se pase de esto
 const ESPERA_MAXIMA_ACTUALIZACION_MS = 15 * 60 * 1000;
+// el temporizador del vigilante pasa cada 30 s: con mas del doble sin recogerla, algo falla
+const RECOGIDA_LENTA_MS = 75 * 1000;
+const INTERVALO_REPINTADO_MS = 500;
+
+// Pasos de la ventana. El progreso no se inventa: cada paso lo anuncia el script del host
+// (fase() de docker-update.sh / install.sh) y llega con el estado. Lo unico estimado es cuanto
+// avanza la barra DENTRO de un paso: se acerca a su final sin llegar mientras el servidor no
+// diga que ha pasado al siguiente. "peso" es la parte de la barra que ocupa y "estimado", los
+// segundos tipicos; construir la imagen (o instalar las dependencias) es casi todo el tiempo.
+const PASOS_ACTUALIZACION = [
+    { clave: "solicitud", texto: "Enviar la peticion", peso: 3, estimado: 2 },
+    { clave: "recogida", texto: "El vigilante del servidor la recoge", peso: 8, estimado: 20 },
+    { clave: "descargando", texto: "Descargar el codigo nuevo", peso: 8, estimado: 10 },
+    { clave: "construyendo", texto: "Construir e instalar", peso: 50, estimado: 120 },
+    { clave: "levantando", texto: "Reiniciar la aplicacion", peso: 12, estimado: 20 },
+    { clave: "esperando", texto: "Comprobar que arranca", peso: 15, estimado: 15 },
+    { clave: "listo", texto: "Lista", peso: 4, estimado: 1 },
+];
+const INDICE_PASO = Object.fromEntries(PASOS_ACTUALIZACION.map((paso, indice) => [paso.clave, indice]));
+// fase del script -> paso. "comprobando" es su arranque: la peticion ya esta recogida.
+// "volviendo" no tiene paso propio: marca el que estaba en curso como fallido.
+const FASE_A_PASO = {
+    comprobando: INDICE_PASO.descargando,
+    descargando: INDICE_PASO.descargando,
+    construyendo: INDICE_PASO.construyendo,
+    levantando: INDICE_PASO.levantando,
+    esperando: INDICE_PASO.esperando,
+    correcta: INDICE_PASO.listo,
+};
 
 async function pedirJson(url, opciones) {
     const respuesta = await fetch(url, { cache: "no-store", ...opciones });
@@ -146,6 +175,9 @@ document.addEventListener("DOMContentLoaded", () => {
         publicada: id("ventanaVersionPublicada"),
         resumen: id("ventanaResumen"),
         progreso: id("ventanaProgreso"),
+        barra: id("ventanaBarra"),
+        relleno: id("ventanaRelleno"),
+        pasos: id("ventanaPasos"),
         fase: id("ventanaFase"),
         tiempo: id("ventanaTiempo"),
         aviso: id("ventanaAviso"),
@@ -160,7 +192,21 @@ document.addEventListener("DOMContentLoaded", () => {
 
     let info = null;
     let comprobado = false;
-    const seguimiento = { activo: false, inicio: 0, temporizador: null, reloj: null, vistoEnMarcha: false };
+    const seguimiento = {
+        activo: false,
+        inicio: 0,
+        temporizador: null,
+        reloj: null,
+        vistoEnMarcha: false,
+        // indice en PASOS_ACTUALIZACION del paso en curso y cuando empezo (reloj del navegador)
+        paso: -1,
+        inicioPaso: 0,
+        duraciones: [],
+        resultado: null, // null mientras sigue, "ok" o "fallo" al acabar
+        mensaje: "",
+        volviendo: false,
+        sinRespuesta: false,
+    };
 
     function avisar(elemento, mensaje) {
         elemento.textContent = mensaje || "";
@@ -274,26 +320,129 @@ document.addEventListener("DOMContentLoaded", () => {
         return `${Math.floor(segundos / 60)}:${String(segundos % 60).padStart(2, "0")}`;
     }
 
+    // Avanza al paso indicado. Los que el servidor se salta (un script anterior a las fases no
+    // anuncia ninguna) se dan por hechos sin tiempo propio; nunca se retrocede.
+    function irAPaso(indice) {
+        if (indice <= seguimiento.paso) {
+            return;
+        }
+        const ahora = Date.now();
+        for (let i = Math.max(seguimiento.paso, 0); i < indice; i++) {
+            if (seguimiento.duraciones[i] === undefined) {
+                seguimiento.duraciones[i] = i === seguimiento.paso ? ahora - seguimiento.inicioPaso : null;
+            }
+        }
+        seguimiento.paso = indice;
+        seguimiento.inicioPaso = ahora;
+    }
+
+    function porcentajeProgreso() {
+        if (seguimiento.resultado === "ok") {
+            return 100;
+        }
+        const total = PASOS_ACTUALIZACION.reduce((suma, paso) => suma + paso.peso, 0);
+        let hecho = 0;
+        for (let i = 0; i < seguimiento.paso; i++) {
+            hecho += PASOS_ACTUALIZACION[i].peso;
+        }
+        const actual = PASOS_ACTUALIZACION[seguimiento.paso];
+        if (actual && !seguimiento.resultado) {
+            // curva que se acerca al final del paso sin llegar: solo el servidor dice cuando acaba
+            const segundos = (Date.now() - seguimiento.inicioPaso) / 1000;
+            hecho += actual.peso * Math.min(0.92, 1 - Math.exp(-segundos / actual.estimado));
+        }
+        return Math.min(99, Math.round((hecho / total) * 100));
+    }
+
+    function textoFase() {
+        if (seguimiento.resultado) {
+            return seguimiento.mensaje;
+        }
+        if (seguimiento.volviendo) {
+            return "La version nueva no arranco: volviendo a la anterior...";
+        }
+        if (seguimiento.sinRespuesta) {
+            return "Reiniciando... la web no responde mientras tanto";
+        }
+        const paso = PASOS_ACTUALIZACION[seguimiento.paso];
+        return paso ? `${paso.texto}...` : "";
+    }
+
+    function estadoPaso(indice) {
+        const { paso, resultado, volviendo } = seguimiento;
+        if (indice < paso || (indice === paso && resultado === "ok")) {
+            return "hecho";
+        }
+        if (indice === paso && (resultado === "fallo" || volviendo)) {
+            return "fallo";
+        }
+        return indice === paso ? "actual" : "pendiente";
+    }
+
+    function crearPaso(paso, indice) {
+        const estado = estadoPaso(indice);
+        const elemento = document.createElement("li");
+        elemento.className = `pasoActualizacion pasoActualizacion--${estado}`;
+        if (estado === "actual") {
+            elemento.setAttribute("aria-current", "step");
+        }
+        const texto = document.createElement("span");
+        texto.textContent = paso.texto;
+        const tiempo = document.createElement("span");
+        tiempo.className = "tiempoPaso";
+        const duracion = estado === "actual" ? Date.now() - seguimiento.inicioPaso : seguimiento.duraciones[indice];
+        tiempo.textContent = duracion ? formatearTiempo(duracion) : "";
+        elemento.append(texto, tiempo);
+        return elemento;
+    }
+
+    function pintarProgreso() {
+        const porcentaje = porcentajeProgreso();
+        const fallo = seguimiento.resultado === "fallo";
+        v.progreso.classList.toggle("progresoActualizacion--fin", seguimiento.resultado === "ok");
+        v.progreso.classList.toggle("progresoActualizacion--error", fallo || seguimiento.volviendo);
+        v.relleno.style.width = `${fallo ? 100 : porcentaje}%`;
+        v.barra.setAttribute("aria-valuenow", String(porcentaje));
+        v.fase.textContent = textoFase();
+        const fin = seguimiento.resultado ? seguimiento.fin : Date.now();
+        const transcurrido = formatearTiempo(fin - seguimiento.inicio);
+        v.tiempo.textContent = seguimiento.resultado ? transcurrido : `${porcentaje} % · ${transcurrido}`;
+        v.pasos.replaceChildren(...PASOS_ACTUALIZACION.map(crearPaso));
+    }
+
     function empezarSeguimiento() {
-        seguimiento.activo = true;
-        seguimiento.inicio = Date.now();
-        seguimiento.vistoEnMarcha = false;
+        Object.assign(seguimiento, {
+            activo: true,
+            inicio: Date.now(),
+            vistoEnMarcha: false,
+            paso: -1,
+            inicioPaso: Date.now(),
+            duraciones: [],
+            resultado: null,
+            mensaje: "",
+            volviendo: false,
+            sinRespuesta: false,
+        });
+        irAPaso(INDICE_PASO.solicitud);
         v.progreso.hidden = false;
-        v.progreso.classList.remove("progresoActualizacion--fin", "progresoActualizacion--error");
         v.actualizar.disabled = true;
         v.comprobar.disabled = true;
-        v.fase.textContent = "Pidiendo la actualizacion...";
-        seguimiento.reloj = setInterval(() => {
-            v.tiempo.textContent = formatearTiempo(Date.now() - seguimiento.inicio);
-        }, 1000);
+        pintarProgreso();
+        seguimiento.reloj = setInterval(pintarProgreso, INTERVALO_REPINTADO_MS);
     }
 
     function terminarSeguimiento(ok, mensaje) {
         clearInterval(seguimiento.temporizador);
         clearInterval(seguimiento.reloj);
+        if (ok) {
+            irAPaso(INDICE_PASO.listo);
+        }
+        seguimiento.duraciones[seguimiento.paso] = Date.now() - seguimiento.inicioPaso;
+        seguimiento.fin = Date.now();
         seguimiento.activo = false;
-        v.progreso.classList.add(ok ? "progresoActualizacion--fin" : "progresoActualizacion--error");
-        v.fase.textContent = mensaje;
+        seguimiento.resultado = ok ? "ok" : "fallo";
+        seguimiento.mensaje = mensaje;
+        pintarProgreso();
         v.comprobar.disabled = false;
         v.actualizar.hidden = ok;
         v.actualizar.disabled = ok;
@@ -323,28 +472,66 @@ document.addEventListener("DOMContentLoaded", () => {
             const { cuerpo } = await pedirJson(ventana.dataset.estadoUrl);
             panel = cuerpo;
         } catch (error) {
-            // el servidor se esta reiniciando: el siguiente intento lo resolvera
-            v.fase.textContent = "Reiniciando el servidor...";
+            panel = null;
+        }
+        if (panel && panel.enMarcha === undefined) {
+            // la app responde, pero con un error (por ejemplo, el limite de peticiones): no es
+            // un reinicio, asi que no mueve los pasos
             return;
         }
-        if (!panel || panel.enMarcha === undefined) {
-            v.fase.textContent = "Reiniciando el servidor...";
+        if (!panel) {
+            // el contenedor se esta recreando o el servicio reiniciando: el siguiente intento lo
+            // resolvera. Si aun no se habia anunciado, el reinicio es la prueba de que ya va por ahi.
+            seguimiento.sinRespuesta = true;
+            if (seguimiento.paso >= INDICE_PASO.recogida && seguimiento.paso < INDICE_PASO.levantando) {
+                irAPaso(INDICE_PASO.levantando);
+            }
             return;
         }
+        seguimiento.sinRespuesta = false;
         await pintarEstado(panel);
     }
 
+    function avanzarConLaFase(fase) {
+        if (!fase) {
+            return false;
+        }
+        if (fase.fase === "volviendo") {
+            seguimiento.volviendo = true;
+            return false;
+        }
+        const indice = FASE_A_PASO[fase.fase];
+        if (indice !== undefined) {
+            irAPaso(indice);
+        }
+        return indice === INDICE_PASO.listo;
+    }
+
+    function avisarSiNadieLaRecoge(panel) {
+        if (!panel.vigilanteVisto) {
+            avisar(v.aviso, "El vigilante del servidor no da senales de vida: la peticion queda pendiente hasta que " +
+                "este activo (sudo ./tools/actualizador/instalar-vigilante.sh en el servidor).");
+        } else if (seguimiento.paso === INDICE_PASO.recogida && Date.now() - seguimiento.inicioPaso > RECOGIDA_LENTA_MS) {
+            avisar(v.aviso, "El vigilante aun no ha recogido la peticion. Comprueba su temporizador en el servidor: " +
+                "systemctl status webstools-actualizador.timer");
+        } else {
+            avisar(v.aviso, "");
+        }
+    }
+
     async function pintarEstado(panel) {
+        // una consulta que llega tarde (el sondeo sigue mientras se espera a /healthz) no debe
+        // volver a cerrar un seguimiento ya terminado
+        if (!seguimiento.activo) {
+            return;
+        }
         if (panel.enMarcha) {
             seguimiento.vistoEnMarcha = true;
-            if (!panel.vigilanteVisto) {
-                v.fase.textContent = "Esperando al vigilante del servidor...";
-                avisar(v.aviso, "El vigilante del servidor no da senales de vida: la peticion queda pendiente hasta que " +
-                    "este activo (sudo ./tools/actualizador/instalar-vigilante.sh en el servidor).");
-            } else {
-                v.fase.textContent = "Trayendo los cambios, reconstruyendo y reiniciando...";
-                avisar(v.aviso, "");
+            if (avanzarConLaFase(panel.fase)) {
+                await terminarConExito();
+                return;
             }
+            avisarSiNadieLaRecoge(panel);
             return;
         }
         if (!seguimiento.vistoEnMarcha || !panel.ultimoResultado) {
@@ -355,6 +542,10 @@ document.addEventListener("DOMContentLoaded", () => {
             terminarSeguimiento(false, "La actualizacion fallo.");
             return;
         }
+        await terminarConExito();
+    }
+
+    async function terminarConExito() {
         const nueva = await versionEnMarcha();
         avisar(v.aviso, "");
         v.resumen.textContent = nueva ? `Ahora corre la v${nueva}.` : v.resumen.textContent;
@@ -382,6 +573,8 @@ document.addEventListener("DOMContentLoaded", () => {
             if (!cuerpo.aceptada) {
                 avisar(v.aviso, "Ya hay una actualizacion en marcha: se sigue esa.");
             }
+            // la peticion ya esta dentro: ahora le toca al vigilante del host pasar a recogerla
+            irAPaso(INDICE_PASO.recogida);
             await pintarEstado(cuerpo);
             seguimiento.temporizador = setInterval(consultarEstado, INTERVALO_ESTADO_MS);
         } catch (error) {

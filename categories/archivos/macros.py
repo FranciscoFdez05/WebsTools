@@ -4,19 +4,15 @@ Las macros son la via clasica de entrada de malware por correo. olevba (de oleto
 codigo VBA y las macros XLM de Excel 4.0 y senala lo peligroso: ejecucion automatica al abrir,
 llamadas a shell, descargas, ofuscacion e indicadores como URLs o IPs.
 
-El analisis corre en ``macros_proceso.py``, un proceso aparte con plazo y tope de memoria,
+El codigo de ``macros_proceso.py`` corre en el proceso aislado de ``sandbox.py``, con su propio plazo,
 porque el documento lo ha preparado el atacante para romper al programa que lo lea.
 """
 
-import json
-import logging
 import os
 import subprocess
-import sys
 
-logger = logging.getLogger(__name__)
+from . import sandbox
 
-RUTA_PROCESO_MACROS = os.path.join(os.path.dirname(__file__), "macros_proceso.py")
 PLAZO_MACROS_SEGUNDOS = 30
 _CARACTERES_NOMBRE_SEGURO = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
 
@@ -67,20 +63,8 @@ def analizarMacros(datos: bytes, nombre: str = "") -> dict:
     if not datos:
         raise ValueError("El archivo esta vacio")
     try:
-        # -I aisla el interprete del directorio actual y de las variables PYTHON*; las
-        # dependencias del entorno virtual siguen disponibles porque son su site-packages
-        proceso = subprocess.run(
-            [sys.executable, "-I", RUTA_PROCESO_MACROS, _nombreSeguro(nombre)],
-            input=datos, capture_output=True, timeout=PLAZO_MACROS_SEGUNDOS, check=False,
-        )
+        resultado = sandbox.solicitar("extraerMacros", datos, _nombreSeguro(nombre), plazoSegundos=PLAZO_MACROS_SEGUNDOS)
     except subprocess.TimeoutExpired:
         raise ValueError(f"El analisis supero el plazo de {PLAZO_MACROS_SEGUNDOS} s: el documento puede estar manipulado para bloquear analizadores")
-    try:
-        resultado = json.loads(proceso.stdout.decode("utf-8", errors="replace"))
-    except json.JSONDecodeError:
-        logger.error("El analisis de macros termino sin respuesta valida (codigo %s): %s", proceso.returncode, proceso.stderr[-500:])
-        raise ValueError("No se pudo analizar el documento (el proceso de analisis termino sin respuesta)")
-    if "error" in resultado:
-        raise ValueError(resultado["error"])
     riesgo, avisos = _valorarRiesgo(resultado)
     return {"riesgo": riesgo, "avisos": avisos, **resultado}

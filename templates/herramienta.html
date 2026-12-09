@@ -44,11 +44,14 @@
 <p class="avisoBip39"><strong>No uses esta herramienta para carteras con fondos reales.</strong> La frase pasa por el servidor y, sin HTTPS, viaja sin cifrar por la red. Para una cartera, genera la semilla en un dispositivo dedicado y sin conexion.</p>
 {% endif %}
 
-<div class="diseñoHerramienta">
-    <form id="formHerramienta" class="formHerramienta" novalidate
+{# con muchos campos el formulario se reparte en dos columnas para no obligar a bajar tanto #}
+{% set camposHerramienta = tool.campos | normalizarCampos %}
+{% set formularioLargo = camposHerramienta | length > 4 %}
+<div class="diseñoHerramienta{% if formularioLargo %} diseñoHerramienta--largo{% endif %}">
+    <form id="formHerramienta" class="formHerramienta{% if formularioLargo %} formHerramienta--largo{% endif %}" novalidate
           data-api-url="/{{ categoriaSlug }}/api/{{ toolSlug }}" data-tool-slug="{{ toolSlug }}">
-        {% for campo in tool.campos | normalizarCampos %}
-        <div class="campoFormulario" data-campo="{{ campo.nombre }}">
+        {% for campo in camposHerramienta %}
+        <div class="campoFormulario{% if campo.tipo in ('textarea', 'file') %} campoFormulario--ancho{% endif %}" data-campo="{{ campo.nombre }}">
             <label for="campo-{{ campo.nombre }}">
                 {{ campo.etiqueta }}
                 {%- if campo.requerido %}<span class="marcaObligatorio" title="Campo obligatorio">*</span>{% endif %}
@@ -191,6 +194,9 @@
 {% endif %}
 {% if toolSlug == "url-directa-video" %}
 <script src="{{ urlEstatico('js/url-directa-video.js') }}"></script>
+{% endif %}
+{% if toolSlug == "texto-ascii" %}
+<script src="{{ urlEstatico('js/texto-ascii.js') }}"></script>
 {% endif %}
 {% if toolSlug == "probador-api" %}
 <script src="{{ urlEstatico('js/probador-api.js') }}"></script>

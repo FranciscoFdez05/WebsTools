@@ -6,8 +6,19 @@ Todos los cambios reseñables de WebsTools. El formato sigue
 
 ## [Unreleased]
 
+### Anadido
+
+- **Texto a ASCII Art** (JSON y Programacion): dibuja un texto con letras grandes eligiendo entre
+  mas de 500 fuentes FIGlet, con ancho maximo y alineacion. Anade la dependencia `pyfiglet`: hay
+  que reconstruir la imagen de Docker o volver a ejecutar `install.sh`.
+
 ### Cambiado
 
+- **Ventana de actualizacion paso a paso**: la barra muestra el porcentaje y debajo aparece la
+  lista de pasos (recogida, descarga, construccion, reinicio y comprobacion) con lo que tarda
+  cada uno, e indica en cual ha fallado si se vuelve a la version anterior. `docker-update.sh` e
+  `install.sh` anuncian la fase en `data/tmp/actualizacion.fase`. La actualizacion que instala
+  este cambio aun la ejecutan los scripts anteriores: el detalle completo se ve desde la siguiente.
 - **Iconos de herramienta como imagenes SVG**: cada herramienta tiene ahora su icono en
   `static/img/herramientas/<categoria>/<herramienta>.svg`, una baldosa con el mismo degradado
   azul-violeta que las ilustraciones de categoria en lugar del trazo fino sobre fondo
@@ -16,14 +27,18 @@ Todos los cambios reseñables de WebsTools. El formato sigue
 
 ## [2.0.0] - 2026-12-09
 
-Estado del servidor y prueba de velocidad en la cabecera, 37 herramientas nuevas (de 79 a 116)
-y pagina de herramienta renovada.
+Estado del servidor y prueba de velocidad en la cabecera, 37 herramientas nuevas (de 79 a 116),
+pagina de herramienta renovada y analisis de archivos dentro de un sandbox.
 
 **Al actualizar desde la 1.8.x:**
 
 - Hay dependencias nuevas de Python y de sistema (`iputils-ping` y `traceroute`). En Docker,
   usa la actualizacion completa, que reconstruye la imagen; con `install.sh`, vuelve a
   ejecutarlo o instala esos dos paquetes con `apt`. Un `git pull` solo no basta.
+- Las herramientas de Analisis de Archivos necesitan Linux 5.13 o superior con Landlock, en
+  x86_64 o aarch64 (lo cumplen Ubuntu 22.04 y 24.04 y Debian 12). Sin el responden `503` hasta
+  actualizar el kernel o poner `[sandbox] exigirAislamiento = false` en `config.ini`, que las
+  deja analizar con menos proteccion.
 - Ping y Traceroute hacia IPs internas y el Barrido de la LAN piden la sesion de Ajustes; sin
   ella responden `403`.
 
@@ -75,6 +90,22 @@ y pagina de herramienta renovada.
   sola hasta el resultado.
 - **Tablas de resultado**: recuento de filas, filtro de filas (a partir de 8) y boton
   "Copiar CSV" con todas las filas, tambien las que no se pintan.
+
+### Seguridad
+
+- **Analisis de Archivos dentro de un sandbox**: las 17 herramientas leen el archivo en un
+  proceso de un solo uso, fuera del servidor, para que uno manipulado no pueda tumbarlo ni
+  llegar a sus datos:
+  - *Recursos*: plazo maximo y, en Linux, topes de memoria, CPU, tamano de fichero y
+    descriptores. Al terminar se elimina el proceso con todos los que haya creado.
+  - *Secretos*: no recibe `SECRET_KEY`, `AJUSTES_PASSWORD` ni el resto del entorno de la app.
+  - *Disco y red* (Linux): Landlock y seccomp le impiden usar la red, leer el `.env` o `data/` y
+    escribir fuera de su directorio temporal. Solo las tres herramientas de metadatos pueden
+    lanzar otro programa (exiftool). No exige root ni privilegios extra en el contenedor.
+  - *Errores*: un archivo que no se puede procesar devuelve `400`, un fallo de la herramienta
+    `500` y un servidor que no puede aislar `503`.
+  - *Configuracion*: seccion `[sandbox]` de `config.ini` (`plazoSegundos`, `memoriaMb` y
+    `exigirAislamiento`). Cada peticion tarda unas decimas mas por arrancar el proceso.
 
 ## [1.8.2] - 2026-12-08
 

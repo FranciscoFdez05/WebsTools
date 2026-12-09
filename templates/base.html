@@ -90,11 +90,14 @@
             <p class="resumenActualizacion" id="ventanaResumen"></p>
 
             <div class="progresoActualizacion" id="ventanaProgreso" hidden>
-                <div class="barraProgreso" role="progressbar" aria-label="Actualizacion en curso"><div class="rellenoProgreso"></div></div>
+                <div class="barraProgreso" id="ventanaBarra" role="progressbar" aria-label="Actualizacion en curso"
+                     aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="rellenoProgreso" id="ventanaRelleno"></div></div>
                 <div class="filaProgreso">
-                    <span id="ventanaFase"></span>
+                    <span id="ventanaFase" aria-live="polite"></span>
                     <span class="tiempoProgreso" id="ventanaTiempo"></span>
                 </div>
+                <!-- un paso por fase que anuncian docker-update.sh / install.sh; lo rellena actualizacion.js -->
+                <ol class="pasosActualizacion" id="ventanaPasos"></ol>
             </div>
 
             <p class="avisoVentana" id="ventanaAviso" hidden></p>

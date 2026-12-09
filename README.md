@@ -7,7 +7,7 @@
 [![python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue)](https://www.python.org/)
 [![licencia](https://img.shields.io/badge/licencia-MIT-green)](LICENSE)
 
-Navaja suiza web para ciberseguridad y administracion de sistemas: **116 herramientas** de
+Navaja suiza web para ciberseguridad y administracion de sistemas: **117 herramientas** de
 analisis de archivos, criptografia, OSINT, redes, texto, utilidades y descargas, reunidas en una sola
 interfaz. Se despliega con un unico comando en un servidor de la red local —con Docker o como
 servicio de systemd en Ubuntu Server— y queda accesible desde el navegador de cualquier
@@ -163,7 +163,7 @@ dispositivo de la LAN, sin instalar nada en los clientes.
 Las URLs antiguas bajo `/utilidades/` de estas cuatro herramientas y `/utilidades/vlc`
 redirigen a `/descargas/`.
 
-### 💻 JSON y Programacion (12)
+### 💻 JSON y Programacion (13)
 
 | Herramienta | Descripcion |
 | --- | --- |
@@ -179,6 +179,7 @@ redirigen a `/descargas/`.
 | Consulta JSONPath | Valores y rutas de un JSON con claves, indices, comodines, `..`, rangos y filtros `[?(@.campo op valor)]` |
 | Diff de JSON | Claves anadidas, eliminadas y valores cambiados entre dos JSON, con su ruta |
 | Formatear SQL | Indenta una consulta con palabras clave en mayusculas, o la minifica |
+| Texto a ASCII Art | Dibuja un texto con letras grandes en mas de 500 fuentes FIGlet (ANSI Shadow, Doom, Slant...), con ancho y alineacion |
 
 ### Ademas
 
@@ -200,6 +201,12 @@ redirigen a `/descargas/`.
   y en Traceroute y Analizar Macros (lanzan un proceso de hasta un minuto), y 2 al actualizar la aplicacion, para evitar abusos desde la red. Solo cuentan las llamadas a las
   herramientas: navegar por el catalogo no gasta cupo. Al alcanzarlo, la respuesta dice en JSON
   cuantos segundos faltan y lo repite en la cabecera `Retry-After`.
+- 📦 **Archivos en un proceso aislado** — las 17 herramientas de Analisis de Archivos leen lo que
+  subes en un proceso de un solo uso, con plazo, topes de memoria, CPU y disco, y un entorno sin
+  los secretos de la app. En Linux el kernel le impide ademas usar la red, leer el `.env` o
+  `data/` y escribir fuera de su directorio temporal (Landlock y seccomp), sin root ni
+  privilegios extra para el contenedor. Solo las tres herramientas de metadatos pueden lanzar
+  otro programa (exiftool).
 - 🐳 **Despliegue en un comando** — `./docker-up.sh` genera el `.env`, crea la `SECRET_KEY` y
   levanta el contenedor con todas las dependencias nativas ya incluidas.
 - 🐧 **Instalacion nativa en Ubuntu Server** — `./install.sh` instala los paquetes del sistema
@@ -210,8 +217,8 @@ redirigen a `/descargas/`.
   relee el catalogo de herramientas desde disco sin reiniciar el servidor.
 - ⬆️ **Actualizacion desde la propia web** — la version de la cabecera abre un menu que compara
   la instalada con la publicada en la rama de GitHub; "Actualizar ahora" abre una ventana con
-  lo que trae la version nueva (sacado del CHANGELOG) y el progreso de la actualizacion, sin
-  entrar por SSH al servidor. `/ajustes` ofrece lo mismo con mas detalle.
+  lo que trae la version nueva (sacado del CHANGELOG) y el progreso paso a paso, con porcentaje
+  y tiempos, sin entrar por SSH al servidor. `/ajustes` permite lo mismo y guarda la salida.
 - 🕘 **Herramientas recientes** — la pantalla principal recuerda las ultimas seis que has
   abierto y las deja a un clic. Se guardan en tu navegador, no en el servidor, asi que cada
   dispositivo tiene las suyas.
@@ -649,6 +656,9 @@ los definas a mano en `.env` ni en `docker-compose.yml`. Con `install.sh` el pue
 | `[app] ajustesSesionDias` | Dias que un navegador sigue dentro de Ajustes sin volver a pedir la contrasena (30) |
 | `[app] rateLimitStorageUri` | Donde se cuentan las peticiones por IP. `memory://` sirve con un solo proceso |
 | `[limites] maxStreamsVlc` | Streams de video para VLC emitidos a la vez (4 por defecto). Cada uno ocupa un hilo de gunicorn mientras se reproduce |
+| `[sandbox] plazoSegundos` | Segundos que puede tardar el analisis de un archivo antes de matar su proceso (60). Analizar Macros tiene su propio plazo de 30 s |
+| `[sandbox] memoriaMb` | Memoria maxima de ese proceso, solo en Linux (1536). |
+| `[sandbox] exigirAislamiento` | Con `true` (por defecto), si el kernel no puede cortar la red y el disco a ese proceso, las herramientas de archivos responden 503 en vez de analizar sin proteccion; el motivo queda en el log. Hace falta Linux 5.13 o superior con Landlock, en x86_64 o aarch64 (lo cumplen Ubuntu 22.04 y 24.04 y Debian 12). Con `false` analizan con lo que haya disponible. Sin efecto en Windows |
 | `[osint] timeoutSegundos` | Timeout de las consultas WHOIS/DNS |
 | `[osint] geolocalizacionUrl` | Servicio de geolocalizacion por IP |
 | `[osint] sherlockSitiosUrl` | De donde refresca Buscar Usuario la lista de sitios de Sherlock (una vez al dia). Vacia = usar solo la copia del repositorio |

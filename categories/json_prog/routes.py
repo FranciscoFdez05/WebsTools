@@ -2,7 +2,7 @@ from flask import Blueprint, jsonify, render_template
 
 from entrada import leerDatos
 
-from . import logic
+from . import ascii_art, logic
 
 jsonProgBp = Blueprint("json_prog", __name__, url_prefix="/json-prog")
 
@@ -167,6 +167,23 @@ TOOLS = {
             {"nombre": "modo", "tipo": "select", "etiqueta": "Modo", "opciones": list(logic.MODOS_SQL)},
         ],
     },
+    "texto-ascii": {
+        "nombre": "Texto a ASCII Art",
+        "descripcion": "Convierte un texto en letras grandes de ASCII Art con la fuente que elijas",
+        "detalle": "Dibuja el texto con una fuente FIGlet (ANSI Shadow, Doom, Slant, Standard y cientos mas), respetando los saltos de linea. Al cambiar de fuente el dibujo se regenera solo. Muchas fuentes no tienen la ñ ni las tildes: si falta algun caracter, el resultado lo indica.",
+        "casosUso": [
+            "Crear el banner de inicio de un script o una aplicacion de consola",
+            "Poner un titulo vistoso en un README o en un mensaje de bienvenida (motd)",
+            "Separar secciones en un archivo de codigo o de configuracion",
+        ],
+        "icono": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 16l3-8 3 8M8.1 13h3.8"/><path d="M15 16h3"/>',
+        "campos": [
+            {"nombre": "texto", "tipo": "textarea", "etiqueta": "Texto", "placeholder": "METADATA\nMANAGER", "requerido": True},
+            {"nombre": "fuente", "tipo": "select", "etiqueta": "Fuente", "opciones": list(ascii_art.FUENTES), "defecto": ascii_art.FUENTE_POR_DEFECTO},
+            {"nombre": "alineacion", "tipo": "select", "etiqueta": "Alineacion", "opciones": list(ascii_art.ALINEACIONES)},
+            {"nombre": "ancho", "tipo": "number", "etiqueta": "Ancho maximo en columnas", "ayuda": f"De {ascii_art.ANCHO_MINIMO} a {ascii_art.ANCHO_MAXIMO}", "defecto": ascii_art.ANCHO_POR_DEFECTO},
+        ],
+    },
 }
 
 
@@ -284,5 +301,19 @@ def apiFormatearSql():
     datos = leerDatos()
     try:
         return jsonify(logic.formatearSql(datos.get("textoSql", ""), datos.get("modo", "formatear")))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@jsonProgBp.route("/api/texto-ascii", methods=["POST"])
+def apiTextoAscii():
+    datos = leerDatos()
+    try:
+        return jsonify(ascii_art.generarAsciiArt(
+            datos.get("texto", ""),
+            datos.get("fuente", ascii_art.FUENTE_POR_DEFECTO),
+            datos.get("ancho", ascii_art.ANCHO_POR_DEFECTO),
+            datos.get("alineacion", "izquierda"),
+        ))
     except ValueError as error:
         return jsonify({"error": str(error)}), 400

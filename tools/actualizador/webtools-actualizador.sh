@@ -15,6 +15,8 @@ DATOS="data/tmp"
 SOLICITADA="$DATOS/actualizacion.solicitada.json"
 LATIDO="$DATOS/vigilante.latido"
 CERROJO="$DATOS/actualizacion.lock"
+# docker-update.sh / install.sh dejan aqui el paso en curso: es la lista de pasos de la ventana
+FASE="$(pwd)/$DATOS/actualizacion.fase"
 
 mkdir -p "$DATOS"
 # se toca en cada pasada, haya o no senial: es como el panel de Ajustes sabe que el vigilante
@@ -78,6 +80,9 @@ temporal.replace(ruta)
 PYEOF
 }
 
+# la fase de la actualizacion anterior no puede hacerse pasar por la de esta; antes de
+# marcar "en_marcha", que es cuando la app empieza a leerla
+rm -f "$FASE"
 escribir_estado en_marcha ""
 
 # Docker si hay un docker-compose.yml y el contenedor "webtools" esta corriendo; si no,
@@ -97,10 +102,10 @@ modo_despliegue() {
 MODO=$(modo_despliegue)
 case "$MODO" in
     docker)
-        salida=$(./docker-update.sh 2>&1) && resultado=ok || resultado=fallo
+        salida=$(WT_FASE_ARCHIVO="$FASE" ./docker-update.sh 2>&1) && resultado=ok || resultado=fallo
         ;;
     systemd)
-        salida=$(./install.sh --actualizar 2>&1) && resultado=ok || resultado=fallo
+        salida=$(WT_FASE_ARCHIVO="$FASE" ./install.sh --actualizar 2>&1) && resultado=ok || resultado=fallo
         ;;
     *)
         salida="No se detecto un despliegue Docker (contenedor webtools) ni un servicio systemd (webstools) activo: no se sabe con que actualizar."

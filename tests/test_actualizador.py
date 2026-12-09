@@ -210,6 +210,7 @@ def canalTemporal(monkeypatch, tmp_path):
     monkeypatch.setattr(actualizador, "RUTA_SOLICITADA", datos / "actualizacion.solicitada.json")
     monkeypatch.setattr(actualizador, "RUTA_ESTADO", datos / "actualizacion.estado.json")
     monkeypatch.setattr(actualizador, "RUTA_LATIDO", datos / "vigilante.latido")
+    monkeypatch.setattr(actualizador, "RUTA_FASE", datos / "actualizacion.fase")
     return datos
 
 
@@ -221,6 +222,7 @@ def test_panelActualizacion_sinNadaPedidoTodaviaMuestraReposo(canalTemporal):
         "solicitadaHaceSegundos": None,
         "vigilanteVisto": False,
         "ultimoResultado": None,
+        "fase": None,
     }
 
 
@@ -294,3 +296,97 @@ def test_panelActualizacion_solicitudSinConsumirCuentaComoEnMarcha(canalTemporal
 
     assert panel["enMarcha"] is True
     assert panel["solicitadaHaceSegundos"] is not None
+
+
+def _escribirFase(fase, detalle=""):
+    actualizador._escribirJsonAtomico(actualizador.RUTA_FASE, {
+        "fase": fase,
+        "momento": "2026-12-09T10:00:00+01:00",
+        "detalle": detalle,
+    })
+
+
+def _vigilanteTrabajando():
+    actualizador._escribirJsonAtomico(actualizador.RUTA_ESTADO, {
+        "estado": "en_marcha",
+        "actualizadoEn": datetime.now().isoformat(timespec="seconds"),
+    })
+
+
+def test_panelActualizacion_faseEnCursoMientrasElVigilanteTrabaja(canalTemporal):
+    _vigilanteTrabajando()
+    _escribirFase("construyendo", "2.1.0")
+
+    panel = actualizador.panelActualizacion()
+
+    assert panel["enMarcha"] is True
+    assert panel["fase"] == {
+        "fase": "construyendo",
+        "momento": "2026-12-09T10:00:00+01:00",
+        "detalle": "2.1.0",
+    }
+
+
+def test_panelActualizacion_faseVolviendoSeExpone(canalTemporal):
+    _vigilanteTrabajando()
+    _escribirFase("volviendo", "2.0.0")
+
+    assert actualizador.panelActualizacion()["fase"]["fase"] == "volviendo"
+
+
+def test_panelActualizacion_faseDeOtraVezSinVigilanteTrabajandoSeIgnora(canalTemporal):
+    # pedida pero sin recoger: el "correcta" que queda es de la actualizacion anterior
+    actualizador._escribirJsonAtomico(actualizador.RUTA_SOLICITADA, {
+        "solicitadaEn": datetime.now().isoformat(timespec="seconds"),
+        "versionInstalada": VERSION,
+    })
+    _escribirFase("correcta", "2.0.0")
+
+    panel = actualizador.panelActualizacion()
+
+    assert panel["enMarcha"] is True
+    assert panel["fase"] is None
+
+
+def test_panelActualizacion_faseConActualizacionTerminadaSeIgnora(canalTemporal):
+    actualizador._escribirJsonAtomico(actualizador.RUTA_ESTADO, {
+        "estado": "ok",
+        "actualizadoEn": "2026-12-09T10:05:00",
+        "salida": "",
+    })
+    _escribirFase("correcta", "2.0.0")
+
+    assert actualizador.panelActualizacion()["fase"] is None
+
+
+@pytest.mark.parametrize("contenido", [
+    '{"fase": "borrando-todo", "momento": "", "detalle": ""}',
+    '["construyendo"]',
+    '{"fase": "constru',
+    "",
+])
+def test_panelActualizacion_faseDesconocidaOCorruptaSeIgnora(canalTemporal, contenido):
+    _vigilanteTrabajando()
+    actualizador.RUTA_FASE.write_text(contenido, encoding="utf-8")
+
+    assert actualizador.panelActualizacion()["fase"] is None
+
+
+def test_panelActualizacion_faseSinCamposOpcionales(canalTemporal):
+    _vigilanteTrabajando()
+    actualizador.RUTA_FASE.write_text('{"fase": "descargando"}', encoding="utf-8")
+
+    assert actualizador.panelActualizacion()["fase"] == {"fase": "descargando", "momento": "", "detalle": ""}
+
+
+def test_solicitarActualizacion_borraLaFaseAnterior(canalTemporal):
+    _escribirFase("correcta", "2.0.0")
+
+    resultado = actualizador.solicitarActualizacion()
+
+    assert resultado["aceptada"] is True
+    assert not actualizador.RUTA_FASE.exists()
+
+
+def test_solicitarActualizacion_sinFaseAnteriorNoFalla(canalTemporal):
+    assert actualizador.solicitarActualizacion()["aceptada"] is True

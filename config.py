@@ -95,6 +95,14 @@ class Config:
     rateLimitPesadas = _leerStr("limites", "rateLimitPesadas", "3 per minute")
     maxStreamsVlc = _leerInt("limites", "maxStreamsVlc", 4, 1)
 
+    # proceso aislado de Analisis de Archivos (ver categories/archivos/sandbox.py)
+    sandboxPlazoSegundos = _leerInt("sandbox", "plazoSegundos", 60, 1)
+    # ocultar un archivo en una imagen de 40 Mpx (el tope) reserva casi 1 GB, y el limite cuenta
+    # ademas las bibliotecas cargadas
+    sandboxMemoriaMb = _leerInt("sandbox", "memoriaMb", 1536, 256)
+    # True: si el kernel no puede cortar la red y el disco al proceso, no se analiza nada
+    sandboxExigirAislamiento = _leerBool("sandbox", "exigirAislamiento", True)
+
     # por defecto NO: sin un proxy inverso delante que la reescriba, la cabecera la pone quien
     # hace la peticion, y cualquiera podria cambiarla en cada llamada para saltarse el limite
     confiarXForwardedFor = os.environ.get(

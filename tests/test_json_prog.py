@@ -2,7 +2,8 @@ import json
 
 import pytest
 
-from categories.json_prog import logic
+from app import app, limiter
+from categories.json_prog import ascii_art, logic
 
 
 def test_formatearJson():
@@ -255,3 +256,69 @@ def test_minificarSql():
 def test_formatearSql_errores(texto, modo):
     with pytest.raises(ValueError):
         logic.formatearSql(texto, modo)
+
+
+# --- Texto a ASCII Art ---------------------------------------------------------------------------
+
+def test_generarAsciiArt_dibujaConLaFuentePorDefecto():
+    resultado = ascii_art.generarAsciiArt("HI")
+    assert resultado["resultado"].split("\n")[0] == "██╗  ██╗██╗"
+    assert len(resultado["resultado"].split("\n")) == 6
+    assert resultado["omitidos"] == []
+
+
+def test_generarAsciiArt_respetaLosSaltosDeLinea():
+    unaLinea = ascii_art.generarAsciiArt("A")["resultado"].count("\n")
+    assert ascii_art.generarAsciiArt("A\r\nA")["resultado"].count("\n") > unaLinea * 2
+
+
+def test_generarAsciiArt_alineaALaDerecha():
+    primeraLinea = ascii_art.generarAsciiArt("A", ancho="60", alineacion="derecha")["resultado"].split("\n")[0]
+    assert primeraLinea.startswith(" " * 30)
+
+
+def test_generarAsciiArt_parteLoQueNoCabeEnElAncho():
+    resultado = ascii_art.generarAsciiArt("METADATA MANAGER", ancho=40)["resultado"]
+    assert max(len(linea) for linea in resultado.split("\n")) <= 40
+
+
+def test_generarAsciiArt_avisaDeLosCaracteresQueFaltan():
+    assert ascii_art.generarAsciiArt("Año")["omitidos"] == ["ñ"]
+
+
+@pytest.mark.parametrize("parametros", [
+    {"texto": "  \n "},
+    {"texto": "a" * (ascii_art.MAX_CARACTERES_TEXTO + 1)},
+    {"texto": "\n".join("a" * (ascii_art.MAX_LINEAS_TEXTO + 1))},
+    {"texto": "ñ"},
+    {"texto": "a", "fuente": "../../etc/passwd"},
+    {"texto": "a", "alineacion": "arriba"},
+    {"texto": "a", "ancho": "ancho"},
+    {"texto": "a", "ancho": ""},
+    {"texto": "a", "ancho": ascii_art.ANCHO_MAXIMO + 1},
+    {"texto": "W", "fuente": "Doh", "ancho": ascii_art.ANCHO_MINIMO},
+])
+def test_generarAsciiArt_rechazaEntradasNoValidas(parametros):
+    with pytest.raises(ValueError):
+        ascii_art.generarAsciiArt(**parametros)
+
+
+def test_fuentesAsciiArt_excluyeLasLentas():
+    assert ascii_art.FUENTES["ANSI Shadow"] == "ansi_shadow"
+    assert not ascii_art.FUENTES_LENTAS & set(ascii_art.FUENTES.values())
+
+
+@pytest.fixture
+def cliente():
+    # el limitador vive en el modulo app: sin resetear se heredaria el cupo de otros tests
+    with app.app_context():
+        limiter.reset()
+    return app.test_client()
+
+
+def test_apiTextoAscii(cliente):
+    respuesta = cliente.post("/json-prog/api/texto-ascii", json={"texto": "Hola", "fuente": "Standard"})
+    assert respuesta.status_code == 200
+    assert "|_| |_|" in respuesta.get_json()["resultado"]
+
+    assert cliente.post("/json-prog/api/texto-ascii", json={"texto": ""}).status_code == 400

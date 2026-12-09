@@ -34,6 +34,8 @@ bcrypt==5.1.0
 argon2-cffi==25.1.0
 # Formateador SQL (JSON y Programacion): tokenizador tolerante a varios dialectos
 sqlparse==0.6.1
+# Texto a ASCII Art (JSON y Programacion): motor FIGlet con sus fuentes incluidas
+pyfiglet==1.0.4
 # Analizar Macros de Office (Archivos): olevba extrae y clasifica macros VBA y XLM; no hay
 # alternativa en la libreria estandar para leer el formato OLE/VBA. pyparsing se fija porque
 # oletools 0.60 usa su API antigua (camelCase), que una 4.x podria retirar

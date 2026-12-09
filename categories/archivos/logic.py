@@ -16,11 +16,6 @@ from collections import Counter
 
 from PIL import Image
 
-try:
-    from pypdf import PdfReader
-except ImportError:
-    PdfReader = None
-
 # una imagen de pocos KB puede declarar decenas de miles de pixeles por lado y agotar la memoria
 # al decodificarla; Pillow avisa a partir de este tope y falla al doble, y aqui el aviso tambien
 # se convierte en error para que el limite sea firme
@@ -235,7 +230,11 @@ def _verMetadatosImagen(fileBytes, nombreDeclarado=""):
 
 
 def _verMetadatosPdf(fileBytes):
-    if PdfReader is None:
+    # aqui y no en la cabecera: es dos tercios de lo que tarda en cargar este modulo, y cada
+    # peticion lo carga de nuevo en su proceso aislado
+    try:
+        from pypdf import PdfReader
+    except ImportError:
         raise ValueError("Soporte de PDF no disponible en el servidor")
     try:
         lector = PdfReader(io.BytesIO(fileBytes))

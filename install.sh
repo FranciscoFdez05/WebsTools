@@ -29,6 +29,23 @@ aviso()  { printf '\n\033[33m%s\033[0m\n' "$*"; }
 error()  { printf '\n\033[31m%s\033[0m\n' "$*" >&2; }
 paso()   { printf '\n\033[36m── %s\033[0m\n' "$*"; }
 
+# Fase en curso, para la lista de pasos de la ventana de actualizacion. Solo si la pide el
+# vigilante (WT_FASE_ARCHIVO): a mano por SSH no hace falta. $1 es una clave fija que entiende
+# la ventana; $2, un texto opcional (la version). Temporal y renombrado: la app lo lee cada
+# pocos segundos y nunca debe ver un JSON a medias. Si falla, la actualizacion sigue igual.
+fase() {
+    [ -n "$WT_FASE_ARCHIVO" ] || return 0
+    # mktemp: el directorio lo comparte el contenedor, y un nombre predecible le dejaria
+    # plantar un enlace simbolico que este `>` seguiria en el host
+    temporal=$(mktemp "$WT_FASE_ARCHIVO.tmp.XXXXXX" 2>/dev/null) || return 0
+    # mktemp crea en 0600 y mv lo conserva: la app (otro usuario en Docker) debe poder leerlo
+    chmod 644 "$temporal" 2>/dev/null || true
+    printf '{"fase": "%s", "momento": "%s", "detalle": "%s"}\n' "$1" "$(date -Is)" "${2:-}" \
+        > "$temporal" 2>/dev/null && mv -f "$temporal" "$WT_FASE_ARCHIVO" 2>/dev/null \
+        || rm -f "$temporal" 2>/dev/null
+    return 0
+}
+
 ACTUALIZAR=0
 for argumento in "$@"; do
     case "$argumento" in
@@ -40,6 +57,7 @@ done
 
 # ── 0. Comprobaciones previas ─────────────────────────────────────────────────
 paso "Comprobando el sistema"
+fase comprobando
 
 # Como root, el clon y el venv quedan a nombre de root y el servicio correria como root sin
 # necesidad. Se instala como el usuario normal, que es el dueno del clon y el que ejecutara
@@ -79,6 +97,7 @@ VERSION_ANTERIOR="$(sed -n 's/^VERSION = "\(.*\)"/\1/p' version.py | head -n 1)"
 
 if [ "$ACTUALIZAR" -eq 1 ]; then
     paso "Descargando la version nueva (instalada: $VERSION_ANTERIOR)"
+    fase descargando
 
     if [ ! -d .git ]; then
         error "Esto no es un clon de git, asi que no hay de donde traer la version nueva."
@@ -121,6 +140,8 @@ fi
 
 # ── 2. Paquetes del sistema ───────────────────────────────────────────────────
 paso "Instalando los paquetes del sistema"
+# sin imagen que construir, "construyendo" son los paquetes y el entorno virtual
+fase construyendo "$VERSION"
 echo "$PAQUETES_APT" | tr ' ' '\n' | sed 's/^/    /'
 sudo apt-get update -qq
 # DEBIAN_FRONTEND: que exiftool/ffmpeg no se paren en una pregunta de configuracion
@@ -195,6 +216,7 @@ PORT="$(.venv/bin/python -c "import configparser;c=configparser.ConfigParser();c
 
 # ── 7. Servicio de systemd ────────────────────────────────────────────────────
 paso "Registrando el servicio $SERVICIO"
+fase levantando "$VERSION"
 
 # Los mismos parametros de gunicorn que el Dockerfile, y por las mismas razones: un solo
 # proceso con hilos para que el limitador comparta sus contadores, y timeout de 180 s porque
@@ -247,6 +269,7 @@ fi
 # /healthz cuenta las herramientas del catalogo y responde 503 si no hay ninguna: distingue
 # "el proceso esta arriba" de "la aplicacion sirve"
 paso "Esperando a que responda (hasta ${ESPERA_SALUD}s)"
+fase esperando "$VERSION"
 
 comprobar_salud() {
     .venv/bin/python -c "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:${PORT}/healthz',timeout=5).read().decode())" 2>/dev/null
@@ -283,6 +306,7 @@ FIN
 fi
 
 comprobar_salud || true
+fase correcta "$VERSION"
 
 # ── 11. Listo ─────────────────────────────────────────────────────────────────
 IP="$(hostname -I 2>/dev/null | awk '{print $1}')"

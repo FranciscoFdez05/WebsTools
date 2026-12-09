@@ -4,7 +4,7 @@ from urllib.parse import quote
 
 from flask import Blueprint, Response, jsonify, render_template, request
 
-from . import comprimidos, ejecutables, inspeccion, logic, macros
+from . import inspeccion, logic, macros, sandbox
 
 archivosBp = Blueprint("archivos", __name__, url_prefix="/archivos")
 
@@ -272,7 +272,7 @@ def apiVerificarHash():
     if archivo is None:
         return jsonify({"error": "Falta el archivo"}), 400
     try:
-        resultado = logic.verificarHash(archivo.read(), request.form.get("hashEsperado", ""), request.form.get("algoritmo", "sha256"))
+        resultado = sandbox.ejecutar("verificarHash", archivo.read(), request.form.get("hashEsperado", ""), request.form.get("algoritmo", "sha256"))
         return jsonify(resultado)
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
@@ -284,7 +284,7 @@ def apiGenerarHashes():
     if archivo is None:
         return jsonify({"error": "Falta el archivo"}), 400
     try:
-        resultado = logic.generarHashes(archivo.read())
+        resultado = sandbox.ejecutar("generarHashes", archivo.read())
         return jsonify(resultado)
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
@@ -296,7 +296,7 @@ def apiDetectarTipo():
     if archivo is None:
         return jsonify({"error": "Falta el archivo"}), 400
     try:
-        resultado = logic.detectarTipoArchivo(archivo.read(), archivo.filename or "")
+        resultado = sandbox.ejecutar("detectarTipoArchivo", archivo.read(), archivo.filename or "")
         return jsonify(resultado)
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
@@ -308,7 +308,7 @@ def apiCalcularEntropia():
     if archivo is None:
         return jsonify({"error": "Falta el archivo"}), 400
     try:
-        resultado = logic.calcularEntropia(archivo.read())
+        resultado = sandbox.ejecutar("calcularEntropia", archivo.read())
         return jsonify(resultado)
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
@@ -320,7 +320,7 @@ def apiVerMetadatos():
     if archivo is None:
         return jsonify({"error": "Falta el archivo"}), 400
     try:
-        resultado = logic.verMetadatos(archivo.read(), archivo.filename or "")
+        resultado = sandbox.ejecutar("verMetadatos", archivo.read(), archivo.filename or "")
         return jsonify(resultado)
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
@@ -332,7 +332,7 @@ def apiEliminarMetadatos():
     if archivo is None:
         return jsonify({"error": "Falta el archivo"}), 400
     try:
-        archivoLimpio, extension = logic.eliminarMetadatos(archivo.read(), archivo.filename or "")
+        archivoLimpio, extension = sandbox.ejecutar("eliminarMetadatos", archivo.read(), archivo.filename or "")
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
     nombreSalida = f"sin-metadatos.{extension}"
@@ -349,7 +349,7 @@ def apiEditarMetadatos():
     if archivo is None:
         return jsonify({"error": "Falta el archivo"}), 400
     try:
-        archivoEditado, extension = logic.editarMetadatosImagen(archivo.read(), request.form.get("metadatosJson", ""), archivo.filename or "")
+        archivoEditado, extension = sandbox.ejecutar("editarMetadatosImagen", archivo.read(), request.form.get("metadatosJson", ""), archivo.filename or "")
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
     nombreSalida = f"metadatos-editados.{extension}"
@@ -366,7 +366,7 @@ def apiExtraerStrings():
     if archivo is None:
         return jsonify({"error": "Falta el archivo"}), 400
     try:
-        resultado = logic.extraerStrings(archivo.read(), request.form.get("longitudMinima", 4))
+        resultado = sandbox.ejecutar("extraerStrings", archivo.read(), request.form.get("longitudMinima", 4))
         return jsonify(resultado)
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
@@ -378,7 +378,8 @@ def apiVisorBd():
     if archivo is None:
         return jsonify({"error": "Falta el archivo"}), 400
     try:
-        resultado = logic.explorarBaseDatos(
+        resultado = sandbox.ejecutar(
+            "explorarBaseDatos",
             archivo.read(),
             request.form.get("tabla", ""),
             request.form.get("limite", logic.FILAS_POR_DEFECTO_BD),
@@ -395,7 +396,7 @@ def apiAnalizarFirma():
     if archivo is None:
         return jsonify({"error": "Falta el archivo"}), 400
     try:
-        resultado = logic.analizarFirmaDigital(archivo.read(), archivo.filename or "")
+        resultado = sandbox.ejecutar("analizarFirmaDigital", archivo.read(), archivo.filename or "")
         return jsonify(resultado)
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
@@ -415,7 +416,7 @@ def apiOcultarEnImagen():
     else:
         secreto, nombreSecreto = texto.encode("utf-8"), "mensaje.txt"
     try:
-        imagenOculta = logic.ocultarArchivoEnImagen(imagen.read(), secreto, nombreSecreto, request.form.get("contrasena", ""))
+        imagenOculta = sandbox.ejecutar("ocultarArchivoEnImagen", imagen.read(), secreto, nombreSecreto, request.form.get("contrasena", ""))
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
     base = os.path.splitext(os.path.basename(imagen.filename or ""))[0] or "imagen"
@@ -428,38 +429,38 @@ def apiExtraerDeImagen():
     if imagen is None:
         return jsonify({"error": "Falta la imagen"}), 400
     try:
-        nombre, datos = logic.extraerArchivoDeImagen(imagen.read(), request.form.get("contrasena", ""))
+        nombre, datos = sandbox.ejecutar("extraerArchivoDeImagen", imagen.read(), request.form.get("contrasena", ""))
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
     # con el tipo real la pagina previsualiza el archivo si es una imagen
     return _respuestaDescarga(datos, nombre, mimetypes.guess_type(nombre)[0] or "application/octet-stream")
 
 
-def _ejecutarSobreArchivo(funcion, *argumentos):
-    """Lee el archivo subido y aplica la funcion, convirtiendo los errores esperados en 400."""
+def _ejecutarSobreArchivo(nombreFuncion, *argumentos):
+    """Aplica la funcion al archivo subido dentro del sandbox, convirtiendo los errores esperados en 400."""
     archivo = request.files.get("archivo")
     if archivo is None:
         return jsonify({"error": "Falta el archivo"}), 400
     try:
-        return jsonify(funcion(archivo.read(), *argumentos))
+        return jsonify(sandbox.ejecutar(nombreFuncion, archivo.read(), *argumentos))
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
 
 
 @archivosBp.route("/api/inspeccionar-comprimido", methods=["POST"])
 def apiInspeccionarComprimido():
-    return _ejecutarSobreArchivo(comprimidos.inspeccionarComprimido)
+    return _ejecutarSobreArchivo("inspeccionarComprimido")
 
 
 @archivosBp.route("/api/analizar-pdf", methods=["POST"])
 def apiAnalizarPdf():
-    return _ejecutarSobreArchivo(inspeccion.analizarPdf)
+    return _ejecutarSobreArchivo("analizarPdf")
 
 
 @archivosBp.route("/api/visor-hexadecimal", methods=["POST"])
 def apiVisorHexadecimal():
     return _ejecutarSobreArchivo(
-        inspeccion.volcadoHexadecimal,
+        "volcadoHexadecimal",
         request.form.get("desplazamiento", "0"),
         request.form.get("longitud", inspeccion.BYTES_POR_DEFECTO_HEX),
     )
@@ -467,7 +468,7 @@ def apiVisorHexadecimal():
 
 @archivosBp.route("/api/analizar-ejecutable", methods=["POST"])
 def apiAnalizarEjecutable():
-    return _ejecutarSobreArchivo(ejecutables.analizarEjecutable)
+    return _ejecutarSobreArchivo("analizarEjecutable")
 
 
 @archivosBp.route("/api/analizar-macros", methods=["POST"])
