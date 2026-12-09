@@ -16,6 +16,8 @@ Todos los cambios reseñables de WebsTools. El formato sigue
 
 - **Portada a toda la altura**: en escritorio las tarjetas de categoria crecen hasta ocupar el hueco
   entre la cabecera y el pie, con el icono y el titulo proporcionados al alto de la ventana.
+- **Cabecera de herramienta compacta**: icono, titulo, descripcion y enlace de vuelta comparten una
+  sola franja, para que el formulario y el resultado empiecen mas arriba.
 - **Ventana de actualizacion paso a paso**: la barra muestra el porcentaje y debajo aparece la
   lista de pasos (recogida, descarga, construccion, reinicio y comprobacion) con lo que tarda
   cada uno, e indica en cual ha fallado si se vuelve a la version anterior. `docker-update.sh` e
@@ -26,6 +28,12 @@ Todos los cambios reseñables de WebsTools. El formato sigue
   azul-violeta que las ilustraciones de categoria en lugar del trazo fino sobre fondo
   translucido. Se generan con `tools/generar_iconos_herramientas.py` a partir del `icono` de
   cada `TOOLS`; las herramientas sin archivo generado usan `_defecto.svg`.
+
+### Corregido
+
+- **Cabecera sin IP publica, velocidad ni recursos del servidor**: `estado-cabecera.js` y
+  `actualizacion.js` definian la misma funcion global y la segunda pisaba a la primera, asi que
+  los datos llegaban pero se descartaban. Ahora `estado-cabecera.js` se carga como modulo.
 
 ## [2.0.0] - 2026-12-09
 

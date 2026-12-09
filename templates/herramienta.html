@@ -5,18 +5,16 @@
 {% block bodyClass %}paginaHerramienta{% endblock %}
 
 {% block content %}
-<a class="enlaceVolver" href="{{ url_for(categoriaSlug.replace('-', '_') ~ '.index') }}">&larr; Volver a {{ nombreCategoria(categoriaSlug) }}</a>
-
 {# el icono es SVG escrito a mano en el TOOLS de cada categoria, igual que en las tarjetas #}
 <header class="cabeceraHerramienta">
     <span class="iconoHerramienta iconoHerramienta--pagina" aria-hidden="true">
         <img src="{{ urlIconoHerramienta(categoriaSlug, toolSlug) }}" alt="" width="64" height="64">
     </span>
     <div class="textoCabeceraHerramienta">
-        <span class="etiquetaCategoria">{{ nombreCategoria(categoriaSlug) }}</span>
         <h1>{{ tool.nombre }}</h1>
         <p class="descripcionHerramienta">{{ tool.descripcion }}</p>
     </div>
+    <a class="enlaceVolver" href="{{ url_for(categoriaSlug.replace('-', '_') ~ '.index') }}">&larr; Volver a {{ nombreCategoria(categoriaSlug) }}</a>
 </header>
 
 {% if tool.detalle or tool.casosUso %}

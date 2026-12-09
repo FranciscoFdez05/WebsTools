@@ -120,7 +120,9 @@
     </div>
 
     <script src="{{ urlEstatico('js/reloj.js') }}"></script>
-    <script src="{{ urlEstatico('js/estado-cabecera.js') }}"></script>
+    <!-- como modulo: comparte nombres de funcion con actualizacion.js y herramienta.js, y en el
+         ambito global la ultima en cargarse pisa a las demas -->
+    <script type="module" src="{{ urlEstatico('js/estado-cabecera.js') }}"></script>
     <script src="{{ urlEstatico('js/actualizacion.js') }}"></script>
     <script src="{{ urlEstatico('js/recientes.js') }}"></script>
     {% block scripts %}{% endblock %}
