@@ -14,6 +14,8 @@ Todos los cambios reseñables de WebsTools. El formato sigue
 
 ### Cambiado
 
+- **Portada a toda la altura**: en escritorio las tarjetas de categoria crecen hasta ocupar el hueco
+  entre la cabecera y el pie, con el icono y el titulo proporcionados al alto de la ventana.
 - **Ventana de actualizacion paso a paso**: la barra muestra el porcentaje y debajo aparece la
   lista de pasos (recogida, descarga, construccion, reinicio y comprobacion) con lo que tarda
   cada uno, e indica en cual ha fallado si se vuelve a la version anterior. `docker-update.sh` e

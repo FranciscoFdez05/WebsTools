@@ -860,6 +860,37 @@ body.paginaAjustes .contenido {
     .botonCategoria { aspect-ratio: auto; }
 }
 
+/* en escritorio la rejilla de la portada crece hasta el pie y sus filas se reparten el alto
+   sobrante; si la ventana es baja, las tarjetas conservan su proporcion y la pagina se desplaza */
+@media (min-width: 761px) {
+    body.paginaPortada .contenido {
+        display: flex;
+        flex-direction: column;
+        padding-bottom: 1.1rem;
+    }
+
+    body.paginaPortada #vistaPrincipal {
+        flex: 1 0 auto;
+        display: flex;
+        flex-direction: column;
+    }
+
+    body.paginaPortada .cuadriculaCategorias {
+        flex: 1 0 auto;
+    }
+
+    /* el contenido acompana al alto de la ventana para que la tarjeta no quede vacia */
+    body.paginaPortada .iconoCategoria {
+        width: clamp(3.25rem, 8.5vh, 5.5rem);
+        height: clamp(3.25rem, 8.5vh, 5.5rem);
+        margin-bottom: 0.9rem;
+    }
+
+    body.paginaPortada .botonCategoria h2 {
+        font-size: clamp(1.05rem, 2.2vh, 1.35rem);
+    }
+}
+
 /* los dos margenes auto (icono arriba, metaCategoria abajo) reparten el hueco: el bloque
    icono-titulo-descripcion queda centrado y el contador sigue pegado al pie */
 /* la imagen (static/img/categorias) ya trae su baldosa con degradado y esquinas redondeadas;
