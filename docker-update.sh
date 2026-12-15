@@ -57,6 +57,7 @@ SIN_PULL=0
 SERVICIO="webtools"
 IMAGEN="webstools"
 ESPERA_SALUD=90   # segundos que se le dan a la version nueva para responder
+TIMEOUT_CONSULTA=5   # segundos maximos de cada consulta a /healthz
 
 # Con sudo, el git pull deja los ficheros del repositorio a nombre de root, y a
 # partir de ahi ni tu usuario ni el boton de actualizar de la propia web pueden
@@ -95,9 +96,11 @@ version_del_codigo() {
 # llegado hasta aqui, y para el resto queda el propio contenedor
 comprobar_salud() {
     if command -v curl >/dev/null 2>&1; then
-        curl -fsS "http://localhost:${PORT}/healthz" 2>/dev/null
+        # gunicorn acepta conexiones antes de tener la app cargada: sin plazo, curl se queda
+        # esperando la respuesta y la vuelta atras no llega nunca
+        curl -fsS --max-time "$TIMEOUT_CONSULTA" "http://localhost:${PORT}/healthz" 2>/dev/null
     else
-        run_py "import urllib.request;print(urllib.request.urlopen('http://localhost:${PORT}/healthz',timeout=5).read().decode())" 2>/dev/null
+        run_py "import urllib.request;print(urllib.request.urlopen('http://localhost:${PORT}/healthz',timeout=${TIMEOUT_CONSULTA}).read().decode())" 2>/dev/null
     fi
 }
 
@@ -247,14 +250,16 @@ else
     fase esperando "$VERSION_NUEVA"
     motivo="no responde tras ${ESPERA_SALUD}s"
 fi
+# segundos de reloj y no intentos: cada consulta puede tardar hasta TIMEOUT_CONSULTA
+inicioEspera=$(date +%s)
 while [ "$i" -lt "$ESPERA_SALUD" ]; do
     if comprobar_salud >/dev/null 2>&1; then
         sano=1
         break
     fi
-    i=$((i + 1))
     printf '.'
     sleep 1
+    i=$(($(date +%s) - inicioEspera))
 done
 printf '\n'
 
