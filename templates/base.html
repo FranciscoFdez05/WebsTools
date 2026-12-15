@@ -59,19 +59,10 @@
             <span class="fechaHora" id="fechaHora"></span>
             <a class="avisoActualizacion" id="avisoActualizacion" href="{{ url_for('ajustes') }}"
                data-api-url="{{ url_for('apiVersion') }}" hidden>Actualizacion disponible</a>
-            {% if panelDev %}
-            {% if panelDev.mantenimiento %}
+            {% if panelDev and panelDev.mantenimiento %}
             <!-- recordatorio para el admin: los demas ven la pagina de mantenimiento -->
             <a class="pastillaEstado pastillaMantenimiento" href="{{ url_for('ajustes') }}#sistema"
                title="La web esta cerrada a todos menos al administrador. Se desactiva en Ajustes > Sistema">Mantenimiento</a>
-            {% endif %}
-            <!-- panel Dev (solo administrador): errores tolerados, logs, procesos y sandbox -->
-            <button type="button" class="botonDev{% if panelDev.errores %} botonDev--conErrores{% endif %}" id="botonDev"
-                    aria-haspopup="dialog" aria-controls="ventanaDev"
-                    title="Panel Dev: errores, logs, procesos y sandbox" aria-label="Panel Dev">
-                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 7 5 5-5 5M12.5 18H19" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                <span class="contadorDev" id="contadorDev"
-                    {% if not panelDev.errores %}hidden{% endif %}>{{ panelDev.errores }}</span></button>
             {% endif %}
             {% if sesionActual %}
             <!-- quien esta dentro en este navegador: administrador (enlaza a Cuentas) o una cuenta limitada -->
@@ -88,6 +79,15 @@
                 <span class="rolSesion">Usuario</span>
             </span>
             {% endif %}
+            {% endif %}
+            {% if panelDev %}
+            <!-- panel Dev (solo administrador): errores tolerados, logs, procesos y sandbox -->
+            <button type="button" class="botonDev{% if panelDev.errores %} botonDev--conErrores{% endif %}" id="botonDev"
+                    aria-haspopup="dialog" aria-controls="ventanaDev"
+                    title="Panel Dev: errores, logs, procesos y sandbox" aria-label="Panel Dev">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 7 5 5-5 5M12.5 18H19" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span class="contadorDev" id="contadorDev"
+                    {% if not panelDev.errores %}hidden{% endif %}>{{ panelDev.errores }}</span></button>
             {% endif %}
             <a class="enlaceAjustes" href="{{ url_for('ajustes') }}" title="Ajustes" aria-label="Ajustes"></a>
             {% if sesionActual %}
