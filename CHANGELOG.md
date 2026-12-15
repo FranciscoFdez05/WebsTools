@@ -4,7 +4,7 @@ Todos los cambios reseñables de WebsTools. El formato sigue
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa
 [versionado semantico](https://semver.org/lang/es/).
 
-## [Sin publicar]
+## [2.1.1] - 2026-12-15
 
 ### Anadido
 
@@ -18,6 +18,12 @@ Todos los cambios reseñables de WebsTools. El formato sigue
 - La sesion se muestra en la cabecera (nombre, rol y boton de cerrar sesion) en lugar del bloque
   amarillo de encima, y el boton Dev pasa a ser un icono de terminal.
 - Pagina de acceso redisenada, y casillas y campos numericos adaptados al tema oscuro.
+
+### Corregido
+
+- **La app no arrancaba con Python 3.11**: una anotacion de tipos fallaba al importar `clientes_tls`.
+- **La espera de `docker-update.sh` podia no acabar nunca** si la version nueva aceptaba conexiones
+  sin responder: cada consulta a `/healthz` tiene ahora un plazo y la vuelta atras llega a los 90 s.
 
 ## [2.1.0] - 2026-12-15
 
