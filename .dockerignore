@@ -11,6 +11,10 @@ __pycache__/
 # docker-compose, nunca copiada dentro de la imagen
 .env
 
+# datos de la instalacion (cuentas, clave de la CA, archivos compartidos): los aporta el volumen
+data/
+.claude/
+
 # material del repositorio que no hace falta para ejecutar la app
 img/
 .github/

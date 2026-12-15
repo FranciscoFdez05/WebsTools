@@ -1,11 +1,50 @@
 import configparser
+import json
 import logging
 import os
 
 logger = logging.getLogger(__name__)
 
+RUTA_CONFIG_INI = os.path.join(os.path.dirname(__file__), "config.ini")
+# limites cambiados desde Ajustes > Limites (ver ajustes_limites.py). Ganan a config.ini; data/
+# no esta versionado y en Docker es el unico directorio en el que la app puede escribir
+RUTA_LIMITES_WEB = os.path.join(os.path.dirname(__file__), "data", "ajustes", "limites.json")
+BYTES_POR_MB = 1024 * 1024
+
+
+def leerLimitesWeb(ruta: str = RUTA_LIMITES_WEB) -> dict[str, dict[str, str]]:
+    """Lee los limites guardados desde Ajustes, con la forma {seccion: {clave: valor}}.
+
+    Un archivo roto no puede impedir el arranque: se avisa en el log y se sigue solo con
+    config.ini.
+
+    Args:
+        ruta: Archivo JSON escrito por ajustes_limites.
+
+    Returns:
+        Los valores como texto, listos para ConfigParser.read_dict; vacio si no hay archivo.
+    """
+    try:
+        with open(ruta, encoding="utf-8") as archivo:
+            datos = json.load(archivo)
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError):
+        logger.exception("No se pudo leer %s; se usa solo config.ini", ruta)
+        return {}
+    if not isinstance(datos, dict):
+        logger.warning("%s no contiene un objeto JSON; se ignora", ruta)
+        return {}
+    return {
+        str(seccion): {str(clave): str(valor) for clave, valor in valores.items()}
+        for seccion, valores in datos.items()
+        if isinstance(valores, dict)
+    }
+
+
 parser = configparser.ConfigParser()
-parser.read(os.path.join(os.path.dirname(__file__), "config.ini"))
+parser.read(RUTA_CONFIG_INI)
+parser.read_dict(leerLimitesWeb())
 
 
 def _leerBool(seccion, clave, porDefecto):
@@ -58,7 +97,8 @@ class Config:
     )
 
     secretKey = os.environ.get("SECRET_KEY", _leerStr("app", "secretKey", "dev-secret-key-change-in-production"))
-    maxContentLength = _leerInt("app", "maxUploadMb", 32, 1) * 1024 * 1024
+    maxUploadMb = _leerInt("app", "maxUploadMb", 256, 1)
+    maxContentLength = maxUploadMb * BYTES_POR_MB
 
     # donde el limitador guarda las cuentas por IP. "memory://" las tiene en la memoria del
     # proceso, que es correcto porque la app corre en uno solo (ver el CMD del Dockerfile);
@@ -73,6 +113,12 @@ class Config:
     # dias que el navegador sigue dentro de Ajustes sin volver a pedir la contrasena; cada
     # visita renueva el plazo
     ajustesSesionDias = _leerInt("app", "ajustesSesionDias", 30, 1)
+    # errores distintos que guarda el panel Dev de la cabecera (ver registro_errores)
+    devMaxErrores = _leerInt("dev", "maxErrores", 100, 1)
+    # lineas de log que guarda en memoria la pestana Logs del panel Dev (ver registro_logs)
+    devMaxLineasLog = _leerInt("dev", "maxLineasLog", 2000, 1)
+    # nivel minimo que entra en esa pestana; la consola sigue mostrando solo WARNING o mas
+    devNivelLogs = _leerStr("dev", "nivelLogs", "INFO").strip().upper()
 
     osintTimeoutSegundos = _leerInt("osint", "timeoutSegundos", 5, 1)
     geolocalizacionUrl = _leerStr("osint", "geolocalizacionUrl", "http://ip-api.com/json/")
@@ -95,6 +141,11 @@ class Config:
     rateLimitPesadas = _leerStr("limites", "rateLimitPesadas", "3 per minute")
     maxStreamsVlc = _leerInt("limites", "maxStreamsVlc", 4, 1)
 
+    # Compartir por QR (Descargas): archivos cifrados en el navegador que esperan en data/ a que
+    # alguien los recoja. Los topes evitan que cualquiera que abra la web llene el disco
+    compartirMaxTotalMb = _leerInt("compartir", "maxTotalMb", 1024, 1)
+    compartirMaxActivos = _leerInt("compartir", "maxActivos", 50, 1)
+
     # proceso aislado de Analisis de Archivos (ver categories/archivos/sandbox.py)
     sandboxPlazoSegundos = _leerInt("sandbox", "plazoSegundos", 60, 1)
     # ocultar un archivo en una imagen de 40 Mpx (el tope) reserva casi 1 GB, y el limite cuenta
@@ -102,6 +153,15 @@ class Config:
     sandboxMemoriaMb = _leerInt("sandbox", "memoriaMb", 1536, 256)
     # True: si el kernel no puede cortar la red y el disco al proceso, no se analiza nada
     sandboxExigirAislamiento = _leerBool("sandbox", "exigirAislamiento", True)
+    # cada proceso puede llegar a memoriaMb: sin tope, los hilos de gunicorn a la vez podrian
+    # pedir varias veces esa memoria y tumbar el servidor
+    sandboxMaxSimultaneos = _leerInt("sandbox", "maxSimultaneos", 3, 1)
+    sandboxEsperaSegundos = _leerInt("sandbox", "esperaSegundos", 10, 1)
+    # cada hilo que espera turno es un hilo de gunicorn (8 por defecto) que no atiende nada mas
+    sandboxMaxEnEspera = _leerInt("sandbox", "maxEnEspera", 3, 1)
+    # Linux: un proceso con las bibliotecas ya cargadas crea cada hijo con fork en vez de
+    # arrancar un interprete nuevo (ver categories/archivos/sandbox_servidor.py)
+    sandboxServidorFork = _leerBool("sandbox", "servidorFork", True)
 
     # por defecto NO: sin un proxy inverso delante que la reescriba, la cabecera la pone quien
     # hace la peticion, y cualquiera podria cambiarla en cada llamada para saltarse el limite

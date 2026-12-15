@@ -45,6 +45,7 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
+import clientes_tls
 from config import Config
 
 log = logging.getLogger(__name__)
@@ -118,6 +119,12 @@ class ErrorConflicto(ErrorTls):
     """La operacion no tiene sentido en el estado actual (HTTPS activo, sin Caddy...)."""
 
     codigo = 409
+
+
+class ErrorNoEncontrado(ErrorTls):
+    """El recurso pedido (un usuario con certificado de cliente) no existe."""
+
+    codigo = 404
 
 
 class ErrorCaddy(ErrorTls):
@@ -435,6 +442,18 @@ def _sitioDePrueba(sitios: str) -> str:
     )
 
 
+def _tlsInterno() -> str:
+    """Directiva tls del sitio activo, con el certificado de cliente si se exige.
+
+    Solo en el sitio que sirve la aplicacion: la pagina de prueba y el puerto HTTP no lo piden,
+    y el HTTP queda asi como acceso de rescate.
+    """
+    bloque = clientes_tls.gestor().bloqueClientAuth()
+    if not bloque:
+        return "\ttls internal\n"
+    return "\ttls internal {\n" + bloque + "\t}\n"
+
+
 def construirCaddyfile(activado: bool, nombres: list[str], preparando: bool = False) -> str:
     """Configuracion completa de Caddy para el estado pedido.
 
@@ -460,7 +479,7 @@ def construirCaddyfile(activado: bool, nombres: list[str], preparando: bool = Fa
     sitios = ", ".join(f"https://{nombre}:{Config.puertoHttps}" for nombre in _conLocalhost(nombres))
     claro = f"http://:{puertoApp} {{\n" + _proxy(puertoApp) + "}\n\n"
     if activado:
-        cifrado = f"{sitios} {{\n\ttls internal\n" + _proxy(puertoApp) + "}\n"
+        cifrado = f"{sitios} {{\n" + _tlsInterno() + _proxy(puertoApp) + "}\n"
     else:
         cifrado = _sitioDePrueba(sitios)
     return _bloqueGlobal(nombres) + claro + cifrado
@@ -711,6 +730,99 @@ def elegirPuertos(puertoHttp, puertoHttps) -> dict:
     return estado
 
 
+def reaplicar() -> None:
+    """Vuelve a cargar en Caddy el estado guardado si el HTTPS esta activo.
+
+    Lo usan los cambios de usuarios: la lista blanca de certificados va dentro de la
+    configuracion, asi que revocar no surte efecto hasta recargarla.
+
+    Raises:
+        ErrorCaddy: el proxy no acepta la configuracion.
+    """
+    if gestionadoPorCaddy() and httpsActivo():
+        aplicar(True, leerEstado()["nombres"])
+
+
+def _traducirErrorClientes(error: clientes_tls.ErrorClientes) -> ErrorTls:
+    if isinstance(error, clientes_tls.ErrorClienteNoEncontrado):
+        return ErrorNoEncontrado(str(error))
+    return ErrorValidacion(str(error))
+
+
+def crearUsuarioCliente(nombre) -> dict:
+    """Da de alta un usuario con certificado de cliente y recarga Caddy.
+
+    Args:
+        nombre: nombre tal como llega de la interfaz.
+
+    Returns:
+        usuario, p12 (bytes), password y fichero; ver clientes_tls.GestorClientes.crear.
+
+    Raises:
+        ErrorValidacion: nombre no valido o repetido.
+        ErrorCaddy: el usuario queda creado, pero el proxy no ha recargado la lista.
+    """
+    try:
+        creado = clientes_tls.gestor().crear(nombre)
+    except clientes_tls.ErrorClientes as error:
+        raise _traducirErrorClientes(error) from error
+    # con el certificado exigido, el nuevo no entra hasta que este en la lista blanca
+    reaplicar()
+    return creado
+
+
+def revocarUsuarioCliente(identificador: str) -> None:
+    """Revoca el certificado de un usuario y recarga Caddy para que deje de aceptarlo.
+
+    Raises:
+        ErrorNoEncontrado, ErrorValidacion.
+        ErrorCaddy: la revocacion queda guardada, pero el proxy sigue con la lista anterior
+            hasta la siguiente recarga correcta.
+    """
+    try:
+        clientes_tls.gestor().revocar(identificador)
+    except clientes_tls.ErrorClientes as error:
+        raise _traducirErrorClientes(error) from error
+    reaplicar()
+
+
+def borrarUsuarioCliente(identificador: str) -> None:
+    """Quita de la lista un usuario revocado o caducado. No cambia lo que Caddy acepta.
+
+    Raises:
+        ErrorNoEncontrado, ErrorValidacion.
+    """
+    try:
+        clientes_tls.gestor().borrar(identificador)
+    except clientes_tls.ErrorClientes as error:
+        raise _traducirErrorClientes(error) from error
+
+
+def exigirCertificadoCliente(exigir: bool) -> None:
+    """Activa o desactiva el certificado de cliente en el puerto HTTPS.
+
+    Si Caddy rechaza la configuracion se vuelve al valor anterior, para que lo guardado
+    coincida con lo que el proxy esta aplicando de verdad.
+
+    Raises:
+        ErrorConflicto: sin Caddy.
+        ErrorValidacion: exigirlo sin usuarios vigentes.
+        ErrorCaddy: el proxy no acepta la configuracion (no queda nada cambiado).
+    """
+    _exigirCaddy()
+    gestorClientes = clientes_tls.gestor()
+    anterior = gestorClientes.almacen.leer()[0]
+    try:
+        gestorClientes.cambiarExigencia(exigir)
+    except clientes_tls.ErrorClientes as error:
+        raise _traducirErrorClientes(error) from error
+    try:
+        reaplicar()
+    except ErrorCaddy:
+        gestorClientes.cambiarExigencia(anterior)
+        raise
+
+
 # --- Comprobaciones ----------------------------------------------------------------------
 
 def _hostDelProxy() -> str:
@@ -719,8 +831,14 @@ def _hostDelProxy() -> str:
 
 
 def _contextoDeConfianza() -> ssl.SSLContext:
-    """Valida contra la CA interna de Caddy, la misma que se descarga e instala."""
-    return ssl.create_default_context(cadata=raizDeLaCa())
+    """Valida contra la CA interna de Caddy, la misma que se descarga e instala.
+
+    Con el certificado de cliente exigido presenta el de servicio: si no, el puerto HTTPS
+    cortaria tambien las comprobaciones del propio servidor.
+    """
+    contexto = ssl.create_default_context(cadata=raizDeLaCa())
+    clientes_tls.gestor().cargarCertificadoServicio(contexto)
+    return contexto
 
 
 def _resumenCertificado(cert: dict) -> dict:
@@ -888,6 +1006,7 @@ def estadoPublico(hostActual: str) -> dict:
         "puertoHttpPedido": puertoHttpPedido(),
         "puertoHttpsPedido": puertoHttpsPedido(),
         "puertosPendientes": puertosPendientes(),
+        "clientes": clientes_tls.gestor().estadoPublico(),
     }
 
 

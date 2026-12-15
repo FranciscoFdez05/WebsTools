@@ -226,17 +226,27 @@ docker compose build
 
 paso "Levantando"
 fase levantando "$VERSION_NUEVA"
-docker compose up -d
+# Un fallo aqui no puede cortar el script (set -e): el contenedor anterior puede estar ya
+# parado, y hay que llegar a la vuelta atras
+upFallido=0
+docker compose up -d || upFallido=1
 
 # ── 5. Comprobar que arranca de verdad ────────────────────────────────────────
 # /healthz no dice solo que el proceso este vivo: cuenta las herramientas del
 # catalogo y responde 503 si no se ha cargado ninguna, que es exactamente lo que
 # rompe una actualizacion con un modulo de categoria a medio migrar.
-paso "Esperando a que responda (hasta ${ESPERA_SALUD}s)"
-fase esperando "$VERSION_NUEVA"
-
 sano=0
 i=0
+if [ "$upFallido" -eq 1 ]; then
+    # sin esperar a /healthz: si el contenedor anterior siguiera en pie, responderia el y se
+    # daria por buena una version que no ha llegado a levantarse
+    i=$ESPERA_SALUD
+    motivo="no se ha podido levantar"
+else
+    paso "Esperando a que responda (hasta ${ESPERA_SALUD}s)"
+    fase esperando "$VERSION_NUEVA"
+    motivo="no responde tras ${ESPERA_SALUD}s"
+fi
 while [ "$i" -lt "$ESPERA_SALUD" ]; do
     if comprobar_salud >/dev/null 2>&1; then
         sano=1
@@ -257,7 +267,7 @@ if [ "$sano" -eq 1 ]; then
 fi
 
 # ── 6. Vuelta atras ───────────────────────────────────────────────────────────
-error "La version $VERSION_NUEVA no responde tras ${ESPERA_SALUD}s. Volviendo atras."
+error "La version $VERSION_NUEVA $motivo. Volviendo atras."
 fase volviendo "$VERSION_ANTERIOR"
 
 echo
@@ -267,9 +277,13 @@ docker compose logs --tail 40 "$SERVICIO" 2>&1 || true
 if [ "$VERSION_ANTERIOR" != "desconocida" ] \
    && docker image inspect "${IMAGEN}:${VERSION_ANTERIOR}" >/dev/null 2>&1; then
     paso "Levantando de nuevo la $VERSION_ANTERIOR"
-    WEBSTOOLS_VERSION="$VERSION_ANTERIOR" docker compose up -d --no-build
-    aviso "Se ha vuelto a la $VERSION_ANTERIOR. El codigo del repositorio SI esta actualizado:
+    # con if para que un fallo aqui no se lleve las indicaciones de mas abajo
+    if WEBSTOOLS_VERSION="$VERSION_ANTERIOR" docker compose up -d --no-build; then
+        aviso "Se ha vuelto a la $VERSION_ANTERIOR. El codigo del repositorio SI esta actualizado:
 para dejarlo tambien como estaba, ejecuta  git checkout v${VERSION_ANTERIOR}"
+    else
+        error "La $VERSION_ANTERIOR tampoco se ha podido levantar: mira  docker compose ps"
+    fi
 else
     error "No hay imagen etiquetada de la $VERSION_ANTERIOR; no se puede volver sola."
     echo "       Vuelve al codigo anterior y reconstruye:" >&2

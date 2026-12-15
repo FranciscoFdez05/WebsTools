@@ -1,7 +1,12 @@
 import importlib
+import logging
 import re
 import sys
 from datetime import datetime
+
+import registro_errores
+
+logger = logging.getLogger(__name__)
 
 # registro central de categorias, usado por la pantalla principal y por los ajustes
 # imagen: ilustracion propia de la categoria dentro de static/, la pinta la portada
@@ -21,6 +26,28 @@ def _modulo(categoria, sufijo):
     return importlib.import_module(f"categories.{categoria['blueprint']}.{sufijo}")
 
 
+def herramientasDeCategoria(categoria: dict) -> dict:
+    """TOOLS de una categoria, o vacio si su modulo de rutas no se puede importar.
+
+    Una categoria rota no debe dejar sin portada ni sin Ajustes al resto: el fallo queda en el
+    registro de errores (panel Dev) y en el log la primera vez, y la categoria se trata como
+    si no tuviera herramientas.
+
+    Args:
+        categoria: Entrada de CATEGORIAS.
+
+    Returns:
+        El diccionario TOOLS del modulo routes de la categoria, o {} si no importa.
+    """
+    try:
+        modulo = _modulo(categoria, "routes")
+    except Exception as error:
+        if registro_errores.registro.registrar(registro_errores.ORIGEN_CATALOGO, categoria["slug"], error):
+            logger.error("La categoria %s no se pudo importar y se omite del catalogo", categoria["slug"], exc_info=error)
+        return {}
+    return getattr(modulo, "TOOLS", {})
+
+
 def _modulosDeCategoria(categoria):
     """Sufijos de los modulos ya importados de una categoria, en el orden en que hay que recargarlos.
 
@@ -36,7 +63,7 @@ def obtenerCatalogo():
     """Herramientas registradas ahora mismo por categoria, leyendo el TOOLS de cada modulo."""
     catalogo = []
     for categoria in CATEGORIAS:
-        tools = getattr(_modulo(categoria, "routes"), "TOOLS", {})
+        tools = herramientasDeCategoria(categoria)
         catalogo.append({
             "slug": categoria["slug"],
             "nombre": categoria["nombre"],
@@ -62,7 +89,7 @@ def obtenerHerramientas():
     """
     herramientas = []
     for categoria in CATEGORIAS:
-        tools = getattr(_modulo(categoria, "routes"), "TOOLS", {})
+        tools = herramientasDeCategoria(categoria)
         for slug, tool in sorted(tools.items(), key=lambda par: par[1]["nombre"].lower()):
             herramientas.append({
                 "slug": slug,
@@ -102,7 +129,16 @@ def recargarHerramientas():
                     "modulo": sufijo,
                     "error": f"{type(error).__name__}: {error}",
                 })
+                registro_errores.registro.registrar(registro_errores.ORIGEN_RECARGA, f"{categoria['slug']}.{sufijo}", error)
                 break
+
+    # el servidor de fork del sandbox guarda los modulos que importo al arrancar: sin pararlo,
+    # los analisis seguirian con el codigo anterior hasta reiniciar
+    # Sin importarlo: si no llego a cargarse (Archivos rota) no hay servidor que parar, y el
+    # ImportError dejaria sin recargar justo cuando se intenta arreglar
+    sandbox = sys.modules.get("categories.archivos.sandbox")
+    if sandbox is not None:
+        sandbox.detenerServidorFork()
 
     catalogo = obtenerCatalogo()
     for entrada in catalogo:
@@ -122,6 +158,26 @@ def recargarHerramientas():
 # pista entre parentesis al final de una etiqueta: "CIDR (ej. 192.168.1.0/24)", "Longitud (4-128)"
 _PISTA_ETIQUETA = re.compile(r"^(?P<etiqueta>.+?)\s*\((?P<pista>[^()]+)\)\s*$")
 _MARCA_EJEMPLO = re.compile(r"^(ej\.|ej:|ejemplo:?)\s*", re.IGNORECASE)
+# nombres de campo que llevan secretos: el navegador no los recuerda ni los guarda en los
+# preajustes. "clave" a secas es la del cifrado clasico y "frase" la semilla BIP39 (anclados
+# para no atrapar "numFrasesPorParrafo"); las claves publicas no son secretas
+_NOMBRE_SENSIBLE = re.compile(
+    r"contrasena|password|passphrase|secreto|token|claveApi|claveSecreta|clavePrivada|claveBase64|^clave$|^frase$",
+    re.IGNORECASE,
+)
+
+
+def _esCampoSensible(campo: dict) -> bool:
+    """Indica si un campo puede llevar un secreto que el navegador no debe guardar.
+
+    Args:
+        campo: Definicion del campo con al menos "nombre".
+
+    Returns:
+        True para los campos de contrasena y los que por su nombre llevan claves privadas,
+        secretos o tokens.
+    """
+    return campo.get("tipo") == "password" or bool(_NOMBRE_SENSIBLE.search(campo["nombre"]))
 
 
 def normalizarCampos(campos):
@@ -132,6 +188,8 @@ def normalizarCampos(campos):
     de ayuda bajo el campo, para que la etiqueta quede corta y legible. Una herramienta de un
     solo campo lo marca obligatorio, igual que cualquier campo de archivo; los demas pueden
     declararlo con "requerido": True. Lo que declara la herramienta manda sobre lo deducido.
+    Los campos con secretos se marcan "sensible" para que el navegador no los recuerde; una
+    herramienta puede forzarlo en cualquier sentido con "sensible": True o False.
     """
     normalizados = []
     for campo in campos:
@@ -151,5 +209,6 @@ def normalizarCampos(campos):
         # un archivo siempre hace falta (las rutas responden "Falta el archivo" si no llega) y
         # una herramienta de un solo campo no puede ejecutarse vacia
         normalizado.setdefault("requerido", len(campos) == 1 or normalizado.get("tipo") == "file")
+        normalizado.setdefault("sensible", _esCampoSensible(normalizado))
         normalizados.append(normalizado)
     return normalizados

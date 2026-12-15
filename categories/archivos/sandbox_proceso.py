@@ -46,6 +46,15 @@ class Herramienta(NamedTuple):
     lanzaProcesos: bool = False
     # biblioteca que la funcion importa por su cuenta y conviene cargar sin restricciones
     precarga: str | None = None
+    # otras categorias tambien leen datos hostiles (imagenes, expresiones regulares)
+    paquete: str = "categories.archivos"
+    # tope propio por debajo de [sandbox] memoriaMb para lo que nunca necesita tanto
+    memoriaMaxMb: int | None = None
+
+    @property
+    def rutaModulo(self) -> str:
+        """Nombre completo del modulo, listo para ``importlib.import_module``."""
+        return f"{self.paquete}.{self.modulo}"
 
 
 # lista blanca: lo unico que se puede pedir. Solo exiftool obliga a permitir otros procesos
@@ -67,6 +76,10 @@ HERRAMIENTAS = {
     "volcadoHexadecimal": Herramienta("inspeccion", "volcadoHexadecimal"),
     "analizarEjecutable": Herramienta("ejecutables", "analizarEjecutable"),
     "extraerMacros": Herramienta("macros_proceso", "analizar", precarga="oletools.olevba"),
+    # Pillow y zbar son bibliotecas nativas leyendo una imagen subida
+    "leerQr": Herramienta("qr_proceso", "leerQr", paquete="categories.utilidades"),
+    # re no admite plazo: una expresion con retroceso catastrofico bloquearia el GIL de la app
+    "probarRegex": Herramienta("regex_proceso", "ejecutar", paquete="categories.texto", memoriaMaxMb=512),
 }
 
 
@@ -178,13 +191,26 @@ def _aislar(permitirProcesos: bool, exigirAislamiento: bool) -> None:
         sys.stderr.write(f"AVISO: analisis sin aislamiento completo: {error}\n")
 
 
-def _ejecutar(nombreHerramienta: str, exigirAislamiento: bool) -> bytes:
-    herramienta = HERRAMIENTAS[nombreHerramienta]
-    modulo = importlib.import_module(f"categories.archivos.{herramienta.modulo}")
+def cargarHerramienta(herramienta: Herramienta) -> Any:
+    """Importa el modulo de la herramienta y lo que no se podra cargar ya encerrado.
+
+    Args:
+        herramienta: Entrada de ``HERRAMIENTAS``.
+
+    Returns:
+        El modulo con la funcion.
+    """
+    modulo = importlib.import_module(herramienta.rutaModulo)
     if herramienta.usaMagic:
         modulo._cargarMagic()
     if herramienta.precarga:
         importlib.import_module(herramienta.precarga)
+    return modulo
+
+
+def _ejecutar(nombreHerramienta: str, exigirAislamiento: bool) -> bytes:
+    herramienta = HERRAMIENTAS[nombreHerramienta]
+    modulo = cargarHerramienta(herramienta)
     if sys.platform.startswith("linux"):
         try:
             _aislar(herramienta.lanzaProcesos, exigirAislamiento)
@@ -204,6 +230,21 @@ def main() -> None:
     nombreHerramienta = sys.argv[1]
     memoriaMb, segundosCpu, exigirAislamiento, descriptorPid = (int(argumento) for argumento in sys.argv[2:6])
     _anunciarPid(descriptorPid)
+    atender(nombreHerramienta, memoriaMb, segundosCpu, bool(exigirAislamiento))
+
+
+def atender(nombreHerramienta: str, memoriaMb: int, segundosCpu: int, exigirAislamiento: bool) -> None:
+    """Limita el proceso, se encierra, lee la peticion de la entrada estandar y responde.
+
+    Lo usan este script y los hijos de ``sandbox_servidor.py``, que llegan aqui con las
+    bibliotecas ya cargadas.
+
+    Args:
+        nombreHerramienta: Una de ``HERRAMIENTAS``.
+        memoriaMb: Memoria virtual maxima.
+        segundosCpu: Tiempo de CPU maximo.
+        exigirAislamiento: Si sin Landlock y seccomp no se debe leer la peticion.
+    """
     _ofrecerseAlOomKiller()
     limitarRecursos(memoriaMb, segundosCpu)
     # la respuesta sale por una copia de la salida estandar y la original pasa a la de error: lo
@@ -212,9 +253,10 @@ def main() -> None:
         os.dup2(2, 1)
         # python -I no mete el proyecto en sys.path. Al final, para que nunca tape a la
         # biblioteca estandar ni a las dependencias
-        sys.path.append(RAIZ_PROYECTO)
+        if RAIZ_PROYECTO not in sys.path:
+            sys.path.append(RAIZ_PROYECTO)
         try:
-            respuesta = _ejecutar(nombreHerramienta, bool(exigirAislamiento))
+            respuesta = _ejecutar(nombreHerramienta, exigirAislamiento)
         except MemoryError:
             respuesta = codificarMensaje([], error="El archivo necesita demasiada memoria para procesarlo")
         except Exception as error:

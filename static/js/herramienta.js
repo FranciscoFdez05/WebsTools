@@ -178,6 +178,8 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!validarCampos()) {
             return;
         }
+        // preajustes.js recuerda aqui los valores enviados para el boton Autocompletar
+        formulario.dispatchEvent(new CustomEvent("herramienta:ejecutar"));
 
         const controlador = new AbortController();
         const temporizador = setTimeout(() => controlador.abort("tiempo"), TIEMPO_MAXIMO_PETICION_MS);
@@ -188,10 +190,24 @@ document.addEventListener("DOMContentLoaded", () => {
         iniciarCronometro(inicio);
 
         try {
+            let peticion = construirPeticion();
+            // una herramienta que transforma la entrada en el navegador antes de enviarla
+            // (Compartir por QR cifra el archivo) registra aqui su funcion, como los renderizadores
+            const preparador = (window.preparadoresPeticion || {})[formulario.dataset.toolSlug];
+            if (preparador) {
+                try {
+                    peticion = await preparador(peticion);
+                } catch (error) {
+                    mostrarAcciones(false);
+                    pintar(crearAviso("No se pudo preparar la peticion", error.message));
+                    marcarEstado("Error", "error");
+                    return;
+                }
+            }
             const respuesta = await fetch(formulario.dataset.apiUrl, {
                 method: "POST",
                 signal: controlador.signal,
-                ...construirPeticion(),
+                ...peticion,
             });
             await procesarRespuesta(respuesta, Math.round(performance.now() - inicio));
         } catch (error) {
@@ -646,13 +662,30 @@ function crearListaDatos(objeto) {
     const lista = crearElemento("dl", "listaDatos");
     entradas.forEach(([clave, valor]) => {
         const fila = crearElemento("div", esValorDeBloque(valor) ? "filaDato filaDato--bloque" : "filaDato");
-        fila.appendChild(crearElemento("dt", null, humanizarClave(clave)));
+        const etiqueta = crearElemento("dt", null, humanizarClave(clave));
+        // un texto largo (clave PEM, certificado...) lleva su propio boton: el clic sobre el
+        // bloque copia igual, pero no es evidente y el "Copiar" general copia el JSON entero
+        if (typeof valor === "string" && esValorDeBloque(valor)) {
+            etiqueta.classList.add("etiquetaConCopia");
+            etiqueta.appendChild(crearBotonCopiarValor(valor));
+        }
+        fila.appendChild(etiqueta);
         const contenido = document.createElement("dd");
         contenido.appendChild(crearValor(valor));
         fila.appendChild(contenido);
         lista.appendChild(fila);
     });
     return lista;
+}
+
+function crearBotonCopiarValor(texto) {
+    const boton = crearElemento("button", "botonSecundario botonSecundario--pequeno", "Copiar");
+    boton.type = "button";
+    boton.addEventListener("click", async () => {
+        const copiado = await copiarTexto(texto);
+        confirmarEnBoton(boton, copiado ? "Copiado" : "No se pudo copiar", "Copiar");
+    });
+    return boton;
 }
 
 // --- ayudantes varios ------------------------------------------------------
@@ -671,7 +704,7 @@ function mensajeDeEstado(codigo) {
     const mensajes = {
         400: "La peticion no es valida: revisa los datos introducidos.",
         404: "La ruta de esta herramienta no existe. Si acabas de anadirla, reinicia la aplicacion.",
-        413: "El archivo supera el tamano maximo permitido (config.ini, [app] maxUploadMb).",
+        413: "El archivo supera el tamano maximo permitido (ajustable en Ajustes > Limites).",
         429: "Has superado el limite de peticiones por minuto. Espera un momento y vuelve a intentarlo.",
         500: "La herramienta ha fallado en el servidor. Revisa los logs del contenedor.",
     };

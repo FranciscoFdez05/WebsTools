@@ -11,6 +11,8 @@ from categories.utilidades import logic as logicUtilidades
 from categories.utilidades.routes import HERRAMIENTAS_MOVIDAS_A_DESCARGAS
 
 HERRAMIENTAS_DESCARGAS = {"descargador-video", "url-directa-video", "internet-downloader", "descargador-paginas-web"}
+# nacidas ya en Descargas, no movidas desde Utilidades
+HERRAMIENTAS_PROPIAS_DESCARGAS = {"compartir-qr"}
 
 
 @pytest.fixture
@@ -31,7 +33,7 @@ def test_categoriaDescargasRegistrada():
 
 
 def test_herramientasMovidasSoloEstanEnDescargas():
-    assert _slugsDeCategoria("descargas") == HERRAMIENTAS_DESCARGAS
+    assert _slugsDeCategoria("descargas") == HERRAMIENTAS_DESCARGAS | HERRAMIENTAS_PROPIAS_DESCARGAS
     assert not _slugsDeCategoria("utilidades") & HERRAMIENTAS_DESCARGAS
     assert HERRAMIENTAS_MOVIDAS_A_DESCARGAS == HERRAMIENTAS_DESCARGAS
 

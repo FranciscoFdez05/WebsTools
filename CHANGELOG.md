@@ -4,16 +4,109 @@ Todos los cambios reseñables de WebsTools. El formato sigue
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa
 [versionado semantico](https://semver.org/lang/es/).
 
-## [Unreleased]
+## [2.1.0] - 2026-12-15
+
+Cuentas de usuario, certificados de cliente, panel Dev, limites editables desde la web, modo
+mantenimiento y 7 herramientas nuevas (de 116 a 123), con un analisis de archivos mas rapido.
+
+**Al actualizar desde la 2.0.0:**
+
+- Hay una dependencia nueva de Python (`pyfiglet`) y un paquete del sistema (`nmap`). En Docker,
+  usa la actualizacion completa, que reconstruye la imagen; con `install.sh`, ejecuta
+  `./install.sh --actualizar` por SSH para que pueda instalar el paquete con `sudo`.
+- `config.ini` cambia junto a `[app] secretKey` y `maxUploadMb`. Si editaste alguna de esas dos
+  lineas, devuelvelas a su valor original antes de actualizar y vuelve a ponerlas despues: si no,
+  git no puede combinar los cambios y deja el archivo con marcas de conflicto. Cambiar los puertos
+  o `ajustesPassword` no da problemas.
+- La subida maxima por defecto pasa de 32 a 256 MB. Se cambia en Ajustes > Limites.
 
 ### Anadido
 
-- **Texto a ASCII Art** (JSON y Programacion): dibuja un texto con letras grandes eligiendo entre
+- **Ventana de actualizacion al comprobar versiones**: "Comprobar versiones" abre directamente la
+  ventana con lo que trae cada version (plegable) y el boton de actualizar. Una actualizacion en
+  curso se retoma al recargar la pagina o desde otra pestana ("Ver como va"), un fallo muestra la
+  salida del script y permite reintentar, y estando al dia se puede reinstalar la misma version.
+- **El vigilante recupera un cerrojo huerfano**: si el servidor se reiniciaba a mitad de una
+  actualizacion, `data/tmp/actualizacion.lock` dejaba el boton sin efecto para siempre.
+- **Vuelta atras tambien si el contenedor no se puede levantar**: un fallo de `docker compose up`
+  cortaba `docker-update.sh` antes de volver a la version anterior.
+- **Vuelta atras automatica en `install.sh --actualizar`**: si algo falla tras descargar, restaura
+  codigo, `config.ini` y dependencias, y reinicia la version anterior. Los paquetes del sistema
+  que anada la version nueva se instalan ya en esa misma actualizacion.
+- **Actualizar desde la web sin `sudo` sin contrasena** (systemd): el vigilante reinicia el servicio
+  sin permisos de root; si la version necesita paquetes o cambios en el servicio, lo avisa.
+- **Emborronar u ocultar la IP publica de la cabecera**: cada clic en la pastilla alterna
+  visible, emborronada y oculta, para hacer capturas o compartir pantalla sin ensenarla. En los
+  dos modos privados el tooltip tampoco muestra la IP del servidor ni la del cliente. Se guarda
+  en el navegador (`localStorage`), no en el servidor.
+- **Panel Dev con pestanas Logs, Procesos y Sandbox** (boton Dev de la cabecera, solo
+  administrador): las ultimas lineas del log en vivo con filtro por nivel y texto; los procesos
+  que la app tiene lanzados (sandbox, ping, traceroute, wget, git) y los streams de VLC, con
+  boton para matar un analisis colgado o cortar un stream; y el estado del sandbox (turnos,
+  ajustes, servidor de fork). Topes nuevos en `config.ini`: `[dev] maxLineasLog` y `nivelLogs`.
+- **Modo mantenimiento** (Ajustes > Sistema): cierra la web a todos menos al administrador con un
+  aviso propio y 503 en las APIs. Se guarda en `data/ajustes/modos.json`.
+- **Limites editables en Ajustes > Limites**: subida maxima, caracteres por campo, puertos, streams,
+  sandbox y peticiones por IP, sin tocar `config.ini`. Se guardan en `data/ajustes/limites.json`,
+  ganan a `config.ini` y se pueden restablecer.
+- **Exigir aislamiento y Servidor de fork en Ajustes > Limites**, como casillas que se aplican sin
+  reiniciar; desactivar el aislamiento pide confirmacion.
+- **Errores de JavaScript en el panel Dev**: las excepciones no capturadas y las promesas
+  rechazadas del navegador del administrador aparecen en la lista de errores con origen
+  *Navegador*, la pagina, el archivo, la linea y la pila.
+- **Arranque tolerante a fallos y panel Dev**: una categoria que no se puede importar ya no
+  impide arrancar; la app sirve el resto y la rota sale de la portada. Los errores de arranque,
+  de **Actualizar herramientas** y de las herramientas en ejecucion se ven en el boton **Dev** de
+  la cabecera (solo administrador), con contador, traza y boton Limpiar. Con una categoria sin
+  cargar, `/healthz` responde 503 `degradado` para que la actualizacion vuelva atras. Tope nuevo
+  en `config.ini`: `[dev] maxErrores`.
+- **Cuentas de usuario** (Ajustes > Cuentas): el administrador crea cuentas que solo pueden usar
+  las herramientas, cada una con su limite de subida en MB por archivo (nunca por encima del
+  global). Login unico en `/ajustes/acceso` con usuario `admin` para el administrador, bloque
+  de sesion encima de la cabecera e interruptor **Exigir inicio de sesion** para cerrar la web a
+  quien no tenga sesion. Se guardan en `data/cuentas/cuentas.json`.
+- **Usuarios con certificado de cliente en el HTTPS** (Ajustes > HTTPS): alta de usuarios con un
+  `.p12` propio firmado por una CA de usuarios en `data/tls/clientes/`, revocacion inmediata
+  (lista blanca recargada en Caddy) e interruptor para exigir el certificado en el puerto HTTPS.
+  El puerto HTTP no lo pide y sigue de acceso de rescate; tambien se puede dejar de exigir con
+  `python -m clientes_tls desactivar`.
+- **Compartir por QR** (Descargas): pasa un archivo a otro aparato con un QR que lleva la URL de
+  descarga y la clave. El navegador cifra el archivo y su nombre con AES-256-GCM antes de subirlo y
+  la clave va tras el `#`, que no llega nunca al servidor; quien escanea descarga el cifrado y lo
+  descifra en su navegador. Caduca a los 10 minutos, 1 hora o 24 horas, o al agotar 1, 5 o
+  ilimitadas descargas, y se puede retirar antes. Exige HTTPS (Ajustes > HTTPS) en el movil. Topes
+  nuevos en `config.ini`: `[compartir] maxTotalMb` y `maxActivos`.
+- **Autocompletar y datos guardados en todas las herramientas**: el boton Autocompletar
+  recupera los valores de la ultima ejecucion, los campos de una linea sugieren los ultimos
+  valores usados y la barra Datos guardados guarda, carga y borra juegos de valores con nombre.
+  Vive en el navegador (`localStorage`) y nunca guarda contrasenas, claves privadas, secretos,
+  tokens ni frases BIP39.
+- **Herramientas de reconocimiento en Redes**: Banner de Servicios (saludo de hasta 20 puertos
+  TCP con identificacion de SSH, HTTP, SMTP, FTP, POP3, IMAP, MySQL, Redis y VNC), Huella de SO
+  por TTL, Escaner nmap (perfiles fijos de TCP connect con deteccion de version), Descubrir
+  Servicios de la LAN (SSDP y mDNS) y Nombres NetBIOS (NBSTAT a una IP o una /24 privada). Las
+  dos ultimas exigen siempre la sesion de Ajustes; el resto, solo para IPs internas. Todas menos
+  la Huella por TTL llevan el limite de peticiones de las herramientas pesadas. Anade el paquete
+  del sistema `nmap`: hay que reconstruir la imagen de Docker o volver a ejecutar `install.sh`.
+- **Texto a ASCII Art** (Texto): dibuja un texto con letras grandes eligiendo entre
   mas de 500 fuentes FIGlet, con ancho maximo y alineacion. Anade la dependencia `pyfiglet`: hay
   que reconstruir la imagen de Docker o volver a ejecutar `install.sh`.
 
 ### Cambiado
 
+- **Subida maxima por defecto**: `[app] maxUploadMb` pasa de 32 a 256.
+- **Metricas de la cabecera mas al dia**: CPU, RAM, disco y tiempo encendido se refrescan cada
+  5 s en vez de cada 30 s (solo con la pestana visible).
+- **Sandbox mas rapido en Linux**: un proceso auxiliar precarga Pillow, pypdf, oletools, pefile y
+  libmagic y crea cada analisis con `fork` en vez de arrancar un interprete nuevo (antes 230-550 ms
+  por peticion solo en arrancar). Cada hijo sigue siendo de un solo uso y se encierra con limites,
+  Landlock y seccomp antes de leer el archivo. Si el auxiliar falla se usa el proceso nuevo de
+  siempre. Se desactiva con `[sandbox] servidorFork = false`.
+- **Tope de procesos de analisis a la vez**: `[sandbox] maxSimultaneos` (3),
+  `[sandbox] esperaSegundos` (10) y `[sandbox] maxEnEspera` (3), editables en Ajustes > Limites.
+  Sin el, cada hilo de gunicorn podia lanzar un proceso de hasta `memoriaMb`. Los turnos se dan
+  por orden de llegada; al agotarse la espera, o si ya esperan demasiadas peticiones, se responde
+  503 para que la web no se quede sin hilos.
 - **Portada a toda la altura**: en escritorio las tarjetas de categoria crecen hasta ocupar el hueco
   entre la cabecera y el pie, con el icono y el titulo proporcionados al alto de la ventana.
 - **Cabecera de herramienta compacta**: icono, titulo, descripcion y enlace de vuelta comparten una
@@ -34,6 +127,20 @@ Todos los cambios reseñables de WebsTools. El formato sigue
 - **Cabecera sin IP publica, velocidad ni recursos del servidor**: `estado-cabecera.js` y
   `actualizacion.js` definian la misma funcion global y la segunda pisaba a la primera, asi que
   los datos llegaban pero se descartaban. Ahora `estado-cabecera.js` se carga como modulo.
+- **Segunda actualizacion completa dada por perdida**: se usaba la hora de la anterior, asi que la
+  ventana no la mostraba en marcha hasta que el vigilante la recogia y se podia pedir dos veces.
+
+### Seguridad
+
+- **Redireccion a otra web tras iniciar sesion**: un enlace a `/ajustes/acceso` con un tabulador en
+  `siguiente` (`/%09/otro.host`) llevaba a otro dominio despues de entrar. Afecta a la 2.0.0.
+- **La imagen de Docker ya no incluye `data/`**: al construirla en el servidor se copiaban dentro la
+  contrasena de Ajustes (como hash) y el resto del estado.
+- **Leer QR** (Utilidades) ya no abre la imagen con Pillow y zbar dentro de la aplicacion: pasa por
+  el proceso aislado del sandbox.
+- **Probador de regex** (Texto): su proceso ya no hereda el entorno de la aplicacion
+  (`SECRET_KEY`, `AJUSTES_PASSWORD`) y en Linux queda encerrado con Landlock y seccomp como el
+  analisis de archivos. Ahora respeta `[sandbox] exigirAislamiento` y mantiene su tope de 512 MB.
 
 ## [2.0.0] - 2026-12-09
 

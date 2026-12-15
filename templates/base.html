@@ -6,8 +6,26 @@
     <title>{% block title %}WebTools{% endblock %}</title>
     <link rel="icon" type="image/svg+xml" href="{{ urlEstatico('img/logo.svg') }}">
     <link rel="stylesheet" href="{{ urlEstatico('css/style.css') }}">
+    {% if panelDev %}
+    <!-- antes que cualquier otro script: recoge los errores de JS para el panel Dev -->
+    <script src="{{ urlEstatico('js/errores-navegador.js') }}" data-api-url="{{ url_for('apiErrorNavegadorDev') }}"></script>
+    {% endif %}
 </head>
 <body class="{% block bodyClass %}{% endblock %}">
+    {% if sesionActual %}
+    <!-- quien esta dentro en este navegador: administrador (Ajustes) o una cuenta limitada -->
+    <div class="bloqueSesion bloqueSesion--{{ sesionActual.tipo }}" role="status">
+        {% if sesionActual.tipo == "admin" %}
+        <span class="textoSesion"><strong>Sesion de administrador</strong> &middot; acceso completo a Ajustes</span>
+        <a class="enlaceSesion" href="{{ url_for('ajustes') }}#cuentas">Gestionar cuentas</a>
+        {% else %}
+        <span class="textoSesion">Conectado como <strong>{{ sesionActual.nombre }}</strong> &middot; subida maxima {{ sesionActual.limiteMb }} MB</span>
+        {% endif %}
+        <form method="post" action="{{ url_for('salirAjustes') }}">
+            <button type="submit" class="enlaceSesion">Cerrar sesion</button>
+        </form>
+    </div>
+    {% endif %}
     <header class="cabecera">
         <div class="cabeceraIzquierda">
             <a href="{{ url_for('index') }}" class="logo">WebTools</a>
@@ -51,10 +69,22 @@
             <span class="pastillaEstado" id="estadoLatencia" hidden
                   data-salud-url="{{ url_for('healthz') }}"
                   title="Tiempo de respuesta de WebTools desde este navegador">Latencia <strong id="estadoLatenciaValor">-</strong></span>
-            <span class="ipPublica" id="estadoIp" title="Tu IP vista por WebTools: {{ clientIp }}">IP publica: <span id="estadoIpValor">-</span></span>
+            <button type="button" class="ipPublica" id="estadoIp" title="Tu IP vista por WebTools: {{ clientIp }}">IP publica: <span class="valorIp" id="estadoIpValor">-</span></button>
             <span class="fechaHora" id="fechaHora"></span>
             <a class="avisoActualizacion" id="avisoActualizacion" href="{{ url_for('ajustes') }}"
                data-api-url="{{ url_for('apiVersion') }}" hidden>Actualizacion disponible</a>
+            {% if panelDev %}
+            {% if panelDev.mantenimiento %}
+            <!-- recordatorio para el admin: los demas ven la pagina de mantenimiento -->
+            <a class="pastillaEstado pastillaMantenimiento" href="{{ url_for('ajustes') }}#sistema"
+               title="La web esta cerrada a todos menos al administrador. Se desactiva en Ajustes > Sistema">Mantenimiento</a>
+            {% endif %}
+            <!-- panel Dev (solo administrador): errores tolerados, logs, procesos y sandbox -->
+            <button type="button" class="botonDev{% if panelDev.errores %} botonDev--conErrores{% endif %}" id="botonDev"
+                    aria-haspopup="dialog" aria-controls="ventanaDev"
+                    title="Panel Dev: errores, logs, procesos y sandbox">Dev<span class="contadorDev" id="contadorDev"
+                    {% if not panelDev.errores %}hidden{% endif %}>{{ panelDev.errores }}</span></button>
+            {% endif %}
             <a class="enlaceAjustes" href="{{ url_for('ajustes') }}" title="Ajustes" aria-label="Ajustes"></a>
         </div>
     </header>
@@ -101,13 +131,15 @@
             </div>
 
             <p class="avisoVentana" id="ventanaAviso" hidden></p>
+            <!-- salida del script del host cuando la actualizacion falla -->
+            <pre class="bloqueTexto detalleActualizacion" id="ventanaDetalle" hidden></pre>
 
             <div class="cajaNovedades" id="ventanaNovedadesCaja" hidden>
                 <h3 class="tituloNovedades">Que trae</h3>
                 <div class="novedades" id="ventanaNovedades"></div>
             </div>
 
-            <p class="notaVentana">La actualizacion la hace el vigilante del servidor: trae los cambios, reconstruye,
+            <p class="notaVentana" id="ventanaNota">La actualizacion la hace el vigilante del servidor: trae los cambios, reconstruye,
                 reinicia y vuelve atras si la version nueva no arranca. Durante un par de minutos la web no responde.</p>
 
             <div class="accionesVentana">
@@ -119,12 +151,103 @@
         </div>
     </div>
 
+    {% if panelDev %}
+    <!-- panel Dev: lo rellena static/js/dev.js. Cada pestana carga sus datos al abrirse y
+         Logs y Procesos se refrescan solos mientras estan a la vista -->
+    <div class="fondoVentana" id="ventanaDev" hidden
+         data-api-url="{{ url_for('apiErroresDev') }}"
+         data-limpiar-url="{{ url_for('apiLimpiarErroresDev') }}"
+         data-logs-url="{{ url_for('dev.apiLogs') }}"
+         data-limpiar-logs-url="{{ url_for('dev.apiLimpiarLogs') }}"
+         data-procesos-url="{{ url_for('dev.apiProcesos') }}"
+         data-sandbox-url="{{ url_for('dev.apiSandbox') }}"
+         data-matar-url="{{ url_for('dev.apiMatarProceso', idProceso=0) }}"
+         data-finalizar-stream-url="{{ url_for('dev.apiFinalizarStream', idStream='__ID__') }}">
+        <div class="ventanaActualizacion ventanaDev" role="dialog" aria-modal="true" aria-labelledby="tituloVentanaDev">
+            <div class="cabeceraVentana">
+                <h2 class="tituloVentana" id="tituloVentanaDev">Panel Dev</h2>
+                <button type="button" class="cerrarVentana" id="ventanaDevX" aria-label="Cerrar">&times;</button>
+            </div>
+
+            <div class="pestanasDev" role="tablist" aria-label="Secciones del panel Dev">
+                <button type="button" class="pestanaDev" role="tab" id="pestanaDevErrores" aria-controls="panelDevErrores"
+                        aria-selected="true" data-pestana="errores">Errores</button>
+                <button type="button" class="pestanaDev" role="tab" id="pestanaDevLogs" aria-controls="panelDevLogs"
+                        aria-selected="false" data-pestana="logs">Logs</button>
+                <button type="button" class="pestanaDev" role="tab" id="pestanaDevProcesos" aria-controls="panelDevProcesos"
+                        aria-selected="false" data-pestana="procesos">Procesos</button>
+                <button type="button" class="pestanaDev" role="tab" id="pestanaDevSandbox" aria-controls="panelDevSandbox"
+                        aria-selected="false" data-pestana="sandbox">Sandbox</button>
+            </div>
+
+            <section class="panelDev" role="tabpanel" id="panelDevErrores" aria-labelledby="pestanaDevErrores" data-pestana="errores">
+                <p class="avisoVentana" id="ventanaDevCategorias" hidden></p>
+                <p class="resumenActualizacion" id="ventanaDevResumen" aria-live="polite"></p>
+                <ol class="listaErroresDev" id="ventanaDevLista"></ol>
+                <div class="accionesVentana">
+                    <button type="button" class="botonSecundario" id="ventanaDevActualizar">Actualizar</button>
+                    <button type="button" class="botonSecundario" id="ventanaDevLimpiar">Limpiar</button>
+                </div>
+            </section>
+
+            <section class="panelDev" role="tabpanel" id="panelDevLogs" aria-labelledby="pestanaDevLogs" data-pestana="logs" hidden>
+                <div class="filtrosLogsDev">
+                    <select id="logsDevNivel" aria-label="Nivel minimo">
+                        <option value="DEBUG">Todo</option>
+                        <option value="INFO" selected>INFO o mas</option>
+                        <option value="WARNING">WARNING o mas</option>
+                        <option value="ERROR">ERROR o mas</option>
+                    </select>
+                    <input type="search" id="logsDevTexto" placeholder="Filtrar por texto u origen" maxlength="200" spellcheck="false">
+                    <label class="casillaLimite"><input type="checkbox" id="logsDevSeguir" checked><span>Seguir</span></label>
+                    <button type="button" class="botonSecundario botonSecundario--pequeno" id="logsDevPausa" aria-pressed="false">Pausar</button>
+                    <button type="button" class="botonSecundario botonSecundario--pequeno" id="logsDevLimpiar">Limpiar</button>
+                </div>
+                <p class="resumenActualizacion" id="logsDevResumen" aria-live="polite"></p>
+                <div class="consolaLogsDev" id="logsDevConsola" tabindex="0" aria-label="Lineas del log"></div>
+            </section>
+
+            <section class="panelDev" role="tabpanel" id="panelDevProcesos" aria-labelledby="pestanaDevProcesos" data-pestana="procesos" hidden>
+                <p class="resumenActualizacion" id="procesosDevResumen" aria-live="polite"></p>
+                <table class="tablaAjustes tablaDev">
+                    <thead>
+                        <tr><th>Herramienta</th><th>PID</th><th>Cliente</th><th>Inicio</th><th>Tiempo</th><th></th></tr>
+                    </thead>
+                    <tbody id="procesosDevTabla"></tbody>
+                </table>
+                <h3 class="tituloNotas">Streams de VLC</h3>
+                <table class="tablaAjustes tablaDev">
+                    <thead>
+                        <tr><th>Titulo</th><th>Calidad</th><th>Cliente</th><th>Inicio</th><th>MB</th><th></th></tr>
+                    </thead>
+                    <tbody id="streamsDevTabla"></tbody>
+                </table>
+            </section>
+
+            <section class="panelDev" role="tabpanel" id="panelDevSandbox" aria-labelledby="pestanaDevSandbox" data-pestana="sandbox" hidden>
+                <p class="resumenActualizacion" id="sandboxDevResumen" aria-live="polite"></p>
+                <dl class="datosDev" id="sandboxDevDatos"></dl>
+                <p class="notaVentana">Los ajustes del sandbox se cambian en
+                    <a href="{{ url_for('ajustes') }}#limites">Ajustes &gt; Limites</a> y se aplican sin reiniciar.</p>
+            </section>
+
+            <div class="accionesVentana">
+                <button type="button" class="botonAccion" id="ventanaDevCerrar">Cerrar</button>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
     <script src="{{ urlEstatico('js/reloj.js') }}"></script>
     <!-- como modulo: comparte nombres de funcion con actualizacion.js y herramienta.js, y en el
          ambito global la ultima en cargarse pisa a las demas -->
     <script type="module" src="{{ urlEstatico('js/estado-cabecera.js') }}"></script>
     <script src="{{ urlEstatico('js/actualizacion.js') }}"></script>
     <script src="{{ urlEstatico('js/recientes.js') }}"></script>
+    {% if panelDev %}
+    <!-- como modulo, igual que estado-cabecera.js: sus nombres no pisan los de otros scripts -->
+    <script type="module" src="{{ urlEstatico('js/dev.js') }}"></script>
+    {% endif %}
     {% block scripts %}{% endblock %}
 </body>
 </html>

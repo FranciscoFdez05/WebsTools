@@ -3,11 +3,11 @@
 ---
 
 [![CI](https://github.com/FranciscoFdez05/WebsTools/actions/workflows/ci.yml/badge.svg)](https://github.com/FranciscoFdez05/WebsTools/actions/workflows/ci.yml)
-[![versión](https://img.shields.io/badge/versi%C3%B3n-2.0.0-blue)](https://github.com/FranciscoFdez05/WebsTools/releases)
+[![versión](https://img.shields.io/badge/versi%C3%B3n-2.1.0-blue)](https://github.com/FranciscoFdez05/WebsTools/releases)
 [![python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue)](https://www.python.org/)
 [![licencia](https://img.shields.io/badge/licencia-MIT-green)](LICENSE)
 
-Navaja suiza web para ciberseguridad y administracion de sistemas: **117 herramientas** de
+Navaja suiza web para ciberseguridad y administracion de sistemas: **123 herramientas** de
 analisis de archivos, criptografia, OSINT, redes, texto, utilidades y descargas, reunidas en una sola
 interfaz. Se despliega con un unico comando en un servidor de la red local —con Docker o como
 servicio de systemd en Ubuntu Server— y queda accesible desde el navegador de cualquier
@@ -96,7 +96,7 @@ dispositivo de la LAN, sin instalar nada en los clientes.
 | Detector de Typosquatting | Variantes de un dominio (omisiones, teclas vecinas, homoglifos, otras extensiones) que estan registradas y si tienen MX |
 | Politicas de Seguridad del Dominio | CAA, DNSSEC, MTA-STS, TLS-RPT, BIMI y `security.txt`, con puntuacion |
 
-### 🌐 Redes (15)
+### 🌐 Redes (20)
 
 | Herramienta | Descripcion |
 | --- | --- |
@@ -115,8 +115,13 @@ dispositivo de la LAN, sin instalar nada en los clientes.
 | Ping | Si un host responde desde el servidor, perdida y latencias. IPs internas: con sesion de Ajustes |
 | Traceroute | Saltos desde el servidor hasta un destino con su latencia. IPs internas: con sesion de Ajustes |
 | Barrido de la LAN | Equipos activos de una red privada (hasta una /24) con nombre, puertos y, con `install.sh`, MAC y fabricante. Solo con sesion de Ajustes |
+| Banner de Servicios | Saludo de hasta 20 puertos TCP (con sonda HTTP si el servicio calla) y el software y version que anuncia: SSH, HTTP, SMTP, FTP, POP3, IMAP, MySQL, Redis, VNC. IPs internas: con sesion de Ajustes |
+| Huella de SO por TTL | Familia de sistema probable (Linux/macOS, Windows, equipo de red) y saltos a partir del TTL del ping. Orientativo. IPs internas: con sesion de Ajustes |
+| Escaner nmap | nmap con perfiles fijos de escaneo TCP connect: 100 o 1000 puertos habituales, con o sin deteccion de version, o los puertos indicados. IPs internas: con sesion de Ajustes |
+| Descubrir Servicios de la LAN | Dispositivos que se anuncian por SSDP (UPnP) y mDNS: routers, impresoras, Chromecast, NAS. Solo con sesion de Ajustes y con `install.sh` |
+| Nombres NetBIOS | Nombre de equipo, grupo de trabajo, usuario y MAC de equipos Windows/Samba de una IP o una /24 privada. Solo con sesion de Ajustes |
 
-### 📝 Texto (10)
+### 📝 Texto (11)
 
 | Herramienta | Descripcion |
 | --- | --- |
@@ -130,6 +135,7 @@ dispositivo de la LAN, sin instalar nada en los clientes.
 | Comparador de Textos (Diff) | Compara dos textos y muestra las diferencias linea a linea |
 | Extractor de IoCs | IPs, dominios, URLs, emails, hashes y CVEs de un texto, y conversion defang/refang (`hxxp`, `[.]`) |
 | Probador de Regex | Coincidencias, grupos, reemplazo y division, en un proceso aparte que corta las expresiones con retroceso catastrofico |
+| Texto a ASCII Art | Dibuja un texto con letras grandes en mas de 500 fuentes FIGlet (ANSI Shadow, Doom, Slant...), con ancho y alineacion |
 
 ### 🛠️ Utilidades (15)
 
@@ -151,7 +157,7 @@ dispositivo de la LAN, sin instalar nada en los clientes.
 | Generador de .htpasswd | Linea `usuario:hash` bcrypt con ejemplos para Apache, nginx y Caddy |
 | Analizador de auth.log | Fallos de SSH por IP y usuario, accesos, sudo e IPs que fallaron y luego entraron |
 
-### Descargas (4)
+### Descargas (5)
 
 | Herramienta | Descripcion |
 | --- | --- |
@@ -159,11 +165,12 @@ dispositivo de la LAN, sin instalar nada en los clientes.
 | URL Directa de Video (VLC) | Una URL de WebsTools que emite el video con audio para pegarla en VLC (*Medio > Abrir ubicacion de red*), con panel de streams activos para finalizarlos |
 | Internet Downloader | Descarga desde una URL publica (solo http/https, IPs privadas bloqueadas) |
 | Descargador de Paginas Web | Baja una pagina (con sus recursos) o un sitio limitado en profundidad con `wget` y lo entrega en un ZIP |
+| Compartir por QR | Pasa un archivo a otro aparato con un QR que lleva la clave: se cifra en el navegador (AES-256-GCM) y el servidor solo guarda el cifrado hasta que caduca o se agotan sus descargas |
 
 Las URLs antiguas bajo `/utilidades/` de estas cuatro herramientas y `/utilidades/vlc`
 redirigen a `/descargas/`.
 
-### 💻 JSON y Programacion (13)
+### 💻 JSON y Programacion (12)
 
 | Herramienta | Descripcion |
 | --- | --- |
@@ -179,7 +186,6 @@ redirigen a `/descargas/`.
 | Consulta JSONPath | Valores y rutas de un JSON con claves, indices, comodines, `..`, rangos y filtros `[?(@.campo op valor)]` |
 | Diff de JSON | Claves anadidas, eliminadas y valores cambiados entre dos JSON, con su ruta |
 | Formatear SQL | Indenta una consulta con palabras clave en mayusculas, o la minifica |
-| Texto a ASCII Art | Dibuja un texto con letras grandes en mas de 500 fuentes FIGlet (ANSI Shadow, Doom, Slant...), con ancho y alineacion |
 
 ### Ademas
 
@@ -197,7 +203,8 @@ redirigen a `/descargas/`.
   validados antes de enviar, `Ctrl + Enter` para ejecutar y `Limpiar` para empezar de cero.
 - 🔒 **Rate limiting por IP** — 20 ejecuciones/minuto de forma global, 15 en OSINT, 6 en el
   descargador de video, 3 en Buscar Usuario, Comprobar Email, el Escaner de Puertos, el
-  Detector de Typosquatting y el Barrido de la LAN (cada ejecucion abre cientos de conexiones),
+  Detector de Typosquatting, el Barrido de la LAN, Banner de Servicios, Descubrir Servicios de la LAN, Nombres NetBIOS (cada ejecucion abre cientos de conexiones o escucha la red durante segundos)
+  y el Escaner nmap,
   y en Traceroute y Analizar Macros (lanzan un proceso de hasta un minuto), y 2 al actualizar la aplicacion, para evitar abusos desde la red. Solo cuentan las llamadas a las
   herramientas: navegar por el catalogo no gasta cupo. Al alcanzarlo, la respuesta dice en JSON
   cuantos segundos faltan y lo repite en la cabecera `Retry-After`.
@@ -206,7 +213,10 @@ redirigen a `/descargas/`.
   los secretos de la app. En Linux el kernel le impide ademas usar la red, leer el `.env` o
   `data/` y escribir fuera de su directorio temporal (Landlock y seccomp), sin root ni
   privilegios extra para el contenedor. Solo las tres herramientas de metadatos pueden lanzar
-  otro programa (exiftool).
+  otro programa (exiftool). Leer QR (Utilidades) y el Probador de regex (Texto) usan el mismo
+  proceso aislado. En Linux un proceso auxiliar con las bibliotecas ya cargadas crea cada analisis
+  con `fork` en vez de arrancar Python (de ~300 ms a pocos ms por peticion), y como mucho
+  `[sandbox] maxSimultaneos` corren a la vez: el resto espera su turno por orden de llegada o recibe un 503.
 - 🐳 **Despliegue en un comando** — `./docker-up.sh` genera el `.env`, crea la `SECRET_KEY` y
   levanta el contenedor con todas las dependencias nativas ya incluidas.
 - 🐧 **Instalacion nativa en Ubuntu Server** — `./install.sh` instala los paquetes del sistema
@@ -216,16 +226,19 @@ redirigen a `/descargas/`.
 - 🔄 **Ajustes con recarga de herramientas** — desde `/ajustes` (icono ⚙️ de la cabecera) se
   relee el catalogo de herramientas desde disco sin reiniciar el servidor.
 - ⬆️ **Actualizacion desde la propia web** — la version de la cabecera abre un menu que compara
-  la instalada con la publicada en la rama de GitHub; "Actualizar ahora" abre una ventana con
-  lo que trae la version nueva (sacado del CHANGELOG) y el progreso paso a paso, con porcentaje
-  y tiempos, sin entrar por SSH al servidor. `/ajustes` permite lo mismo y guarda la salida.
+  la instalada con la publicada en la rama de GitHub; "Comprobar versiones" abre una ventana con
+  lo que trae la version nueva (sacado del CHANGELOG) y el boton de actualizar, que ensena el
+  progreso paso a paso, con porcentaje y tiempos, sin entrar por SSH al servidor. Se puede cerrar
+  o recargar la pagina a mitad: "Ver como va" la retoma. Si falla, muestra la salida del script
+  y deja reintentar. `/ajustes` permite lo mismo y guarda la salida.
 - 🕘 **Herramientas recientes** — la pantalla principal recuerda las ultimas seis que has
   abierto y las deja a un clic. Se guardan en tu navegador, no en el servidor, asi que cada
   dispositivo tiene las suyas.
 - 📈 **Estado del servidor en la cabecera** — uso de CPU, RAM y disco del servidor (en
   amarillo o rojo si alguno va justo), tiempo encendido, la IP publica con la que el servidor
   sale a Internet y la latencia de tu navegador hasta WebTools; el punto de la IP se pone rojo
-  si la app deja de responder. El boton de velocidad mide la bajada, la subida y el ping de la
+  si la app deja de responder. Un clic en la IP la emborrona, otro la oculta y otro la vuelve a
+  mostrar (para capturas o compartir pantalla); se recuerda en tu navegador. El boton de velocidad mide la bajada, la subida y el ping de la
   conexion **del servidor** contra `speed.cloudflare.com` (unos 35 MB por prueba, una a la vez
   y como mucho una por minuto) y recuerda el ultimo resultado. CPU, RAM y tiempo encendido del
   host se leen de `/proc`, asi que solo aparecen en Linux (Docker o `install.sh`).
@@ -253,7 +266,7 @@ libres y abiertos en el firewall, y una de estas dos cosas:
 - **Sin Docker:** Ubuntu Server 24.04 (o 22.04, o Debian 12) con `sudo`; `install.sh` instala
   lo demas.
 
-Varias herramientas dependen de siete paquetes nativos, que la imagen Docker ya incluye y que
+Varias herramientas dependen de ocho paquetes nativos, que la imagen Docker ya incluye y que
 `install.sh` instala con `apt`:
 
 | Paquete | Herramientas que lo necesitan |
@@ -265,11 +278,12 @@ Varias herramientas dependen de siete paquetes nativos, que la imagen Docker ya 
 | `wget` | Descargador de Paginas Web |
 | `iputils-ping` | Ping y Barrido de la LAN |
 | `traceroute` | Traceroute |
+| `nmap` | Escaner nmap |
 
-Para una instalacion a mano (desarrollo) hacen falta Python 3.11+ y esos siete paquetes:
+Para una instalacion a mano (desarrollo) hacen falta Python 3.11+ y esos ocho paquetes:
 
 ```bash
-sudo apt-get install libmagic1 libzbar0 libimage-exiftool-perl ffmpeg wget iputils-ping traceroute
+sudo apt-get install libmagic1 libzbar0 libimage-exiftool-perl ffmpeg wget iputils-ping traceroute nmap
 ```
 
 > ⚠️ En **Windows** la app arranca pero muestra un aviso: esas dependencias no vienen de
@@ -367,6 +381,15 @@ obligatorios llevan un asterisco y se validan antes de enviar nada, los campos v
 envian (asi la herramienta aplica su valor por defecto) y `Ctrl + Enter` ejecuta sin soltar el
 teclado.
 
+Cada herramienta recuerda lo que ejecutaste: **Autocompletar** vuelve a poner los valores de la
+ultima ejecucion y los campos de una linea sugieren al escribir los ultimos valores usados en
+ellos. Bajo los botones, **Datos guardados** permite guardar los valores actuales con un nombre
+(por ejemplo, la red de casa o un dominio que revisas a menudo), cargarlos desde la lista y
+borrarlos. Todo se guarda en el navegador (`localStorage`), por dispositivo: el servidor no
+almacena nada. Las contrasenas, claves privadas, secretos, tokens y frases BIP39 nunca se
+guardan; una herramienta puede marcar otro campo como secreto con `"sensible": True` en su
+definicion.
+
 En el panel, la cabecera indica si la ejecucion fue bien y cuanto tardo. Un clic sobre
 cualquier valor lo copia al portapapeles -util para hashes, claves y tokens-, **Copiar** y
 **Guardar .json** se llevan el resultado completo y **Ver JSON** alterna entre la vista legible
@@ -390,7 +413,33 @@ reproductor y MB enviados) y tiene **Finalizar** para cortar uno. Al cerrar VLC 
 libera solo. Caben `[limites] maxStreamsVlc` a la vez (4 por defecto); el siguiente recibe un
 error 503 hasta que se libere uno.
 
-### Sondear la red local: ping, traceroute y barrido
+### Pasar un archivo al movil con un QR cifrado
+
+1. En **Descargas > Compartir por QR** elige el archivo, la caducidad (10 minutos, 1 hora o
+   24 horas) y las descargas permitidas (1, 5 o ilimitadas mientras no caduque), y pulsa
+   Ejecutar.
+2. Escanea el QR con la camara del movil y pulsa **Descargar y descifrar** en la pagina que se
+   abre.
+
+El navegador cifra el archivo y su nombre con AES-256-GCM antes de subirlo. La clave va en la
+URL del QR detras de `#k=`, y esa parte de la URL nunca sale del navegador: el servidor solo
+guarda bytes cifrados en `data/compartidos/` y no puede leerlos. El movil descarga el cifrado y
+lo descifra el mismo; GCM detecta cualquier cambio en el cifrado o una clave equivocada.
+
+- **Hace falta HTTPS.** Los navegadores solo cifran (WebCrypto) en paginas seguras: activa
+  [HTTPS](#https-solo-docker) e instala su CA en el movil. Con el HTTPS activo, el QR apunta al
+  puerto HTTPS aunque compartas desde el HTTP. En el propio servidor, `http://localhost` tambien
+  vale para cifrar, pero el movil necesitara igualmente el HTTPS.
+- Abrir la pagina del QR no gasta descargas (asi una vista previa de una app de mensajeria no
+  se lo lleva); las gasta **Descargar y descifrar**. Con la ultima, el cifrado se borra.
+- **Dejar de compartir**, en el resultado, lo retira antes de tiempo.
+- Quien tenga el QR o el enlace completo puede descargar el archivo: tratalo como el archivo
+  mismo.
+- Cada archivo esta limitado por `[app] maxUploadMb`, y el conjunto por `[compartir]
+  maxTotalMb` y `maxActivos`. El archivo se cifra y descifra en memoria del navegador: en
+  moviles, mejor no pasar de unos cientos de MB.
+
+### Sondear la red local: ping, traceroute, barrido y reconocimiento
 
 Ping, Traceroute y Barrido de la LAN ejecutan `ping` y `traceroute` en el servidor, siempre
 con una lista fija de argumentos (sin shell) y pasandoles la IP ya resuelta y validada:
@@ -405,6 +454,19 @@ con una lista fija de argumentos (sin shell) y pasandoles la IP ya resuelta y va
   contestan al ping.
 - La MAC y el fabricante de cada equipo solo aparecen con la instalacion de `install.sh` en la
   propia LAN: en Docker el servidor ve la red del contenedor, no la tabla ARP de la LAN.
+
+Las herramientas de reconocimiento siguen las mismas reglas:
+
+- **Banner de Servicios**, **Huella de SO por TTL** y **Escaner nmap** sondean IPs publicas
+  libremente y las internas solo con sesion de Ajustes. nmap se ejecuta con perfiles fijos
+  (`-sT -Pn -n -T4`, sin root): no hay escaneo SYN ni deteccion de sistema operativo (`-O`),
+  que necesitan privilegios; las pistas de sistema salen de la deteccion de version (`-sV`).
+  El usuario solo elige el perfil y, en `puertos-indicados`, la lista de puertos (hasta 1024).
+- **Descubrir Servicios de la LAN** y **Nombres NetBIOS** solo funcionan con sesion de Ajustes,
+  porque no tienen sentido fuera de la red local. NetBIOS acepta una IP o una red privada de
+  como mucho una `/24`. El descubrimiento SSDP/mDNS envia el multicast por la interfaz de la
+  ruta por defecto y en Docker no recibe respuestas: el multicast no sale de la red del
+  contenedor.
 
 Por lo mismo, **Wake-on-LAN** solo funciona con `install.sh`: en Docker el broadcast se queda
 en la red del contenedor (la herramienta lo avisa en su respuesta).
@@ -517,6 +579,11 @@ instalada con la publicada en la rama de GitHub y, si hay una nueva, muestra:
   root porque la creo el contenedor; se arregla con `sudo chown -R "$USER": data/tmp` o
   volviendo a ejecutar `instalar-vigilante.sh`, que ya la deja a nombre del usuario.
 
+  Con `install.sh`, si tu usuario necesita contrasena para `sudo`, el vigilante actualiza solo el
+  codigo y las dependencias de Python, sin root. Si faltan paquetes del sistema o hay que cambiar
+  el servicio (por ejemplo, otro puerto), no actualiza, lo dice y hay que lanzar
+  `./install.sh --actualizar` por SSH. Si la version nueva no arranca, vuelve sola a la anterior.
+
 Para que cualquiera de los dos botones funcione, el despliegue tiene que cumplir tres cosas,
 que la propia pantalla comprueba y explica si fallan:
 
@@ -561,7 +628,7 @@ En Docker se puede pasar tambien por entorno, que tiene prioridad: `AJUSTES_PASS
 como hash en `data/ajustes/password.json` y gana a la de `.env` y `config.ini`. Para volver a
 la del `.env`, borra ese archivo.
 
-Se pide en un formulario (`/ajustes/acceso`, 10 intentos por minuto) y cubre `/ajustes`,
+Se pide en un formulario (`/ajustes/acceso`, usuario `admin`, 10 intentos por minuto) y cubre `/ajustes`,
 recargar herramientas, actualizar la aplicacion y el HTTPS. Al entrar, el navegador recibe una
 cookie de sesion que dura `[app] ajustesSesionDias` dias (30 por defecto, renovados con cada
 visita); "Cerrar sesion" en Ajustes la quita, y cambiar la contrasena saca a todos los demas
@@ -584,6 +651,67 @@ Flask no admite registrar rutas nuevas con el servidor ya arrancado:
 docker compose restart webtools     # Docker
 sudo systemctl restart webstools    # install.sh
 ```
+
+### Errores de la aplicacion: el panel Dev
+
+Una categoria que no se puede importar (error de sintaxis, dependencia que falta...) ya no
+impide arrancar: la app sirve el resto de categorias y la rota desaparece de la portada. Lo
+mismo con un modulo que falla al pulsar **Actualizar herramientas** y con una herramienta que
+lanza una excepcion, que responde con un 500 generico en JSON.
+
+Todos esos errores quedan en el boton **Dev** de la cabecera, con un contador en rojo. Al
+pulsarlo se abre la lista, del mas reciente al mas antiguo, con el origen (arranque, catalogo,
+recarga, ejecucion o navegador), donde ocurrio, cuantas veces se ha repetido y la traza completa.
+**Limpiar** vacia la lista. Las categorias que no cargaron al arrancar se avisan aparte, porque
+necesitan corregir el error y reiniciar.
+
+Los errores de **JavaScript** tambien entran, con origen *Navegador*: excepciones no capturadas
+y promesas rechazadas sin `catch`, con la pagina, el archivo, la linea y la pila. Solo se recogen
+en el navegador del administrador (el script solo se incluye con el panel Dev), no en el de los
+demas visitantes. Cada error distinto se envia una vez por pagina, hasta 20, y el contador de la
+cabecera se actualiza sin recargar. Los recibe `POST /api/dev/errores/navegador`, protegida como
+el resto del panel y limitada a 30 por minuto.
+
+- Solo lo ve quien entraria en Ajustes (sesion de administrador, o la propia maquina si Ajustes
+  aun no tiene contrasena): las trazas ensenan rutas y codigo del servidor. Su API es
+  `GET /api/dev/errores` y `POST /api/dev/errores/limpiar`, con la misma proteccion.
+- La lista vive en la memoria del proceso y se pierde al reiniciar. Guarda hasta
+  `[dev] maxErrores` errores distintos (100); el mismo error repetido suma una vez en vez de
+  duplicarse.
+- Con una categoria sin cargar, `/healthz` responde **503** con `"estado": "degradado"` y la lista
+  en `categoriasNoCargadas`. Asi una actualizacion que rompe una categoria vuelve a la version
+  anterior en vez de darse por buena.
+
+El panel tiene ademas tres pestanas mas, con la misma proteccion de administrador:
+
+- **Logs**: las ultimas `[dev] maxLineasLog` lineas del log de la aplicacion (2000), desde el
+  nivel `[dev] nivelLogs` (INFO). Se refresca cada 2 s pidiendo solo las lineas nuevas, con
+  filtro por nivel y por texto u origen, pausa, seguimiento automatico y **Limpiar**. Viven en
+  memoria. La consola (`docker compose logs`) sigue mostrando solo WARNING o mas. Pueden llevar
+  IPs de clientes y el codigo de un solo uso de Ajustes, por eso son solo del administrador.
+- **Procesos**: lo que la app tiene lanzado ahora mismo, con herramienta, PID, IP del cliente,
+  hora de inicio y tiempo que lleva, y los streams de VLC en curso. Se puede **matar** un
+  analisis del sandbox cuando lo crea el servidor de fork (lo normal en Linux) y un `git` del
+  actualizador, y **cortar** un stream de VLC. Ping, traceroute, wget y los analisis del sandbox
+  en proceso nuevo (Windows, o si el servidor de fork falla) se ven pero no se pueden matar desde
+  aqui; los corta su propio plazo.
+- **Sandbox**: procesos de analisis en uso y en espera, ajustes vigentes, si se exige el
+  aislamiento y el estado del servidor de fork (PID, herramientas precargadas, memoria base).
+  Los ajustes se cambian en **Ajustes > Limites**.
+
+API (todas protegidas): `GET /api/dev/logs?desde=&nivel=&texto=`, `POST /api/dev/logs/limpiar`,
+`GET /api/dev/procesos`, `POST /api/dev/procesos/<id>/matar`,
+`POST /api/dev/streams/<id>/finalizar` y `GET /api/dev/sandbox`.
+
+### Modo mantenimiento
+
+**Ajustes > Sistema > Modo mantenimiento** cierra la web a todos menos al administrador: los
+demas ven una pagina con el aviso que elijas (las APIs responden 503 en JSON con
+`Retry-After`). Ajustes, el panel Dev, la pagina de acceso, `/healthz` y los estaticos siguen
+abiertos, y el administrador usa la web con normalidad, con una pastilla **Mantenimiento** en la
+cabecera como recordatorio. Se guarda en `data/ajustes/modos.json` y sobrevive a un reinicio
+hasta que se desactiva. API: `POST /api/ajustes/modos` con
+`{"mantenimiento": {"activo": true, "mensaje": "..."}}`.
 
 ### HTTPS (solo Docker)
 
@@ -622,6 +750,34 @@ demas. Por eso cada stack tiene su propia CA que instalar en los aparatos.
 Con `install.sh` (sin Docker) no hay Caddy: el panel solo lo indica, y si quieres HTTPS tienes
 que poner delante tu propio proxy inverso.
 
+#### Usuarios con certificado de cliente
+
+En **Ajustes > HTTPS > Usuarios y certificados de cliente** se puede hacer que el puerto HTTPS
+solo deje entrar a quien presente un certificado propio (TLS mutuo):
+
+1. **Crear usuario**: escribe un nombre (el de la persona o el aparato). Se descarga un `.p12`
+   con su certificado y se muestra una contrasena **una sola vez**. El servidor no guarda la
+   clave privada del usuario: si se pierde el `.p12`, se revoca y se crea otro.
+2. **Instalar el `.p12`** en ese aparato (el panel explica como en Windows, macOS, iOS, Android
+   y Firefox), ademas de la CA del HTTPS.
+3. **Exigir certificado en el HTTPS**: Caddy pasa a pedirlo con el HTTPS activo. No se puede
+   exigir sin al menos un usuario vigente.
+4. **Revocar** corta el acceso de ese usuario al momento: Caddy no consulta CRL ni OCSP, asi que
+   la app le carga una lista blanca con los certificados vigentes y la recarga en cada cambio.
+   No se puede revocar al ultimo usuario vigente mientras se exige el certificado.
+
+El puerto HTTP **no** pide certificado (en claro no hay forma de presentarlo) y sigue siendo el
+acceso de rescate. Desde el servidor tambien se puede dejar de exigir:
+
+```bash
+docker exec webtools python -m clientes_tls desactivar   # deja de exigir y recarga Caddy
+docker exec webtools python -m clientes_tls estado       # usuarios y si se exige
+```
+
+La CA de usuarios (distinta de la de Caddy, cuya API no emite certificados de cliente), su clave
+y la lista de usuarios viven en `data/tls/clientes/`, que no esta versionado. Los certificados
+de usuario valen 365 dias; el panel avisa cuando quedan menos de 30.
+
 ### Cambiar los puertos
 
 Desde **Ajustes > HTTPS > Puertos**. Lo elegido se guarda en `data/tls/estado.json` y gana a
@@ -646,19 +802,68 @@ lo que usan `docker-up.sh` y `docker-update.sh` para exportar `PORT` y `CADDY_HT
 los definas a mano en `.env` ni en `docker-compose.yml`. Con `install.sh` el puerto sale de
 `[server] port` y se aplica volviendo a ejecutar `./install.sh`.
 
+### Limites desde Ajustes
+
+**Ajustes > Limites** cambia sin reiniciar la subida maxima, los caracteres por campo, los
+puertos por escaneo, los streams de VLC, el timeout OSINT, el plazo, la memoria, los procesos a la
+vez, la espera de turno, las peticiones en espera, **Exigir aislamiento** y **Servidor de fork**
+del sandbox (desactivar este ultimo para el servidor sin cortar los analisis en curso) y
+los limites de peticiones por IP (general, OSINT y pesadas). Desactivar **Exigir aislamiento**
+pide confirmacion: es lo unico de la pantalla que baja la seguridad. Lo elegido se guarda en
+`data/ajustes/limites.json` y gana a `config.ini`; solo se guardan los valores que difieren de
+`config.ini`, y **Restablecer** borra el archivo y vuelve a los de `config.ini`. Los puertos
+por escaneo se aplican al pulsar Actualizar herramientas (Sistema) o al reiniciar.
+
+### Cuentas de usuario
+
+**Ajustes > Cuentas** crea cuentas para que otras personas usen WebsTools con permisos
+limitados: solo las herramientas, nunca Ajustes ni sus APIs. Cada cuenta tiene su propio
+**limite de subida** en MB por archivo, que fija el administrador al crearla y puede cambiar
+despues; nunca pasa del limite global de Ajustes > Limites (si es mayor, se aplica el global y
+el panel lo indica). Desde el mismo panel se le pone una contrasena nueva o se borra; las dos
+cosas cierran al momento sus sesiones abiertas.
+
+Todos entran por el mismo formulario (`/ajustes/acceso`): el administrador con el usuario
+`admin` y la contrasena de Ajustes (`webstools`, el usuario del formulario antiguo, sigue
+valiendo), y cada cuenta con su nombre y contrasena. Arriba de cada pagina un bloque indica la
+sesion: *Sesion de administrador* con un enlace a Gestionar cuentas, o *Conectado como ...* con
+la subida maxima de esa cuenta.
+
+El interruptor **Exigir inicio de sesion** decide quien puede usar la web:
+
+- **Apagado** (por defecto): todo sigue abierto como antes; quien no inicia sesion usa las
+  herramientas con el limite global.
+- **Encendido**: sin sesion de administrador o de cuenta solo responden la pagina de acceso,
+  `/healthz` y la recogida de archivos compartidos por QR (la hace otro aparato con la clave
+  en el enlace). Las paginas redirigen al acceso y las APIs responden 401. El enlace de VLC
+  de "URL Directa de Video" lleva entonces una firma, porque VLC no tiene la cookie del
+  navegador; los enlaces generados antes de encenderlo hay que volver a generarlos.
+
+Las cuentas se guardan en `data/cuentas/cuentas.json` (contrasenas como hash). Borrar ese
+archivo elimina todas las cuentas y vuelve a abrir la web.
+
 ### Otros ajustes de `config.ini`
 
 | Clave | Que hace |
 | --- | --- |
-| `[app] maxUploadMb` | Tamano maximo de los archivos que se pueden subir (32 MB por defecto) |
+| `[app] maxUploadMb` | Tamano maximo de los archivos que se pueden subir (256 MB por defecto). Los archivos se analizan en memoria: conviene que no pase de la mitad de `[sandbox] memoriaMb` |
 | `[server] hostsPermitidos` | Nombres (no IPs) con los que se puede abrir la app, separados por comas. Las IPs, `localhost` y los nombres del certificado de Ajustes > HTTPS valen siempre; cualquier otro nombre recibe 400 (protege de DNS rebinding) |
 | `[app] ajustesPassword` | Contrasena de `/ajustes` y de sus acciones. Vacia = Ajustes solo desde el propio servidor, o crearla desde la web con el codigo del log |
 | `[app] ajustesSesionDias` | Dias que un navegador sigue dentro de Ajustes sin volver a pedir la contrasena (30) |
 | `[app] rateLimitStorageUri` | Donde se cuentan las peticiones por IP. `memory://` sirve con un solo proceso |
 | `[limites] maxStreamsVlc` | Streams de video para VLC emitidos a la vez (4 por defecto). Cada uno ocupa un hilo de gunicorn mientras se reproduce |
+| `[dev] maxErrores` | Errores distintos que guarda el panel Dev de la cabecera (100). Se guardan en memoria y se pierden al reiniciar |
+| `[dev] maxLineasLog` | Lineas de log que guarda en memoria la pestana Logs del panel Dev (2000). Al llenarse se descartan las mas antiguas |
+| `[dev] nivelLogs` | Nivel minimo de esas lineas: `DEBUG`, `INFO` (por defecto), `WARNING` o `ERROR`. No cambia lo que sale por consola, que sigue siendo WARNING o mas |
+| `[compartir] maxTotalMb` | MB que pueden ocupar a la vez todos los archivos de Compartir por QR en `data/compartidos/` (1024) |
+| `[compartir] maxActivos` | Archivos compartidos por QR vigentes a la vez (50). Al llegar al tope, compartir otro responde 503 hasta que caduque alguno |
 | `[sandbox] plazoSegundos` | Segundos que puede tardar el analisis de un archivo antes de matar su proceso (60). Analizar Macros tiene su propio plazo de 30 s |
 | `[sandbox] memoriaMb` | Memoria maxima de ese proceso, solo en Linux (1536). |
 | `[sandbox] exigirAislamiento` | Con `true` (por defecto), si el kernel no puede cortar la red y el disco a ese proceso, las herramientas de archivos responden 503 en vez de analizar sin proteccion; el motivo queda en el log. Hace falta Linux 5.13 o superior con Landlock, en x86_64 o aarch64 (lo cumplen Ubuntu 22.04 y 24.04 y Debian 12). Con `false` analizan con lo que haya disponible. Sin efecto en Windows |
+| `[sandbox] maxSimultaneos` | Procesos de analisis a la vez, contando Leer QR y el Probador de regex (3). Cada uno puede llegar a `memoriaMb`: el producto de ambos es la memoria que puede pedir el sandbox en el peor caso |
+| `[sandbox] esperaSegundos` | Segundos que una peticion espera a que quede un proceso libre antes de responder 503 (10). Se atienden por orden de llegada |
+| `[sandbox] maxEnEspera` | Peticiones que pueden esperar turno a la vez (3); las demas reciben 503 al momento. Cada una ocupa un hilo de gunicorn, asi que con `maxSimultaneos` + `maxEnEspera` por debajo de los hilos (8) la web sigue respondiendo aunque el sandbox este lleno |
+| `[sandbox] servidorFork` | Solo Linux. Con `true` (por defecto) un proceso auxiliar precarga las bibliotecas y crea cada analisis con `fork`; si no arranca o muere, se usa un proceso nuevo y se reintenta al minuto. Los hijos comparten la disposicion de memoria (ASLR) del auxiliar. Cada hijo hereda la memoria de las bibliotecas precargadas; se le suma a `memoriaMb`, que sigue siendo lo disponible para el analisis. Una herramienta que no se pueda precargar va a un proceso nuevo. Si el auxiliar muere, sus hijos mueren con el; al recargar herramientas termina los analisis en curso antes de salir. Con `false`, siempre proceso nuevo |
 | `[osint] timeoutSegundos` | Timeout de las consultas WHOIS/DNS |
 | `[osint] geolocalizacionUrl` | Servicio de geolocalizacion por IP |
 | `[osint] sherlockSitiosUrl` | De donde refresca Buscar Usuario la lista de sitios de Sherlock (una vez al dia). Vacia = usar solo la copia del repositorio |

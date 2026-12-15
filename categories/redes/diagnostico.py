@@ -21,6 +21,7 @@ import shutil
 import socket
 import subprocess
 
+import registro_procesos
 from config import Config
 
 from . import logic
@@ -131,8 +132,10 @@ def comandoTraceroute(ip: ipaddress.IPv4Address | ipaddress.IPv6Address, saltos:
 
 def _ejecutar(comando: list[str], plazo: float) -> subprocess.CompletedProcess:
     try:
-        # lista de argumentos y sin shell: nada de lo que escribe el usuario se interpreta
-        return subprocess.run(comando, capture_output=True, text=True, timeout=plazo, check=False, errors="replace")
+        # lista de argumentos y sin shell: nada de lo que escribe el usuario se interpreta.
+        # Se ve en el panel Dev pero sin boton de matar: ya lo corta su propio plazo
+        with registro_procesos.registro.seguimiento(os.path.basename(comando[0])):
+            return subprocess.run(comando, capture_output=True, text=True, timeout=plazo, check=False, errors="replace")
     except subprocess.TimeoutExpired:
         raise ValueError(f"El comando supero el plazo de {int(plazo)} s")
     except OSError as error:

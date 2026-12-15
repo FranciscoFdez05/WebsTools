@@ -2,12 +2,13 @@
 
 El modulo ``re`` no admite un tiempo maximo y una expresion con retroceso catastrofico
 (``(a+)+$`` contra "aaaa...b") bloquea el hilo, con el GIL tomado, durante minutos. Por eso el
-probador de regex no la ejecuta en el proceso de la aplicacion: lanza este script con
-``python -I`` y lo mata si se pasa del plazo (ver ``logic.probarRegex``).
+probador de regex no la ejecuta en el proceso de la aplicacion: pide ``ejecutar`` al proceso
+aislado de ``categories/archivos/sandbox.py``, que lo mata si se pasa del plazo (ver
+``logic.probarRegex``).
 
-Lee por la entrada estandar un JSON con ``patron``, ``texto``, ``flags``, ``accion``,
-``reemplazo`` y ``maxCoincidencias``, y escribe por la salida estandar un JSON con el
-resultado o con ``error``.
+Ejecutado como script, lee por la entrada estandar un JSON con ``patron``, ``texto``,
+``flags``, ``accion``, ``reemplazo`` y ``maxCoincidencias``, y escribe por la salida estandar un
+JSON con el resultado o con ``error``.
 
 Solo biblioteca estandar: corre aislado, sin el entorno de la aplicacion.
 """

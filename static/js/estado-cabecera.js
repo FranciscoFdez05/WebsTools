@@ -5,11 +5,21 @@
 // Solo se refresca con la pestana visible: con varias abiertas, cada una preguntaria al
 // servidor cada pocos segundos para nada.
 
-const INTERVALO_SISTEMA_MS = 30 * 1000;
+// /proc se lee en microsegundos y la IP publica va cacheada: refrescar a menudo apenas cuesta
+const INTERVALO_SISTEMA_MS = 5 * 1000;
 const INTERVALO_LATENCIA_MS = 10 * 1000;
 // /healthz recorre el catalogo: si tarda mas que esto se da la app por caida
 const TIMEOUT_LATENCIA_MS = 5000;
 const DURACION_AVISO_ERROR_MS = 6000;
+// visible -> emborronada -> oculta, para hacer capturas o compartir pantalla sin ensenar la IP.
+// Es cosa de quien mira, asi que se guarda en su navegador y no en el servidor
+const CLAVE_PRIVACIDAD_IP = "webstools.privacidadIp";
+const MODOS_PRIVACIDAD_IP = ["visible", "emborronada", "oculta"];
+const ACCION_PRIVACIDAD_IP = { visible: "mostrarla", emborronada: "emborronarla", oculta: "ocultarla" };
+
+// undefined hasta la primera respuesta de /api/estado/sistema; null si no trajo IP
+let ultimaIpPublica;
+let modoPrivacidadIp = leerModoPrivacidadIp();
 
 document.addEventListener("DOMContentLoaded", () => {
     const recursos = document.getElementById("estadoRecursos");
@@ -19,6 +29,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const velocidad = document.getElementById("estadoVelocidad");
     const latencia = document.getElementById("estadoLatencia");
 
+    document.getElementById("estadoIp").addEventListener("click", alternarPrivacidadIp);
+    pintarPastillaIp();
     repetirConPestanaVisible(() => refrescarSistema(recursos.dataset.apiUrl), INTERVALO_SISTEMA_MS);
     repetirConPestanaVisible(() => medirLatencia(latencia.dataset.saludUrl), INTERVALO_LATENCIA_MS);
     cargarUltimaVelocidad(velocidad);
@@ -114,17 +126,60 @@ function pintarUptime(datos) {
 }
 
 function pintarIp(ipPublica) {
+    ultimaIpPublica = ipPublica?.ip ? ipPublica : null;
+    pintarPastillaIp();
+}
+
+function pintarPastillaIp() {
     const pastilla = document.getElementById("estadoIp");
     // la IP del cliente se guarda una vez: el title se reescribe en cada refresco
     pastilla.dataset.titleOriginal ??= pastilla.title;
-    if (!ipPublica || !ipPublica.ip) {
-        escribir("estadoIpValor", "-");
-        pastilla.title = `No se pudo obtener la IP publica del servidor\n${pastilla.dataset.titleOriginal}`;
+    pastilla.classList.toggle("ipPublica--emborronada", modoPrivacidadIp === "emborronada");
+    const ayuda = `Clic para ${ACCION_PRIVACIDAD_IP[siguienteModoPrivacidadIp()]}`;
+    if (modoPrivacidadIp === "oculta") {
+        // fuera del DOM, no solo tapada: asi tampoco sale al copiar ni en el aria-label
+        escribir("estadoIpValor", "oculta");
+    } else {
+        escribir("estadoIpValor", ultimaIpPublica?.ip ?? "-");
+    }
+    if (modoPrivacidadIp !== "visible") {
+        // ni la IP del servidor ni la del cliente: el tooltip tambien sale en las capturas
+        pastilla.title = `IP publica ${modoPrivacidadIp}\n${ayuda}`;
         return;
     }
-    escribir("estadoIpValor", ipPublica.ip);
-    const pais = ipPublica.pais ? ` (${ipPublica.pais})` : "";
-    pastilla.title = `IP con la que el servidor sale a Internet${pais}\n${pastilla.dataset.titleOriginal}`;
+    if (ultimaIpPublica === undefined) {
+        pastilla.title = `${pastilla.dataset.titleOriginal}\n${ayuda}`;
+    } else if (ultimaIpPublica === null) {
+        pastilla.title = `No se pudo obtener la IP publica del servidor\n${pastilla.dataset.titleOriginal}\n${ayuda}`;
+    } else {
+        const pais = ultimaIpPublica.pais ? ` (${ultimaIpPublica.pais})` : "";
+        pastilla.title = `IP con la que el servidor sale a Internet${pais}\n${pastilla.dataset.titleOriginal}\n${ayuda}`;
+    }
+}
+
+function siguienteModoPrivacidadIp() {
+    const indice = MODOS_PRIVACIDAD_IP.indexOf(modoPrivacidadIp);
+    return MODOS_PRIVACIDAD_IP[(indice + 1) % MODOS_PRIVACIDAD_IP.length];
+}
+
+function alternarPrivacidadIp() {
+    modoPrivacidadIp = siguienteModoPrivacidadIp();
+    try {
+        localStorage.setItem(CLAVE_PRIVACIDAD_IP, modoPrivacidadIp);
+    } catch (error) {
+        // almacenamiento no disponible: el modo dura hasta recargar la pagina
+    }
+    pintarPastillaIp();
+}
+
+function leerModoPrivacidadIp() {
+    try {
+        const guardado = localStorage.getItem(CLAVE_PRIVACIDAD_IP);
+        // localStorage es editable a mano: un valor desconocido vuelve a visible
+        return MODOS_PRIVACIDAD_IP.includes(guardado) ? guardado : "visible";
+    } catch (error) {
+        return "visible";
+    }
 }
 
 /* --- latencia y estado online/offline -------------------------------------------------- */

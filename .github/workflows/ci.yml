@@ -87,7 +87,7 @@ jobs:
       - name: Comprobar el servicio y las dependencias nativas
         run: |
           systemctl is-active webstools
-          curl -fsS http://127.0.0.1:8500/healthz
+          curl -fsS http://127.0.0.1:8580/healthz
           echo ""
           # las herramientas nativas tienen que quedar en el PATH del servicio
           for binario in exiftool ffmpeg wget; do command -v "$binario"; done

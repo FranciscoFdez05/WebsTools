@@ -32,10 +32,39 @@ fi
 # nada que hacer: la pasada mas barata posible, la de cada 30s sin que nadie haya pulsado nada
 [ -f "$SOLICITADA" ] || exit 0
 
+# El cerrojo guarda el pid de quien lo tiene. Si ese proceso ya no existe (el host se reinicio a
+# mitad, o lo mataron con SIGKILL y el trap no corrio) o lleva mas de MINUTOS_CERROJO (el pid lo
+# puede haber reutilizado otro proceso), esta obsoleto: sin esto, un cerrojo huerfano dejaba el
+# boton de actualizar sin efecto para siempre.
+MINUTOS_CERROJO=35
+
+cerrojo_obsoleto() {
+    if [ -f "$CERROJO/pid" ]; then
+        pid=$(cat "$CERROJO/pid" 2>/dev/null)
+        case "$pid" in
+            ''|*[!0-9]*) return 0 ;;
+        esac
+        kill -0 "$pid" 2>/dev/null || return 0
+        [ -n "$(find "$CERROJO/pid" -mmin "+$MINUTOS_CERROJO" 2>/dev/null)" ]
+        return
+    fi
+    # sin pid: otra pasada acaba de crear el directorio y aun no lo ha escrito (o es de una
+    # version anterior a esta). Un minuto de margen antes de darlo por abandonado
+    [ -n "$(find "$CERROJO" -maxdepth 0 -mmin +1 2>/dev/null)" ]
+}
+
 # cerrojo atomico con mkdir: si otra pasada ya esta trabajando (una actualizacion larga
 # solapando con el siguiente disparo del timer), esta se retira sin tocar nada
-mkdir "$CERROJO" 2>/dev/null || exit 0
-trap 'rmdir "$CERROJO" 2>/dev/null' EXIT
+if ! mkdir "$CERROJO" 2>/dev/null; then
+    cerrojo_obsoleto || exit 0
+    # mv y no rm: es atomico, asi que de dos pasadas que lo vean obsoleto a la vez solo una se lo
+    # lleva, y la otra no borra el cerrojo recien creado
+    mv "$CERROJO" "$CERROJO.obsoleto.$$" 2>/dev/null || exit 0
+    rm -rf "$CERROJO.obsoleto.$$"
+    mkdir "$CERROJO" 2>/dev/null || exit 0
+fi
+echo "$$" > "$CERROJO/pid"
+trap 'rm -rf "$CERROJO"' EXIT
 
 if command -v python3 >/dev/null 2>&1; then
     PY_CMD=python3
@@ -113,6 +142,8 @@ case "$MODO" in
         ;;
 esac
 
-# el estado es para el panel de Ajustes, no un log: se recorta a las ultimas lineas
-salida=$(printf '%s\n' "$salida" | tail -n 60)
+# el estado es para el panel de Ajustes, no un log: se recorta a las ultimas lineas y se quitan
+# los colores de terminal, que en la web se verian como texto basura
+esc=$(printf '\033')
+salida=$(printf '%s\n' "$salida" | tail -n 60 | sed "s/${esc}\[[0-9;]*[A-Za-z]//g")
 escribir_estado "$resultado" "$salida"

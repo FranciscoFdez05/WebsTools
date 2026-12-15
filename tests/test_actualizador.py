@@ -390,3 +390,20 @@ def test_solicitarActualizacion_borraLaFaseAnterior(canalTemporal):
 
 def test_solicitarActualizacion_sinFaseAnteriorNoFalla(canalTemporal):
     assert actualizador.solicitarActualizacion()["aceptada"] is True
+
+
+def test_solicitarActualizacion_trasOtraAntiguaCuentaComoEnMarcha(canalTemporal):
+    """La hora de la actualizacion anterior no puede hacer que la nueva se de por perdida."""
+    antigua = datetime.fromtimestamp(time.time() - actualizador.ESPERA_MAXIMA_SEGUNDOS - 60)
+    actualizador._escribirJsonAtomico(actualizador.RUTA_ESTADO, {
+        "estado": "ok",
+        "solicitadaEn": antigua.isoformat(timespec="seconds"),
+        "actualizadoEn": antigua.isoformat(timespec="seconds"),
+    })
+
+    resultado = actualizador.solicitarActualizacion()
+
+    assert resultado["aceptada"] is True
+    assert resultado["enMarcha"] is True
+    assert resultado["solicitadaHaceSegundos"] < 60
+    assert actualizador.solicitarActualizacion()["aceptada"] is False

@@ -4,6 +4,8 @@ document.addEventListener("DOMContentLoaded", () => {
     prepararActualizacionDeLaApp();
     prepararActualizacionCompleta();
     prepararCambioDePassword();
+    prepararLimites();
+    prepararModos();
 });
 
 /* --- menu lateral: un panel visible cada vez ----------------------------------------- */
@@ -442,5 +444,123 @@ function prepararCambioDePassword() {
         if (!actual) {
             window.location.reload();
         }
+    });
+}
+
+/* --- limites de uso (subida, entradas, sandbox, peticiones por IP) -------------------- */
+
+function prepararLimites() {
+    const formulario = document.getElementById("formularioLimites");
+    const estado = document.getElementById("estadoLimites");
+    if (!formulario) {
+        return;
+    }
+    const botonGuardar = document.getElementById("botonGuardarLimites");
+    const botonRestablecer = document.getElementById("botonRestablecerLimites");
+
+    // el servidor devuelve los valores normalizados (y tras restablecer, los de config.ini):
+    // el formulario debe mostrar lo que de verdad se esta aplicando
+    function pintarLimites(grupos) {
+        grupos.forEach((grupo) => {
+            grupo.limites.forEach((limite) => {
+                const campo = formulario.elements.namedItem(limite.clave);
+                if (campo && campo.type === "checkbox") {
+                    campo.checked = Boolean(limite.valor);
+                    // lo guardado pasa a ser el punto de partida (la confirmacion de abajo lo usa)
+                    campo.defaultChecked = campo.checked;
+                } else if (campo) {
+                    campo.value = limite.valor;
+                }
+                const ayuda = formulario.querySelector(`[data-ayuda-limite="${limite.clave}"]`);
+                if (ayuda) {
+                    ayuda.textContent = `${ayuda.dataset.ayuda} config.ini: ${limite.valorIni}.`;
+                }
+            });
+        });
+    }
+
+    async function enviar(url, cuerpoPeticion, mensajeEspera) {
+        botonGuardar.disabled = true;
+        botonRestablecer.disabled = true;
+        pintarEstado(estado, mensajeEspera, false);
+        const { cuerpo, error } = await pedirJsonAjustes(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(cuerpoPeticion),
+        });
+        botonGuardar.disabled = false;
+        botonRestablecer.disabled = false;
+        if (error) {
+            pintarEstado(estado, error, true);
+            return;
+        }
+        pintarLimites(cuerpo.grupos);
+        pintarEstado(estado, cuerpo.mensaje, false);
+    }
+
+    formulario.addEventListener("submit", (evento) => {
+        evento.preventDefault();
+        const valores = {};
+        Array.from(formulario.elements).forEach((campo) => {
+            if (!campo.name) {
+                return;
+            }
+            if (campo.type === "checkbox") {
+                valores[campo.name] = campo.checked;
+            } else {
+                valores[campo.name] = campo.type === "number" ? Number(campo.value) : campo.value;
+            }
+        });
+        // quitar el aislamiento es lo unico de este formulario que baja la seguridad del servidor
+        const aislamiento = formulario.elements.namedItem("exigirAislamiento");
+        if (aislamiento && !aislamiento.checked && aislamiento.defaultChecked
+            && !window.confirm("Sin exigir aislamiento, un archivo malicioso que explote un fallo podria leer el .env si el kernel no aisla el analisis. Continuar?")) {
+            return;
+        }
+        enviar(formulario.dataset.apiUrl, { valores }, "Guardando...");
+    });
+
+    botonRestablecer.addEventListener("click", () => {
+        if (window.confirm("Se borraran los limites guardados desde aqui y se usaran los de config.ini. Continuar?")) {
+            enviar(formulario.dataset.restablecerUrl, {}, "Restableciendo...");
+        }
+    });
+}
+
+/* --- modo mantenimiento: la web solo para el administrador ------------------------------ */
+
+function prepararModos() {
+    const formulario = document.getElementById("formularioModos");
+    if (!formulario) {
+        return;
+    }
+    const casilla = document.getElementById("mantenimientoActivo");
+    const mensaje = document.getElementById("mantenimientoMensaje");
+    const boton = document.getElementById("botonGuardarModos");
+    const estado = document.getElementById("estadoModos");
+
+    formulario.addEventListener("submit", async (evento) => {
+        evento.preventDefault();
+        if (casilla.checked && !casilla.defaultChecked
+            && !window.confirm("La web se cerrara a todos menos al administrador hasta que lo desactives. Continuar?")) {
+            return;
+        }
+        boton.disabled = true;
+        pintarEstado(estado, "Guardando...", false);
+        const { cuerpo, error } = await pedirJsonAjustes(formulario.dataset.apiUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ mantenimiento: { activo: casilla.checked, mensaje: mensaje.value } }),
+        });
+        boton.disabled = false;
+        if (error) {
+            pintarEstado(estado, error, true);
+            return;
+        }
+        casilla.checked = cuerpo.mantenimiento.activo;
+        casilla.defaultChecked = casilla.checked;
+        mensaje.value = cuerpo.mantenimiento.mensaje;
+        const desde = cuerpo.mantenimiento.activo ? ` Activo desde ${cuerpo.mantenimiento.desde}.` : "";
+        pintarEstado(estado, `${cuerpo.mensaje}${desde}`, false);
     });
 }

@@ -25,8 +25,9 @@ import qrcode
 import qrcode.exceptions
 import yt_dlp
 from PIL import Image
-from pyzbar import pyzbar
 
+import registro_procesos
+from categories.archivos import sandbox
 from config import Config
 
 from .proxy_ip_fijada import ProxyIpFijada
@@ -402,17 +403,20 @@ def generarQr(texto):
 
 
 def leerQr(imagenBytes):
+    """Lee los codigos QR de una imagen en el proceso aislado (ver ``qr_proceso.py``).
+
+    Args:
+        imagenBytes: Contenido de la imagen subida.
+
+    Returns:
+        ``{"encontrados": n, "codigos": [...]}``.
+
+    Raises:
+        ValueError: Si la imagen esta vacia, no se puede leer o agota el plazo.
+    """
     if not imagenBytes:
         raise ValueError("El archivo esta vacio")
-    try:
-        imagen = Image.open(io.BytesIO(imagenBytes))
-        imagen.load()
-    except Exception as error:
-        raise ValueError(f"No se pudo leer la imagen: {error}")
-
-    codigosEncontrados = pyzbar.decode(imagen)
-    codigos = [codigo.data.decode("utf-8", errors="replace") for codigo in codigosEncontrados]
-    return {"encontrados": len(codigos), "codigos": codigos}
+    return sandbox.ejecutar("leerQr", imagenBytes)
 
 
 PALABRAS_LOREM_IPSUM = (
@@ -781,10 +785,12 @@ def descargarPaginaWeb(url, modo):
                 "--no-http-keep-alive",
             ]
             try:
-                proceso = subprocess.run(
-                    comando, capture_output=True, text=True, timeout=TIMEOUT_DESCARGA_WEB_SEGUNDOS,
-                    env=_entornoSinExcepcionesDeProxy(),
-                )
+                # visible en el panel Dev, sin boton de matar: ya lo corta su propio plazo
+                with registro_procesos.registro.seguimiento("wget"):
+                    proceso = subprocess.run(
+                        comando, capture_output=True, text=True, timeout=TIMEOUT_DESCARGA_WEB_SEGUNDOS,
+                        env=_entornoSinExcepcionesDeProxy(),
+                    )
                 salidaError = proceso.stderr
             except subprocess.TimeoutExpired as error:
                 salidaError = (error.stderr or "") + "\n(descarga detenida: se supero el tiempo maximo)"

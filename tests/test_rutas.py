@@ -1,5 +1,6 @@
 import base64
 import io
+import re
 
 import pytest
 
@@ -38,6 +39,21 @@ def test_cadaHerramientaTieneSuPagina(cliente, herramienta):
 
     assert respuesta.status_code == 200
     assert "formHerramienta" in respuesta.get_data(as_text=True)
+
+
+def test_paginaHerramientaOfreceAutocompletarYDatosGuardados(cliente):
+    html = cliente.get("/redes/cidr").get_data(as_text=True)
+
+    assert 'id="botonAutocompletar"' in html
+    assert 'id="barraPreajustes"' in html
+    assert "js/preajustes.js" in html
+
+
+def test_paginaHerramientaMarcaLosCamposSensibles(cliente):
+    html = cliente.get("/criptografia/generar-hmac").get_data(as_text=True)
+
+    assert re.search(r'data-campo="claveSecreta"\s+data-sensible="true"', html)
+    assert not re.search(r'data-campo="texto"\s+data-sensible', html)
 
 
 def test_navegarNoGastaElCupoDePeticiones(cliente):

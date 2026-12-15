@@ -72,7 +72,7 @@ def test_ejecutar_devuelveLoMismoQueLaLogica():
 
 def test_listaBlanca_todasLasFuncionesExisten():
     for herramienta in sandbox_proceso.HERRAMIENTAS.values():
-        assert callable(getattr(importlib.import_module(f"categories.archivos.{herramienta.modulo}"), herramienta.funcion))
+        assert callable(getattr(importlib.import_module(herramienta.rutaModulo), herramienta.funcion))
 
 
 def test_ejecutar_rechazaFuncionesFueraDeLaLista():

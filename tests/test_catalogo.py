@@ -1,3 +1,5 @@
+import pytest
+
 import catalogo
 
 
@@ -93,6 +95,37 @@ def test_normalizarCampos_respetaLoQueDeclaraLaHerramienta():
     assert campos[0]["placeholder"] == "midominio.com"
     assert campos[0]["etiqueta"] == "Dominio"
     assert all(campo["requerido"] is True for campo in campos)
+
+
+@pytest.mark.parametrize("campo", [
+    {"nombre": "contrasena", "tipo": "password"},
+    {"nombre": "nota", "tipo": "password"},
+    {"nombre": "clavePrivadaPem", "tipo": "textarea"},
+    {"nombre": "claveSecreta", "tipo": "text"},
+    {"nombre": "claveBase64", "tipo": "text"},
+    {"nombre": "claveApi", "tipo": "text"},
+    {"nombre": "secretoOClavePublica", "tipo": "textarea"},
+    {"nombre": "token", "tipo": "textarea"},
+    {"nombre": "passphrase", "tipo": "text"},
+    {"nombre": "frase", "tipo": "textarea"},
+    {"nombre": "clave", "tipo": "text"},
+])
+def test_normalizarCampos_marcaSensiblesLosSecretos(campo):
+    assert catalogo.normalizarCampos([campo])[0]["sensible"] is True
+
+
+@pytest.mark.parametrize("nombre", ["ip", "cidr", "clavePublicaPem", "clavePublica", "numFrasesPorParrafo", "texto"])
+def test_normalizarCampos_noMarcaSensiblesLosCamposNormales(nombre):
+    assert catalogo.normalizarCampos([{"nombre": nombre, "tipo": "text"}])[0]["sensible"] is False
+
+
+def test_normalizarCampos_respetaSensibleDeclarado():
+    campos = catalogo.normalizarCampos([
+        {"nombre": "cabeceras", "tipo": "textarea", "sensible": True},
+        {"nombre": "token", "tipo": "text", "sensible": False},
+    ])
+
+    assert [campo["sensible"] for campo in campos] == [True, False]
 
 
 def test_normalizarCampos_noModificaElOriginal():

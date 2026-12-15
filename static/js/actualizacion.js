@@ -75,6 +75,16 @@ const ESPERA_MAXIMA_ACTUALIZACION_MS = 15 * 60 * 1000;
 // el temporizador del vigilante pasa cada 30 s: con mas del doble sin recogerla, algo falla
 const RECOGIDA_LENTA_MS = 75 * 1000;
 const INTERVALO_REPINTADO_MS = 500;
+// que la barra de "comprobando" se vea aunque GitHub conteste al instante: un parpadeo no dice
+// que se haya preguntado de verdad
+const COMPROBACION_MINIMA_MS = 600;
+
+const NOTA_ANTES_DE_ACTUALIZAR = "La actualizacion la hace el vigilante del servidor: trae los cambios, reconstruye, " +
+    "reinicia y vuelve atras si la version nueva no arranca. Durante un par de minutos la web no responde.";
+const NOTA_ACTUALIZANDO = "Puedes cerrar esta ventana: la actualizacion sigue en el servidor y el boton de la version " +
+    "de la cabecera la vuelve a abrir.";
+const AVISO_SIN_VIGILANTE = "El vigilante del servidor no da senales de vida: la peticion queda pendiente hasta que " +
+    "este activo (sudo ./tools/actualizador/instalar-vigilante.sh en el servidor).";
 
 // Pasos de la ventana. El progreso no se inventa: cada paso lo anuncia el script del host
 // (fase() de docker-update.sh / install.sh) y llega con el estado. Lo unico estimado es cuanto
@@ -181,6 +191,8 @@ document.addEventListener("DOMContentLoaded", () => {
         fase: id("ventanaFase"),
         tiempo: id("ventanaTiempo"),
         aviso: id("ventanaAviso"),
+        detalle: id("ventanaDetalle"),
+        nota: id("ventanaNota"),
         novedadesCaja: id("ventanaNovedadesCaja"),
         novedades: id("ventanaNovedades"),
         cerrar: id("ventanaCerrar"),
@@ -192,6 +204,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     let info = null;
     let comprobado = false;
+    // ultimo estado del vigilante que se ha leido; null sin sesion en Ajustes, que es quien lo ve
+    let panelConocido = null;
     const seguimiento = {
         activo: false,
         inicio: 0,
@@ -215,6 +229,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     /* --- comprobacion ---------------------------------------------------------------- */
 
+    // Devuelve el mensaje de error si no se pudo comprobar, o null si fue bien
     async function comprobar(forzar) {
         p.comprobar.disabled = true;
         v.comprobar.disabled = true;
@@ -224,20 +239,78 @@ document.addEventListener("DOMContentLoaded", () => {
             const { cuerpo, error } = await pedirJson(url);
             if (!cuerpo || cuerpo.versionInstalada === undefined) {
                 p.estado.textContent = "";
-                avisar(p.aviso, error || "No se pudo comprobar la version");
-                return;
+                const mensaje = error || "No se pudo comprobar la version";
+                avisar(p.aviso, mensaje);
+                return mensaje;
             }
             info = cuerpo;
             comprobado = true;
+            sincronizarAvisoCabecera(info.hayActualizacion ? info.versionDisponible : null);
+            await consultarPanel();
             pintarPopup();
-            pintarVentana();
+            return null;
         } catch (error) {
             p.estado.textContent = "";
-            avisar(p.aviso, `Error de red: ${error.message}`);
+            const mensaje = `Error de red: ${error.message}`;
+            avisar(p.aviso, mensaje);
+            return mensaje;
         } finally {
             p.comprobar.disabled = false;
-            v.comprobar.disabled = seguimiento.activo;
+            v.comprobar.disabled = false;
         }
+    }
+
+    // "Comprobar versiones" abre la ventana en el momento: primero se ve que esta preguntando y
+    // despues que hay publicado y que trae
+    async function comprobarEnVentana() {
+        if (seguimiento.activo) {
+            abrirVentana(true);
+            return;
+        }
+        seguimiento.resultado = null;
+        pintarComprobando();
+        mostrarVentana();
+        const [error] = await Promise.all([
+            comprobar(true),
+            new Promise((resolver) => setTimeout(resolver, COMPROBACION_MINIMA_MS)),
+        ]);
+        v.progreso.classList.remove("progresoActualizacion--comprobando");
+        v.progreso.hidden = true;
+        v.pasos.hidden = false;
+        pintarVentana();
+        if (error) {
+            v.resumen.textContent = "No se pudo comprobar la version publicada.";
+            avisar(v.aviso, error);
+        }
+    }
+
+    // el aviso de la cabecera guarda su respuesta una hora: sin esto seguiria anunciando una
+    // version ya instalada, o callando una recien comprobada
+    function sincronizarAvisoCabecera(version) {
+        guardarCache(version);
+        const aviso = document.getElementById("avisoActualizacion");
+        if (aviso) {
+            aviso.hidden = !version;
+            pintar(aviso, version);
+        }
+    }
+
+    // Estado del vigilante. Solo lo puede leer quien tiene sesion en Ajustes: sin ella ni se pide
+    async function consultarPanel() {
+        panelConocido = null;
+        if (!info || !info.sesionAjustes) {
+            return;
+        }
+        try {
+            const { cuerpo } = await pedirJson(ventana.dataset.estadoUrl);
+            panelConocido = cuerpo && cuerpo.enMarcha !== undefined ? cuerpo : null;
+        } catch (error) {
+            // no saber como esta el vigilante no impide ensenar que version hay
+        }
+    }
+
+    function hayActualizacionEnCurso() {
+        return seguimiento.activo || Boolean(panelConocido && panelConocido.enMarcha);
     }
 
     function pintarPopup() {
@@ -246,24 +319,69 @@ document.addEventListener("DOMContentLoaded", () => {
         p.etiqueta.textContent = info.hayActualizacion ? "Nueva" : "Al dia";
         p.etiqueta.classList.toggle("etiquetaVersion--nueva", Boolean(info.hayActualizacion));
         boton.classList.toggle("versionCabecera--nueva", Boolean(info.hayActualizacion));
-        p.actualizar.hidden = !info.hayActualizacion;
+        pintarBotonPopup();
         avisar(p.aviso, info.error);
         p.estado.textContent = info.comprobado ? `Comprobado: ${info.comprobado.replace("T", " ")}` : "";
     }
 
+    function pintarBotonPopup() {
+        const enCurso = hayActualizacionEnCurso();
+        p.actualizar.hidden = !enCurso && !(info && info.hayActualizacion);
+        p.actualizar.textContent = enCurso ? "Ver como va" : "Actualizar ahora";
+    }
+
+    function pintarComprobando() {
+        v.publicada.textContent = "...";
+        v.resumen.textContent = "Consultando la version publicada en GitHub...";
+        v.progreso.classList.remove("progresoActualizacion--fin", "progresoActualizacion--error");
+        v.progreso.classList.add("progresoActualizacion--comprobando");
+        v.progreso.hidden = false;
+        v.pasos.hidden = true;
+        v.relleno.style.width = "";
+        // sin valor, un lector de pantalla la anuncia como progreso indeterminado
+        v.barra.removeAttribute("aria-valuenow");
+        v.fase.textContent = "Comprobando...";
+        v.tiempo.textContent = "";
+        avisar(v.aviso, "");
+        avisar(v.detalle, "");
+        v.novedadesCaja.hidden = true;
+        v.actualizar.hidden = true;
+        v.recargar.hidden = true;
+    }
+
+    function pintarBotonActualizar() {
+        const alDia = Boolean(info.versionDisponible) && !info.hayActualizacion;
+        // al dia se puede reconstruir la misma version (cambiar .env, rehacer una imagen rota),
+        // pero no es lo que se espera que se pulse: boton secundario y solo con sesion
+        v.actualizar.hidden = alDia && !info.sesionAjustes;
+        v.actualizar.disabled = false;
+        v.actualizar.className = alDia ? "botonSecundario" : "botonAccion";
+        if (!info.sesionAjustes) {
+            // sin sesion el boton lleva al formulario de acceso en vez de fallar con un 401
+            v.actualizar.textContent = "Entrar para actualizar";
+        } else if (alDia) {
+            v.actualizar.textContent = "Reinstalar igualmente";
+        } else {
+            v.actualizar.textContent = info.hayActualizacion ? `Actualizar a la v${info.versionDisponible}` : "Actualizar";
+        }
+    }
+
     function pintarVentana() {
-        if (!info || seguimiento.activo) {
+        // con una actualizacion en curso o recien acabada manda la lista de pasos
+        if (!info || seguimiento.activo || seguimiento.resultado) {
             return;
         }
         v.publicada.textContent = info.versionDisponible ? `v${info.versionDisponible}` : "-";
         v.recargar.hidden = true;
-        v.actualizar.hidden = false;
-        // sin sesion el boton lleva al formulario de acceso en vez de fallar con un 401
-        v.actualizar.disabled = !info.hayActualizacion;
-        v.actualizar.textContent = info.sesionAjustes ? "Actualizar" : "Entrar para actualizar";
+        v.comprobar.hidden = false;
+        v.nota.textContent = NOTA_ANTES_DE_ACTUALIZAR;
+        avisar(v.detalle, "");
+        pintarBotonActualizar();
 
         if (info.hayActualizacion) {
-            v.resumen.textContent = `Hay una version nueva: pasaras de v${info.versionInstalada} a v${info.versionDisponible}.`;
+            const cuantas = (info.novedades || []).length;
+            const detras = cuantas > 1 ? ` (${cuantas} versiones por delante)` : "";
+            v.resumen.textContent = `Hay una version nueva: pasaras de v${info.versionInstalada} a v${info.versionDisponible}${detras}.`;
         } else if (info.versionDisponible) {
             v.resumen.textContent = "Estas en la ultima version publicada.";
         } else {
@@ -274,6 +392,8 @@ document.addEventListener("DOMContentLoaded", () => {
             avisar(v.aviso, info.error);
         } else if (info.hayActualizacion && !info.sesionAjustes) {
             avisar(v.aviso, "Actualizar necesita la contrasena de Ajustes: entra y vuelve a abrir esta ventana.");
+        } else if (panelConocido && !panelConocido.vigilanteVisto) {
+            avisar(v.aviso, AVISO_SIN_VIGILANTE);
         } else {
             avisar(v.aviso, "");
         }
@@ -284,33 +404,60 @@ document.addEventListener("DOMContentLoaded", () => {
     function pintarNovedades(novedades) {
         v.novedades.replaceChildren();
         v.novedadesCaja.hidden = novedades.length === 0;
-        for (const novedad of novedades) {
-            const titulo = document.createElement("h4");
+        novedades.forEach((novedad, indice) => {
+            const bloque = document.createElement("details");
+            bloque.className = "novedadVersion";
+            // la mas nueva abierta; las intermedias, a un clic
+            bloque.open = indice === 0;
+            const titulo = document.createElement("summary");
             titulo.className = "versionNovedad";
             titulo.textContent = `v${novedad.version}${novedad.fecha ? ` - ${novedad.fecha}` : ""}`;
-            v.novedades.append(titulo);
-            pintarMarkdown(v.novedades, novedad.texto || "");
-        }
+            const texto = document.createElement("div");
+            pintarMarkdown(texto, novedad.texto || "");
+            bloque.append(titulo, texto);
+            v.novedades.append(bloque);
+        });
     }
 
     /* --- apertura y cierre ----------------------------------------------------------- */
 
-    function abrirPopup(abierto) {
+    async function abrirPopup(abierto) {
         popup.hidden = !abierto;
         boton.setAttribute("aria-expanded", String(abierto));
-        if (abierto && !comprobado) {
-            comprobar(false);
+        if (!abierto) {
+            return;
         }
+        if (!comprobado) {
+            comprobar(false);
+            return;
+        }
+        // puede haberse pedido una actualizacion desde otra pestana desde la ultima vez
+        if (!seguimiento.activo) {
+            await consultarPanel();
+        }
+        pintarBotonPopup();
+    }
+
+    function mostrarVentana() {
+        abrirPopup(false);
+        ventana.hidden = false;
+        document.body.classList.add("sinScroll");
+        v.cerrar.focus();
     }
 
     function abrirVentana(abierta) {
-        ventana.hidden = !abierta;
-        document.body.classList.toggle("sinScroll", abierta);
-        if (abierta) {
-            abrirPopup(false);
-            pintarVentana();
-            v.cerrar.focus();
+        if (!abierta) {
+            ventana.hidden = true;
+            document.body.classList.remove("sinScroll");
+            return;
         }
+        // pedida desde otra pestana, o pagina recargada a mitad: se retoma desde lo que diga el servidor
+        if (!seguimiento.activo && hayActualizacionEnCurso()) {
+            retomarSeguimiento(panelConocido);
+        } else {
+            pintarVentana();
+        }
+        mostrarVentana();
     }
 
     /* --- actualizacion completa y seguimiento ---------------------------------------- */
@@ -425,10 +572,29 @@ document.addEventListener("DOMContentLoaded", () => {
         });
         irAPaso(INDICE_PASO.solicitud);
         v.progreso.hidden = false;
-        v.actualizar.disabled = true;
-        v.comprobar.disabled = true;
+        v.actualizar.hidden = true;
+        v.comprobar.hidden = true;
+        v.recargar.hidden = true;
+        v.resumen.textContent = "Instalando en el servidor...";
+        v.nota.textContent = NOTA_ACTUALIZANDO;
+        avisar(v.aviso, "");
+        avisar(v.detalle, "");
+        // durante la instalacion mandan los pasos: las novedades siguen a mano, plegadas
+        v.novedades.querySelectorAll("details").forEach((bloque) => {
+            bloque.open = false;
+        });
         pintarProgreso();
         seguimiento.reloj = setInterval(pintarProgreso, INTERVALO_REPINTADO_MS);
+    }
+
+    function retomarSeguimiento(panel) {
+        v.publicada.textContent = info && info.versionDisponible ? `v${info.versionDisponible}` : "-";
+        pintarNovedades((info && info.novedades) || []);
+        empezarSeguimiento();
+        seguimiento.inicio = Date.now() - (panel.solicitadaHaceSegundos || 0) * 1000;
+        irAPaso(INDICE_PASO.recogida);
+        seguimiento.temporizador = setInterval(consultarEstado, INTERVALO_ESTADO_MS);
+        pintarEstado(panel);
     }
 
     function terminarSeguimiento(ok, mensaje) {
@@ -442,13 +608,18 @@ document.addEventListener("DOMContentLoaded", () => {
         seguimiento.activo = false;
         seguimiento.resultado = ok ? "ok" : "fallo";
         seguimiento.mensaje = mensaje;
+        panelConocido = null;
         pintarProgreso();
-        v.comprobar.disabled = false;
-        v.actualizar.hidden = ok;
-        v.actualizar.disabled = ok;
+        pintarBotonPopup();
+        v.comprobar.hidden = ok;
         v.recargar.hidden = !ok;
+        v.actualizar.hidden = ok;
+        v.actualizar.disabled = false;
+        v.actualizar.className = "botonAccion";
+        v.actualizar.textContent = "Reintentar";
         if (!ok) {
-            v.actualizar.disabled = !(info && info.hayActualizacion);
+            v.resumen.textContent = "La actualizacion no se ha completado.";
+            v.nota.textContent = NOTA_ANTES_DE_ACTUALIZAR;
         }
     }
 
@@ -509,8 +680,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function avisarSiNadieLaRecoge(panel) {
         if (!panel.vigilanteVisto) {
-            avisar(v.aviso, "El vigilante del servidor no da senales de vida: la peticion queda pendiente hasta que " +
-                "este activo (sudo ./tools/actualizador/instalar-vigilante.sh en el servidor).");
+            avisar(v.aviso, AVISO_SIN_VIGILANTE);
         } else if (seguimiento.paso === INDICE_PASO.recogida && Date.now() - seguimiento.inicioPaso > RECOGIDA_LENTA_MS) {
             avisar(v.aviso, "El vigilante aun no ha recogido la peticion. Comprueba su temporizador en el servidor: " +
                 "systemctl status webstools-actualizador.timer");
@@ -538,8 +708,10 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
         if (panel.ultimoResultado.estado !== "ok") {
-            avisar(v.aviso, "La actualizacion fallo y el servidor ha vuelto a la version anterior. El detalle esta en /ajustes.");
             terminarSeguimiento(false, "La actualizacion fallo.");
+            avisar(v.aviso, "La actualizacion fallo. Esto es lo que dijo el script en el servidor:");
+            avisar(v.detalle, (panel.ultimoResultado.salida || "").trim() || "Sin detalle.");
+            v.detalle.scrollTop = v.detalle.scrollHeight;
             return;
         }
         await terminarConExito();
@@ -548,6 +720,7 @@ document.addEventListener("DOMContentLoaded", () => {
     async function terminarConExito() {
         const nueva = await versionEnMarcha();
         avisar(v.aviso, "");
+        sincronizarAvisoCabecera(null);
         v.resumen.textContent = nueva ? `Ahora corre la v${nueva}.` : v.resumen.textContent;
         terminarSeguimiento(true, "Actualizacion completada. Recarga la pagina para usar la version nueva.");
     }
@@ -601,9 +774,9 @@ document.addEventListener("DOMContentLoaded", () => {
             abrirPopup(false);
         }
     });
-    p.comprobar.addEventListener("click", () => comprobar(true));
+    p.comprobar.addEventListener("click", comprobarEnVentana);
     p.actualizar.addEventListener("click", () => abrirVentana(true));
-    v.comprobar.addEventListener("click", () => comprobar(true));
+    v.comprobar.addEventListener("click", comprobarEnVentana);
     v.actualizar.addEventListener("click", actualizar);
     v.recargar.addEventListener("click", () => window.location.reload());
     // cerrar no cancela nada: si hay una actualizacion en marcha, el vigilante sigue con ella

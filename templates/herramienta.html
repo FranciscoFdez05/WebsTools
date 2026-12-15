@@ -49,7 +49,9 @@
     <form id="formHerramienta" class="formHerramienta{% if formularioLargo %} formHerramienta--largo{% endif %}" novalidate
           data-api-url="/{{ categoriaSlug }}/api/{{ toolSlug }}" data-tool-slug="{{ toolSlug }}">
         {% for campo in camposHerramienta %}
-        <div class="campoFormulario{% if campo.tipo in ('textarea', 'file') %} campoFormulario--ancho{% endif %}" data-campo="{{ campo.nombre }}">
+        {# data-sensible lo lee preajustes.js: esos campos no se recuerdan ni se guardan en el navegador #}
+        <div class="campoFormulario{% if campo.tipo in ('textarea', 'file') %} campoFormulario--ancho{% endif %}" data-campo="{{ campo.nombre }}"
+             {% if campo.sensible %}data-sensible="true"{% endif %}>
             <label for="campo-{{ campo.nombre }}">
                 {{ campo.etiqueta }}
                 {%- if campo.requerido %}<span class="marcaObligatorio" title="Campo obligatorio">*</span>{% endif %}
@@ -87,10 +89,28 @@
         <div class="accionesFormulario">
             <button type="submit" class="botonAccion">Ejecutar</button>
             <button type="button" class="botonSecundario" id="botonLimpiar">Limpiar</button>
+            {% if camposHerramienta %}
+            <button type="button" class="botonSecundario" id="botonAutocompletar" hidden
+                    title="Rellena el formulario con los ultimos valores que ejecutaste en esta herramienta">Autocompletar</button>
+            {% endif %}
             <span class="atajoTeclado" title="Ejecutar con el teclado; Esc cancela la ejecucion en curso">
                 <kbd id="teclaModificadora">Ctrl</kbd> + <kbd>Enter</kbd>
             </span>
         </div>
+
+        {# los preajustes viven en el navegador (preajustes.js); sin JavaScript la barra no aparece #}
+        {% if camposHerramienta %}
+        <div class="barraPreajustes" id="barraPreajustes" hidden>
+            <label class="etiquetaPreajustes" for="selectorPreajuste">Datos guardados</label>
+            <select id="selectorPreajuste" class="selectorPreajuste" aria-label="Cargar datos guardados">
+                <option value="">Elegir para cargar...</option>
+            </select>
+            <button type="button" class="botonSecundario botonSecundario--pequeno" id="botonGuardarPreajuste"
+                    title="Guarda los valores actuales con un nombre para reutilizarlos">Guardar</button>
+            <button type="button" class="botonSecundario botonSecundario--pequeno" id="botonBorrarPreajuste" disabled
+                    title="Borra los datos guardados elegidos">Borrar</button>
+        </div>
+        {% endif %}
     </form>
 
     <section class="panelResultado" id="panelResultado">
@@ -187,11 +207,17 @@
 
 {% block scripts %}
 <script src="{{ urlEstatico('js/herramienta.js') }}"></script>
+<script src="{{ urlEstatico('js/preajustes.js') }}"></script>
 {% if toolSlug in ("generar-bip39", "leer-puntos-bip39") %}
 <script src="{{ urlEstatico('js/bip39.js') }}"></script>
 {% endif %}
 {% if toolSlug == "url-directa-video" %}
 <script src="{{ urlEstatico('js/url-directa-video.js') }}"></script>
+{% endif %}
+{% if toolSlug == "compartir-qr" %}
+<script src="{{ urlEstatico('js/qr.js') }}"></script>
+<script src="{{ urlEstatico('js/cifrado-compartido.js') }}"></script>
+<script src="{{ urlEstatico('js/compartir-qr.js') }}"></script>
 {% endif %}
 {% if toolSlug == "texto-ascii" %}
 <script src="{{ urlEstatico('js/texto-ascii.js') }}"></script>

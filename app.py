@@ -1,16 +1,25 @@
+import importlib
 import ipaddress
 import os
 import platform
 import sys
 import time
 import urllib.parse
+from dataclasses import asdict
 from datetime import timedelta
 
-from flask import Flask, Response, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, Flask, Response, g, jsonify, redirect, render_template, request, url_for
+from flask.wrappers import Request
 from flask_limiter import Limiter
 from werkzeug.exceptions import HTTPException, InternalServerError
 
 import acceso_ajustes
+import ajustes_limites
+import cuentas
+import modos
+import registro_errores
+import registro_logs
+import registro_procesos
 from catalogo import (
     CATEGORIAS,
     nombreCategoria,
@@ -19,7 +28,7 @@ from catalogo import (
     obtenerHerramientas,
     recargarHerramientas,
 )
-from config import Config, claveEsInsegura
+from config import BYTES_POR_MB, Config, claveEsInsegura
 from entrada import EntradaInvalida
 from version import VERSION
 
@@ -55,29 +64,35 @@ def _advertirSiClaveInsegura():
 _advertirSiWindows()
 _advertirSiClaveInsegura()
 from actualizador import aplicarActualizacion, comprobarActualizacion, panelActualizacion, solicitarActualizacion
-from categories.archivos.routes import archivosBp
-from categories.criptografia.routes import criptografiaBp
-from categories.osint.routes import osintBp
-from categories.texto.routes import textoBp
-from categories.redes.routes import redesBp
-from categories.utilidades.routes import utilidadesBp
-from categories.descargas.routes import descargasBp
-from categories.json_prog.routes import jsonProgBp
+# las categorias no se importan aqui: las carga _registrarCategorias una a una, para que una
+# rota no impida arrancar al resto
 from tls import convergerEnSegundoPlano, leerEstado, normalizarNombres
 from tls_routes import VISTAS_TLS, tlsBp
 from estado_routes import VISTAS_ESTADO_SIN_LIMITE, estadoBp
+from cuentas_routes import VISTAS_CUENTAS, cuentasBp
+from dev_routes import VISTAS_DEV, VISTAS_DEV_SIN_LIMITE, devBp
 
 # mensajes propios para lo que mas se ve desde el navegador: los de Werkzeug son genericos y en ingles
 MENSAJES_ERROR = {
     400: "La peticion no es valida: revisa los datos introducidos.",
     404: "La ruta de esta herramienta no existe. Si acabas de anadirla, reinicia la aplicacion.",
     405: "Metodo no permitido en esta ruta.",
-    413: (
-        f"El archivo supera el tamano maximo permitido "
-        f"({Config.maxContentLength // (1024 * 1024)} MB, ajustable en config.ini con [app] maxUploadMb)."
-    ),
     500: "Error interno de la herramienta. Revisa los logs del servidor.",
 }
+
+
+def _mensajeTamanoMaximo():
+    # se compone en cada error y no al importar: el limite se puede cambiar desde Ajustes
+    cuenta = g.get("cuenta")
+    if cuenta is not None and cuentas.limiteEfectivoMb(cuenta) < Config.maxUploadMb:
+        return (
+            f"El archivo supera el tamano maximo de tu cuenta ({cuentas.limiteEfectivoMb(cuenta)} MB). "
+            "Lo fija el administrador."
+        )
+    return (
+        f"El archivo supera el tamano maximo permitido ({Config.maxUploadMb} MB, "
+        "ajustable en Ajustes > Limites o en config.ini con [app] maxUploadMb)."
+    )
 
 
 def _obtenerIpCliente():
@@ -96,11 +111,48 @@ def _obtenerIpCliente():
 VISTAS_PROTEGIDAS = {
     "ajustes", "apiActualizarHerramientas", "apiActualizarApp",
     "apiActualizarAppCompleta", "apiActualizacionEstado", "apiCambiarPassword",
-} | VISTAS_TLS
+    "apiGuardarLimites", "apiRestablecerLimites",
+    # panel Dev: las trazas ensenan rutas y codigo del servidor
+    "apiErroresDev", "apiLimpiarErroresDev", "apiErrorNavegadorDev",
+    # modo mantenimiento: cierra la web a todos menos al administrador
+    "apiGuardarModos",
+} | VISTAS_TLS | VISTAS_CUENTAS | VISTAS_DEV
+
+# Lo que sigue abierto en modo mantenimiento para quien no es administrador: lo justo para
+# entrar como admin y desactivarlo, y el healthcheck (Docker reiniciaria un contenedor sano)
+VISTAS_EN_MANTENIMIENTO = frozenset({"static", "healthz", "accesoAjustes", "salirAjustes"})
+SEGUNDOS_REINTENTO_MANTENIMIENTO = 300
 
 # formularios de entrar y salir de Ajustes: no cuelgan de /api/ (son paginas con <form>), pero
 # cambian algo y pasan igualmente por la comprobacion de CSRF
 VISTAS_ACCESO = frozenset({"accesoAjustes", "salirAjustes"})
+
+# Lo que sigue abierto con "Exigir inicio de sesion" activado: entrar y salir, los estaticos
+# (la pagina de acceso los necesita), el healthcheck de Docker y la recogida de un archivo
+# compartido por QR, que hace otro aparato sin cuenta con la clave en el enlace. El stream de
+# VLC no esta: lo abre el reproductor sin la cookie y entra con la firma de su enlace
+VISTAS_SIN_SESION = VISTAS_ACCESO | {
+    "static", "healthz", "descargas.paginaCompartido", "descargas.apiDatosCompartido",
+}
+VISTA_STREAM_VLC = "descargas.streamVlc"
+
+
+class PeticionConLimitePorCuenta(Request):
+    """Request cuyo tamano maximo es el de la cuenta con sesion, si es menor que el global.
+
+    Flask 3.0 solo expone MAX_CONTENT_LENGTH, comun a toda la app. Werkzeug consulta esta
+    propiedad al leer el cuerpo, asi que se corta igual una subida con Content-Length que una
+    por bloques sin el.
+    """
+
+    @property
+    def max_content_length(self) -> int | None:  # type: ignore[override]
+        maximoGlobal = super().max_content_length
+        cuenta = g.get("cuenta") if g else None
+        if cuenta is None:
+            return maximoGlobal
+        maximoCuenta = cuentas.limiteEfectivoMb(cuenta) * BYTES_POR_MB
+        return maximoCuenta if maximoGlobal is None else min(maximoGlobal, maximoCuenta)
 
 
 SEGUNDOS_CACHE_ESTATICOS = 365 * 24 * 3600
@@ -279,9 +331,24 @@ def _destinoSeguro(destino: str | None) -> str:
     Returns:
         La ruta si es local ("/algo", nunca "//otro.host" ni "/\\otro.host"), o /ajustes.
     """
-    if destino and destino.startswith("/") and not destino.startswith("//") and "\\" not in destino:
+    # isprintable: al componer la cabecera Location se eliminan los tabuladores, y "/<tab>/otro.host"
+    # acababa siendo "//otro.host"; un salto de linea la hace fallar con un 500
+    if destino and destino.isprintable() and destino.startswith("/") and not destino.startswith("//") and "\\" not in destino:
         return destino
     return url_for("ajustes")
+
+
+def _esDestinoDeAjustes(destino: str) -> bool:
+    """Indica si una ruta de vuelta (ya validada por _destinoSeguro) es de Ajustes.
+
+    Args:
+        destino: Ruta local, con o sin query.
+
+    Returns:
+        True para /ajustes y lo que cuelga de el.
+    """
+    ruta = urllib.parse.urlsplit(destino).path
+    return ruta == "/ajustes" or ruta.startswith("/ajustes/")
 
 
 def _esRutaApi():
@@ -295,10 +362,12 @@ def _esRutaApi():
 VISTAS_LIMITADAS_FUERA_DE_API = frozenset({"descargas.streamVlc", "accesoAjustes"})
 
 
-# limite global por IP para todas las herramientas; OSINT usa un limite mas estricto por ser mas sensible a abuso
+# limite global por IP para todas las herramientas; OSINT usa un limite mas estricto por ser mas sensible a abuso.
+# Los limites van como funciones y no como texto: Flask-Limiter las evalua en cada peticion y
+# asi un cambio desde Ajustes > Limites se aplica sin reiniciar
 limiter = Limiter(
     key_func=_obtenerIpCliente,
-    default_limits=[Config.rateLimitDefecto],
+    default_limits=[lambda: Config.rateLimitDefecto],
     storage_uri=Config.rateLimitStorageUri,
 )
 
@@ -322,8 +391,120 @@ def _segundosHastaElReintento():
     return max(int(limiteActual.reset_at - time.time()), 1)
 
 
+# limite propio de una categoria entera: se aplica a su blueprint antes de registrarlo
+LIMITES_POR_CATEGORIA = {"osint": lambda: Config.rateLimitOsint}
+
+
+class CategoriaSinBlueprint(Exception):
+    """El modulo de rutas de una categoria no define el blueprint que declara CATEGORIAS."""
+
+
+def _blueprintDeCategoria(categoria: dict) -> Blueprint:
+    """Importa el modulo de rutas de una categoria y devuelve su blueprint.
+
+    Args:
+        categoria: Entrada de CATEGORIAS; su clave "blueprint" es el paquete y el nombre.
+
+    Returns:
+        El Blueprint del modulo cuyo nombre coincide con el de la categoria.
+
+    Raises:
+        CategoriaSinBlueprint: Si el modulo importa pero no define ese blueprint.
+        Exception: Cualquier error al importar el modulo (sintaxis, dependencia que falta...).
+    """
+    nombre = categoria["blueprint"]
+    modulo = importlib.import_module(f"categories.{nombre}.routes")
+    for valor in vars(modulo).values():
+        if isinstance(valor, Blueprint) and valor.name == nombre:
+            return valor
+    raise CategoriaSinBlueprint(f"categories.{nombre}.routes no define un Blueprint llamado {nombre!r}")
+
+
+def _registrarCategorias(app: Flask) -> None:
+    """Registra el blueprint de cada categoria y deja fuera las que fallan.
+
+    Un error al importar o registrar una categoria no detiene el arranque: queda en el
+    registro de errores (panel Dev) y en el log, y la app sirve el resto. /healthz informa
+    de la app degradada para que una actualizacion que rompe una categoria vuelva atras.
+
+    Args:
+        app: Aplicacion en construccion.
+    """
+    for categoria in CATEGORIAS:
+        try:
+            blueprint = _blueprintDeCategoria(categoria)
+            limite = LIMITES_POR_CATEGORIA.get(categoria["blueprint"])
+            if limite is not None:
+                limiter.limit(limite)(blueprint)
+            app.register_blueprint(blueprint)
+        except Exception as error:
+            registro_errores.registro.registrar(registro_errores.ORIGEN_ARRANQUE, categoria["slug"], error)
+            app.logger.error("La categoria %s no se pudo cargar: la app arranca sin ella", categoria["slug"], exc_info=error)
+
+
+def _categoriasNoCargadas(app: Flask) -> list[str]:
+    """Slugs de las categorias cuyo blueprint no llego a registrarse al arrancar.
+
+    Args:
+        app: Aplicacion ya construida.
+
+    Returns:
+        Los slugs en el orden de CATEGORIAS; vacia si todas cargaron.
+    """
+    return [categoria["slug"] for categoria in CATEGORIAS if categoria["blueprint"] not in app.blueprints]
+
+
+# topes de lo que manda el navegador al panel Dev: un error de JS con una pila enorme o un
+# mensaje que incluye un documento entero no debe inflar la memoria del registro
+MAX_CARACTERES_CONTEXTO_JS = 300
+MAX_CARACTERES_MENSAJE_JS = 1000
+MAX_CARACTERES_TRAZA_JS = 10000
+
+
+def _leerErrorNavegador(datos) -> tuple[str, str, str]:
+    """Valida y recorta un error de JavaScript enviado por static/js/errores-navegador.js.
+
+    Args:
+        datos: Cuerpo JSON de la peticion; se espera {"contexto", "mensaje", "traza"}.
+
+    Returns:
+        (contexto, mensaje, traza) recortados a sus topes.
+
+    Raises:
+        EntradaInvalida: Si el cuerpo no es un objeto, algun campo no es texto o falta el mensaje.
+    """
+    if not isinstance(datos, dict):
+        raise EntradaInvalida("Se esperaba un objeto JSON.")
+    campos = {clave: datos.get(clave, "") for clave in ("contexto", "mensaje", "traza")}
+    if not all(isinstance(valor, str) for valor in campos.values()):
+        raise EntradaInvalida("Los campos del error deben ser texto.")
+    if not campos["mensaje"].strip():
+        raise EntradaInvalida("Falta el mensaje del error.")
+    return (
+        campos["contexto"][:MAX_CARACTERES_CONTEXTO_JS],
+        campos["mensaje"][:MAX_CARACTERES_MENSAJE_JS],
+        campos["traza"][:MAX_CARACTERES_TRAZA_JS],
+    )
+
+
+def _limitarVistas(app: Flask, vistas: tuple[str, ...], limite) -> None:
+    """Aplica un limite a las vistas que existen; las de una categoria que no cargo se omiten.
+
+    Args:
+        app: Aplicacion con los blueprints ya registrados.
+        vistas: Endpoints ("categoria.vista").
+        limite: Texto o funcion de limite de Flask-Limiter.
+    """
+    for vista in vistas:
+        funcion = app.view_functions.get(vista)
+        if funcion is not None:
+            limiter.limit(limite)(funcion)
+
+
 def createApp():
     app = Flask(__name__)
+    # el limite de subida de cada cuenta (ver PeticionConLimitePorCuenta)
+    app.request_class = PeticionConLimitePorCuenta
     # Flask solo lee de un objeto los atributos en MAYUSCULAS y los de Config son camelCase:
     # hay que pasarle sus claves a mano o el limite de subida y la clave secreta no se aplican
     app.config["SECRET_KEY"] = Config.secretKey
@@ -347,22 +528,21 @@ def createApp():
     app.jinja_env.filters["normalizarCampos"] = normalizarCampos
     app.jinja_env.globals["nombreCategoria"] = nombreCategoria
 
-    limiter.init_app(app)
-    limiter.limit(Config.rateLimitOsint)(osintBp)
+    # pestana Logs del panel Dev; antes que las categorias para recoger tambien sus errores
+    registro_logs.instalar()
+    # la IP de cada proceso en la pestana Procesos, con la misma regla de X-Forwarded-For
+    registro_procesos.registro.obtenerIp = _obtenerIpCliente
 
-    app.register_blueprint(archivosBp)
-    app.register_blueprint(criptografiaBp)
-    app.register_blueprint(osintBp)
-    app.register_blueprint(textoBp)
-    app.register_blueprint(redesBp)
-    app.register_blueprint(utilidadesBp)
-    app.register_blueprint(descargasBp)
-    app.register_blueprint(jsonProgBp)
+    limiter.init_app(app)
+    _registrarCategorias(app)
 
     # el panel HTTPS hace varias consultas al abrir Ajustes y al probar; limite propio para
     # no gastar el cupo de las herramientas
     limiter.limit("30 per minute")(tlsBp)
     app.register_blueprint(tlsBp)
+    # Ajustes > Cuentas: cada alta o cambio de contrasena calcula un hash caro a proposito
+    limiter.limit("30 per minute")(cuentasBp)
+    app.register_blueprint(cuentasBp)
 
     # metricas de la cabecera: las consultas se refrescan solas en cada pestana abierta y no
     # gastan cupo; la prueba de velocidad mueve decenas de MB y tiene limite propio (ademas de
@@ -372,20 +552,24 @@ def createApp():
         limiter.exempt(app.view_functions[vistaEstado])
     limiter.limit("3 per minute")(app.view_functions["estado.apiMedirVelocidad"])
 
+    # panel Dev: logs y procesos se refrescan solos cada pocos segundos mientras esta abierto
+    app.register_blueprint(devBp)
+    for vistaDev in VISTAS_DEV_SIN_LIMITE:
+        limiter.exempt(app.view_functions[vistaDev])
+
     # descargas de video/audio y de paginas web son costosas en CPU/red/disco; limite mas
     # estricto que el resto de utilidades
-    for vistaDescarga in ("descargas.apiDescargadorVideo", "descargas.apiDescargadorPaginasWeb", "descargas.streamVlc"):
-        limiter.limit("6 per minute")(app.view_functions[vistaDescarga])
+    _limitarVistas(app, ("descargas.apiDescargadorVideo", "descargas.apiDescargadorPaginasWeb", "descargas.streamVlc"), "6 per minute")
 
     # cada una de estas lanza cientos de conexiones por ejecucion (400 sitios, 120 servicios,
     # hasta 1024 puertos, 250 variantes de dominio, 254 equipos) o un proceso de hasta un minuto
     # (traceroute, macros): pocas por minuto bastan para usarlas y evitan que una sola IP tenga
     # al servidor ocupado en eso todo el rato
-    for vista in (
+    _limitarVistas(app, (
         "osint.apiBuscarUsuario", "osint.apiComprobarEmail", "osint.apiEscanerPuertos", "osint.apiTyposquatting",
         "redes.apiTraceroute", "redes.apiBarridoLan", "archivos.apiAnalizarMacros",
-    ):
-        limiter.limit(Config.rateLimitPesadas)(app.view_functions[vista])
+        "redes.apiBannerServicios", "redes.apiNmap", "redes.apiDescubrirServicios", "redes.apiNombreNetbios",
+    ), lambda: Config.rateLimitPesadas)
 
     # Las herramientas se consumen por fetch desde el navegador y esperan JSON. Sin esto, un
     # 429 del limitador, una subida demasiado grande o un fallo inesperado llegaban como la
@@ -398,6 +582,8 @@ def createApp():
         if error.code == 429:
             segundos = _segundosHastaElReintento()
             mensaje = f"Limite de peticiones alcanzado ({error.description}). Reintenta en {segundos} s."
+        elif error.code == 413:
+            mensaje = _mensajeTamanoMaximo()
         else:
             mensaje = MENSAJES_ERROR.get(error.code, error.description)
 
@@ -418,6 +604,7 @@ def createApp():
         # las rutas convierten en 400 lo que el usuario puede corregir (ValueError); lo que
         # llega aqui es un fallo de la herramienta y merece quedar en el log del servidor
         app.logger.exception("Fallo no controlado en %s", request.path)
+        registro_errores.registro.registrar(registro_errores.ORIGEN_EJECUCION, request.path, error)
         if not _esRutaApi():
             return InternalServerError()
         return jsonify({"error": MENSAJES_ERROR[500], "codigo": 500}), 500
@@ -478,6 +665,62 @@ def createApp():
             return jsonify({"error": mensaje, "codigo": 401}), 401
         return redirect(url_for("accesoAjustes", siguiente=request.path))
 
+    @app.before_request
+    def cerrarPorMantenimiento():
+        # las protegidas ya exigen ser admin (pedirPasswordDeAjustes): siguen funcionando
+        if request.endpoint in VISTAS_EN_MANTENIMIENTO or request.endpoint in VISTAS_PROTEGIDAS:
+            return None
+        estado = modos.mantenimiento()
+        if not estado.activo or _accesoAjustesConcedido():
+            return None
+        if _esRutaApi():
+            respuesta = jsonify({"error": estado.mensaje, "codigo": 503})
+        else:
+            respuesta = Response(render_template("mantenimiento.html", mensaje=estado.mensaje), mimetype="text/html")
+        respuesta.status_code = 503
+        respuesta.headers["Retry-After"] = str(SEGUNDOS_REINTENTO_MANTENIMIENTO)
+        return respuesta
+
+    @app.before_request
+    def identificarYExigirSesion():
+        # la cuenta con sesion la usan el limite de subida, el aviso de la cabecera y el 413
+        g.cuenta = cuentas.cuentaDeLaSesion()
+        # las protegidas son del administrador y ya las comprueba pedirPasswordDeAjustes
+        if request.endpoint in VISTAS_SIN_SESION or request.endpoint in VISTAS_PROTEGIDAS:
+            return None
+        if not cuentas.exigeSesion() or g.cuenta is not None or _accesoAjustesConcedido():
+            return None
+        if request.endpoint == VISTA_STREAM_VLC:
+            # solo hay endpoint si Descargas cargo al arrancar, asi que el modulo ya esta importado
+            from categories.descargas.routes import textoFirmaVlc
+
+            argumentos = request.args
+            autorizado = textoFirmaVlc(argumentos.get("url", ""), argumentos.get("calidad", ""))
+            if cuentas.firmaValida(autorizado, argumentos.get("firma")):
+                return None
+            return Response("Enlace de VLC no valido: generalo de nuevo desde la herramienta.", 401, mimetype="text/plain")
+        if _esRutaApi():
+            return jsonify({"error": "Hace falta iniciar sesion para usar las herramientas.", "codigo": 401}), 401
+        return redirect(url_for("accesoAjustes", siguiente=request.full_path.rstrip("?")))
+
+    @app.context_processor
+    def inyectarSesion():
+        # el bloque de sesion de base.html: administrador, cuenta o nada
+        if acceso_ajustes.sesionValida():
+            return {"sesionActual": {"tipo": "admin"}}
+        cuenta = g.get("cuenta")
+        if cuenta is not None:
+            return {"sesionActual": {"tipo": "cuenta", "nombre": cuenta.nombre, "limiteMb": cuentas.limiteEfectivoMb(cuenta)}}
+        return {"sesionActual": None}
+
+    @app.context_processor
+    def inyectarPanelDev():
+        # el boton Dev de base.html: solo para quien entraria en Ajustes, con el numero de
+        # errores ya pintado para no gastar una peticion en cada pagina
+        if not _accesoAjustesConcedido():
+            return {"panelDev": None}
+        return {"panelDev": {"errores": len(registro_errores.registro), "mantenimiento": modos.mantenimiento().activo}}
+
     # Lo consultan el healthcheck de docker-compose y docker-update.sh. No se limita a decir
     # que el proceso responde: cuenta las herramientas del catalogo y devuelve 503 si no hay
     # ninguna, que es como se manifiesta una actualizacion con un modulo de categoria roto.
@@ -491,27 +734,62 @@ def createApp():
             app.logger.exception("El catalogo no se pudo leer al comprobar la salud")
             herramientas = 0
 
-        estado = {"estado": "ok" if herramientas else "error", "version": VERSION, "herramientas": herramientas}
-        return jsonify(estado), 200 if herramientas else 503
+        # una categoria que no cargo al arrancar deja la app en marcha pero degradada: 503 para
+        # que docker-update.sh vuelva a la version anterior en vez de dar por buena la nueva
+        noCargadas = _categoriasNoCargadas(app)
+        if not herramientas:
+            estado = "error"
+        elif noCargadas:
+            estado = "degradado"
+        else:
+            estado = "ok"
+        cuerpo = {"estado": estado, "version": VERSION, "herramientas": herramientas}
+        if noCargadas:
+            cuerpo["categoriasNoCargadas"] = noCargadas
+        return jsonify(cuerpo), 200 if estado == "ok" else 503
 
     @app.route("/")
     def index():
-        return render_template("index.html", categorias=CATEGORIAS, herramientas=obtenerHerramientas())
+        # solo lo registrado al arrancar: enlazar una categoria sin blueprint romperia url_for
+        categorias = [categoria for categoria in CATEGORIAS if categoria["blueprint"] in app.blueprints]
+        herramientas = [herramienta for herramienta in obtenerHerramientas() if herramienta["blueprint"] in app.blueprints]
+        return render_template("index.html", categorias=categorias, herramientas=herramientas)
 
     @app.route("/ajustes")
     def ajustes():
         return render_template(
             "ajustes.html", catalogo=obtenerCatalogo(), repoGithub=Config.repoGithub,
-            tienePassword=acceso_ajustes.hayPassword(),
+            tienePassword=acceso_ajustes.hayPassword(), gruposLimites=ajustes_limites.describirLimites(),
+            mantenimiento=modos.mantenimiento(), maxCaracteresMantenimiento=modos.MAX_CARACTERES_MENSAJE,
         )
 
-    def _paginaAcceso(crear: bool, siguiente: str, error: str | None) -> str:
+    def _paginaAcceso(crear: bool, siguiente: str, error: str | None, usuario: str = "") -> str:
         return render_template(
             "acceso.html", crear=crear, siguiente=siguiente, error=error, diasSesion=Config.ajustesSesionDias,
+            hayCuentas=bool(cuentas.listarCuentas()), usuario=usuario,
         )
 
-    # entrar en Ajustes (o crear la primera contrasena con el codigo del log). Formulario HTML
-    # y no fetch: funciona sin JS y el navegador puede ofrecer guardar la contrasena
+    def _entrarComoAdmin(crear: bool) -> None:
+        """Comprueba la contrasena de Ajustes (o la crea con el codigo) y abre sesion de admin.
+
+        Raises:
+            acceso_ajustes.ErrorPassword: Con el motivo, para mostrarlo en la pagina.
+        """
+        if crear and "codigo" in request.form:
+            acceso_ajustes.crearPasswordInicial(
+                request.form.get("codigo", ""), request.form.get("password", ""), request.form.get("repetida", ""),
+            )
+        elif crear:
+            raise acceso_ajustes.ErrorPassword("Ajustes no tiene contrasena todavia: creala con el codigo del log.")
+        elif not acceso_ajustes.passwordCorrecta(request.form.get("password")):
+            raise acceso_ajustes.ErrorPassword("Contrasena incorrecta.")
+        # una sola identidad por navegador: entrar como admin deja fuera la cuenta que hubiera
+        cuentas.cerrarSesion()
+        acceso_ajustes.iniciarSesion()
+
+    # entrar como administrador (usuario admin, o crear la primera contrasena con el codigo del
+    # log) o con una cuenta. Formulario HTML y no fetch: funciona sin JS y el navegador puede
+    # ofrecer guardar la contrasena
     @app.route("/ajustes/acceso", methods=["GET", "POST"])
     @limiter.limit("10 per minute", methods=["POST"])
     def accesoAjustes():
@@ -522,26 +800,32 @@ def createApp():
             acceso_ajustes.codigoConfiguracion()
         elif acceso_ajustes.sesionValida():
             return redirect(siguiente)
+        # una cuenta ya dentro solo ve esta pagina si va a Ajustes, para entrar como admin
+        if g.get("cuenta") is not None and not _esDestinoDeAjustes(siguiente):
+            return redirect(siguiente)
 
         if request.method == "GET":
             return _paginaAcceso(crear, siguiente, None)
 
-        try:
-            if crear:
-                acceso_ajustes.crearPasswordInicial(
-                    request.form.get("codigo", ""), request.form.get("password", ""), request.form.get("repetida", ""),
-                )
-            elif not acceso_ajustes.passwordCorrecta(request.form.get("password")):
-                raise acceso_ajustes.ErrorPassword("Contrasena incorrecta.")
-        except acceso_ajustes.ErrorPassword as error:
-            return _paginaAcceso(crear, siguiente, str(error)), 401
+        usuario = request.form.get("usuario", "")
+        if cuentas.esNombreAdmin(usuario) or "codigo" in request.form:
+            try:
+                _entrarComoAdmin(crear)
+            except acceso_ajustes.ErrorPassword as error:
+                return _paginaAcceso(crear, siguiente, str(error), usuario), 401
+            return redirect(siguiente)
 
-        acceso_ajustes.iniciarSesion()
-        return redirect(siguiente)
+        cuenta = cuentas.autenticar(usuario, request.form.get("password"))
+        if cuenta is None:
+            return _paginaAcceso(crear, siguiente, "Usuario o contrasena incorrectos.", usuario), 401
+        cuentas.iniciarSesion(cuenta)
+        # Ajustes no es para las cuentas: llevarla alli solo la devolveria a esta pagina
+        return redirect(url_for("index") if _esDestinoDeAjustes(siguiente) else siguiente)
 
     @app.route("/ajustes/salir", methods=["POST"])
     def salirAjustes():
         acceso_ajustes.cerrarSesion()
+        cuentas.cerrarSesion()
         return redirect(url_for("index"))
 
     @app.route("/api/ajustes/password", methods=["POST"])
@@ -560,6 +844,61 @@ def createApp():
         # este navegador sigue dentro; los demas tienen la huella vieja y tendran que entrar
         acceso_ajustes.iniciarSesion()
         return jsonify({"mensaje": "Contrasena guardada. Los demas navegadores tendran que volver a entrar."})
+
+    def _aplicarLimitesFueraDeConfig():
+        # Config ya tiene los valores nuevos; estos dos se copiaron de Config al arrancar
+        app.config["MAX_CONTENT_LENGTH"] = Config.maxContentLength
+        # sin el modulo cargado (su categoria fallo al arrancar) no hay streams que ajustar
+        streams_vlc = sys.modules.get("categories.utilidades.streams_vlc")
+        if streams_vlc is not None:
+            streams_vlc.gestorStreamsVlc.maxStreams = Config.maxStreamsVlc
+        # el servidor de fork sigue vivo aunque ya no se use: se para sin cortar lo que tenga
+        sandbox = sys.modules.get("categories.archivos.sandbox")
+        if sandbox is not None and not Config.sandboxServidorFork:
+            sandbox.detenerServidorFork()
+
+    def _respuestaLimites(mensaje: str, pendientes: list[str]):
+        if pendientes:
+            etiquetas = ", ".join(ajustes_limites.LIMITES_POR_CLAVE[clave].etiqueta for clave in pendientes)
+            mensaje += f" Para aplicar {etiquetas} pulsa Actualizar herramientas (Sistema) o reinicia."
+        return jsonify({"mensaje": mensaje, "grupos": ajustes_limites.describirLimites()})
+
+    @app.route("/api/ajustes/limites", methods=["POST"])
+    @limiter.limit("10 per minute")
+    def apiGuardarLimites():
+        datos = request.get_json(silent=True)
+        if not isinstance(datos, dict) or not isinstance(datos.get("valores"), dict):
+            return jsonify({"error": "Se esperaba un objeto JSON con valores.", "codigo": 400}), 400
+        try:
+            pendientes = ajustes_limites.guardarLimites(datos["valores"])
+        except ajustes_limites.ErrorLimite as error:
+            return jsonify({"error": str(error), "codigo": 400}), 400
+        _aplicarLimitesFueraDeConfig()
+        return _respuestaLimites("Limites guardados.", pendientes)
+
+    @app.route("/api/ajustes/modos", methods=["POST"])
+    @limiter.limit("10 per minute")
+    def apiGuardarModos():
+        datos = request.get_json(silent=True)
+        mantenimiento = datos.get("mantenimiento") if isinstance(datos, dict) else None
+        if not isinstance(mantenimiento, dict):
+            return jsonify({"error": "Se esperaba un objeto JSON con mantenimiento.", "codigo": 400}), 400
+        try:
+            estado = modos.cambiarMantenimiento(mantenimiento.get("activo"), mantenimiento.get("mensaje"))
+        except modos.ErrorModo as error:
+            return jsonify({"error": str(error), "codigo": 400}), 400
+        mensaje = (
+            "Modo mantenimiento activado: solo el administrador puede usar la web."
+            if estado.activo else "Modo mantenimiento desactivado: la web vuelve a estar abierta."
+        )
+        return jsonify({"mensaje": mensaje, "mantenimiento": asdict(estado)})
+
+    @app.route("/api/ajustes/limites/restablecer", methods=["POST"])
+    @limiter.limit("10 per minute")
+    def apiRestablecerLimites():
+        pendientes = ajustes_limites.restablecerLimites()
+        _aplicarLimitesFueraDeConfig()
+        return _respuestaLimites("Limites restablecidos a los de config.ini.", pendientes)
 
     # recargar el catalogo relee y reejecuta los modulos de cada categoria: mas caro que
     # una herramienta normal, asi que lleva un limite mas estricto
@@ -605,6 +944,30 @@ def createApp():
     @app.route("/api/ajustes/actualizacion-estado")
     def apiActualizacionEstado():
         return jsonify(panelActualizacion())
+
+    # panel Dev de la cabecera: errores que la app ha tolerado para seguir en marcha. Protegidas
+    # como Ajustes (VISTAS_PROTEGIDAS) porque las trazas ensenan rutas y codigo del servidor
+    @app.route("/api/dev/errores")
+    def apiErroresDev():
+        return jsonify({
+            "errores": registro_errores.registro.listar(),
+            "categoriasNoCargadas": _categoriasNoCargadas(app),
+        })
+
+    @app.route("/api/dev/errores/limpiar", methods=["POST"])
+    def apiLimpiarErroresDev():
+        registro_errores.registro.limpiar()
+        return jsonify({"mensaje": "Registro de errores vaciado."})
+
+    # errores de JavaScript del navegador del administrador. Solo el suyo los envia (el script
+    # solo se incluye con panelDev) y la ruta esta protegida: nadie mas puede meter entradas.
+    # Limite propio para que un error dentro de un bucle no gaste el cupo general
+    @app.route("/api/dev/errores/navegador", methods=["POST"])
+    @limiter.limit("30 per minute")
+    def apiErrorNavegadorDev():
+        contexto, mensaje, traza = _leerErrorNavegador(request.get_json(silent=True))
+        registro_errores.registro.registrarTexto(registro_errores.ORIGEN_NAVEGADOR, contexto, mensaje, traza)
+        return jsonify({"total": len(registro_errores.registro)})
 
     return app
 

@@ -1,16 +1,19 @@
-"""Rutas de la categoria Descargas: video/audio, stream para VLC, archivos y paginas web."""
+"""Rutas de la categoria Descargas: video/audio, stream para VLC, archivos, paginas web y
+compartir archivos cifrados por QR."""
 
 import ipaddress
 import urllib.parse
 
-from flask import Blueprint, Response, jsonify, render_template, request, url_for
+from flask import Blueprint, Response, jsonify, render_template, request, send_file, url_for
 
 import acceso_ajustes
+import cuentas
+import tls
 from categories.utilidades import streams_vlc
-from config import Config
+from config import BYTES_POR_MB, Config
 from entrada import leerDatos
 
-from . import logic
+from . import compartidos, logic
 
 descargasBp = Blueprint("descargas", __name__, url_prefix="/descargas")
 
@@ -88,6 +91,43 @@ TOOLS = {
             },
         ],
     },
+    "compartir-qr": {
+        "nombre": "Compartir por QR",
+        "descripcion": "Comparte un archivo con el movil mediante un QR que lleva la clave: se cifra en tu navegador y el servidor nunca ve el contenido",
+        "detalle": (
+            "Tu navegador cifra el archivo y su nombre con AES-256-GCM antes de subirlo. El QR lleva la URL de descarga y, "
+            "en la parte que va tras #, la clave: el navegador no la envia nunca, asi que el servidor solo guarda bytes cifrados. "
+            "Quien escanea el QR descarga el cifrado y lo descifra en su propio navegador. El archivo se borra al caducar o al "
+            "agotar las descargas. Cifrar y descifrar exige HTTPS (Ajustes > HTTPS) o abrir WebsTools como localhost."
+        ),
+        "casosUso": [
+            "Pasar un archivo del ordenador al movil sin cables ni cuentas",
+            "Entregar un documento a alguien de la misma red sin que quede en el servidor",
+            "Compartir un archivo de un solo uso que desaparece al descargarlo",
+        ],
+        "icono": (
+            '<rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="3" width="6" height="6" rx="1"/>'
+            '<rect x="3" y="15" width="6" height="6" rx="1"/><path d="M12 3v3M12 9v3H9M3 12h3"/>'
+            '<rect x="13" y="16" width="8" height="5" rx="1"/><path d="M15 16v-2a2 2 0 0 1 4 0v2"/>'
+        ),
+        "campos": [
+            {"nombre": "archivo", "tipo": "file", "etiqueta": "Archivo"},
+            {
+                "nombre": "caducidad",
+                "tipo": "select",
+                "etiqueta": "Caducidad",
+                "opciones": list(compartidos.CADUCIDADES),
+                "defecto": compartidos.CADUCIDAD_POR_DEFECTO,
+            },
+            {
+                "nombre": "descargas",
+                "tipo": "select",
+                "etiqueta": "Descargas permitidas",
+                "opciones": list(compartidos.DESCARGAS),
+                "defecto": compartidos.DESCARGAS_POR_DEFECTO,
+            },
+        ],
+    },
 }
 
 
@@ -134,8 +174,30 @@ def apiUrlDirectaVideo():
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
     # ruta relativa: el navegador le pone delante su propio origen, que es el que VLC alcanza
-    resultado["urlVlc"] = url_for("descargas.streamVlc", url=datos.get("url", ""), calidad=resultado["calidad"])
+    url = str(datos.get("url", ""))
+    parametros = {"url": url, "calidad": resultado["calidad"]}
+    # la firma solo hace falta con la web cerrada a quien no tiene sesion; sin ella el enlace
+    # queda tan corto como siempre y se puede escribir a mano en VLC
+    if cuentas.exigeSesion():
+        parametros["firma"] = cuentas.firmar(textoFirmaVlc(url, resultado["calidad"]))
+    resultado["urlVlc"] = url_for("descargas.streamVlc", **parametros)
     return jsonify(resultado)
+
+
+def textoFirmaVlc(url: str, calidad: str) -> str:
+    """Lo que autoriza la firma del enlace de VLC: ese video con esa calidad.
+
+    Con "Exigir inicio de sesion" activado, VLC abre el enlace sin la cookie del navegador; la
+    firma demuestra que lo genero alguien con sesion (ver app.identificarYExigirSesion).
+
+    Args:
+        url: URL del video, tal como va en el parametro url.
+        calidad: Calidad, tal como va en el parametro calidad.
+
+    Returns:
+        Texto que se firma con cuentas.firmar.
+    """
+    return f"vlc\0{url}\0{calidad}"
 
 
 def _ipCliente() -> str:
@@ -239,3 +301,103 @@ def apiDescargadorPaginasWeb():
         mimetype=resultado["tipoContenido"],
         headers={"Content-Disposition": f'attachment; filename="{resultado["nombreArchivo"]}"'},
     )
+
+
+# --- Compartir por QR -----------------------------------------------------------------------
+
+
+def _origenHttps() -> str | None:
+    """Origen HTTPS por el que el movil puede abrir el enlace del QR, si el HTTPS esta activo.
+
+    Descifrar exige WebCrypto, que el navegador solo ofrece en HTTPS (o en localhost, que no
+    sirve para otro aparato). Se prefiere el nombre por el que ha llegado esta peticion si el
+    certificado lo cubre; si no, el que Caddy entrega por defecto (la IP de la LAN).
+
+    Returns:
+        Por ejemplo "https://192.168.1.50:8543", o None si el HTTPS no esta activo.
+    """
+    if not tls.httpsActivo():
+        return None
+    nombres = tls.leerEstado()["nombres"]
+    hostActual = (urllib.parse.urlsplit(f"//{request.host}").hostname or "").lower()
+    nombre = hostActual if hostActual in nombres and hostActual != "localhost" else tls.nombrePorDefecto(nombres)
+    if not nombre or "*" in nombre:
+        return None
+    if ":" in nombre:
+        nombre = f"[{nombre}]"
+    puerto = "" if Config.puertoHttps == 443 else f":{Config.puertoHttps}"
+    return f"https://{nombre}{puerto}"
+
+
+@descargasBp.route("/api/compartir-qr", methods=["POST"])
+def apiCompartirQr():
+    """Guarda un archivo ya cifrado por el navegador y devuelve como recogerlo.
+
+    La clave no llega nunca aqui: el navegador la anade a la URL del QR tras el #.
+    """
+    archivo = request.files.get("archivo")
+    if archivo is None:
+        return jsonify({"error": "Falta el archivo"}), 400
+    try:
+        segundosVida, maxDescargas = compartidos.resolverOpciones(request.form.get("caducidad"), request.form.get("descargas"))
+        compartido, token = compartidos.almacen.crear(
+            archivo.stream,
+            segundosVida,
+            maxDescargas,
+            Config.compartirMaxTotalMb * BYTES_POR_MB,
+            Config.compartirMaxActivos,
+        )
+    except compartidos.CapacidadAgotada as error:
+        return jsonify({"error": str(error)}), 503
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+    return jsonify({
+        **compartido.publico(),
+        "rutaRecogida": url_for("descargas.paginaCompartido", idCompartido=compartido.id),
+        "origenHttps": _origenHttps(),
+        "tokenBorrado": token,
+    })
+
+
+# Fuera de /api/ a proposito: es la pagina que abre el movil al escanear el QR. Verla no gasta
+# descargas, asi que la vista previa de un enlace en una app de mensajeria no consume el archivo
+@descargasBp.route("/compartido/<idCompartido>")
+def paginaCompartido(idCompartido: str):
+    """Pagina de recogida: descarga el cifrado y lo descifra en el navegador con la clave del #."""
+    try:
+        compartido = compartidos.almacen.consultar(idCompartido)
+    except compartidos.CompartidoNoEncontrado:
+        return render_template("compartido.html", compartido=None), 404
+    respuesta = Response(render_template("compartido.html", compartido=compartido.publico()))
+    # la pagina cambia con cada descarga (descargas restantes): que no la guarde ninguna cache
+    respuesta.headers["Cache-Control"] = "no-store"
+    return respuesta
+
+
+# POST y no GET: entregar el archivo gasta una descarga, y un GET lo podria lanzar un
+# precargador o el robot de vista previa de una app de mensajeria
+@descargasBp.route("/api/compartido/<idCompartido>/datos", methods=["POST"])
+def apiDatosCompartido(idCompartido: str):
+    """Entrega el cifrado de un compartido y descuenta una descarga."""
+    try:
+        ruta, ultima = compartidos.almacen.reservarDescarga(idCompartido)
+    except compartidos.CompartidoNoEncontrado:
+        return jsonify({"error": "Este archivo ya no esta disponible: ha caducado, se agotaron sus descargas o se retiro"}), 404
+    respuesta = send_file(ruta, mimetype="application/octet-stream", max_age=0, conditional=False)
+    respuesta.headers["Cache-Control"] = "no-store"
+    if ultima:
+        # con direct_passthrough (lo activa send_file) Werkzeug entrega el archivo tal cual y no
+        # ejecuta los call_on_close; sin el se sigue enviando por bloques y el cierre pasa por
+        # Response.close, que primero cierra el archivo: en Windows no se borra uno abierto
+        respuesta.direct_passthrough = False
+        respuesta.call_on_close(lambda: compartidos.almacen.retirar(idCompartido))
+    return respuesta
+
+
+@descargasBp.route("/api/compartido/<idCompartido>/borrar", methods=["POST"])
+def apiBorrarCompartido(idCompartido: str):
+    """Retira un compartido antes de que caduque, con el token que se dio al crearlo."""
+    datos = leerDatos()
+    if not compartidos.almacen.borrar(idCompartido, str(datos.get("token", ""))):
+        return jsonify({"error": "No existe ese archivo compartido o el token no es el suyo"}), 404
+    return jsonify({"borrado": idCompartido})

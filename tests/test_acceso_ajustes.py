@@ -272,3 +272,12 @@ def test_versionConSesionPermiteActualizar(cliente, conPassword, versionFalsa):
 def test_versionSinPasswordCreadaSoloPermiteLocal(cliente, sinPassword, versionFalsa):
     assert cliente.get("/api/ajustes/version", environ_base=LOCAL).get_json()["sesionAjustes"] is True
     assert cliente.get("/api/ajustes/version", environ_base=REMOTO).get_json()["sesionAjustes"] is False
+
+
+@pytest.mark.parametrize("destino", ["/\t/otro.example", "/\r/otro.example", "/\n/otro.example", "\t//otro.example"])
+def test_siguienteConCaracteresDeControlNoRedirigeFuera(cliente, conPassword, destino):
+    # al componer Location se quitan los tabuladores: "/\t/host" acababa siendo "//host"
+    respuesta = _entrar(cliente, "secreta-de-env", destino)
+
+    assert respuesta.status_code == 302
+    assert respuesta.headers["Location"] == "/ajustes"

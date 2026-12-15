@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}Archivo compartido - WebTools{% endblock %}
+
+{% block content %}
+{# pagina que abre el movil al escanear el QR de Compartir por QR; la clave va tras el # y solo la lee compartido.js #}
+<section class="panelRecogida" id="panelRecogida"{% if compartido %} data-id="{{ compartido.id }}"{% endif %}>
+    <h1>Archivo compartido</h1>
+    {% if compartido %}
+    <p>Te han enviado un archivo cifrado. Se descifra en este navegador con la clave que lleva el enlace: el servidor no puede leerlo.</p>
+    <ul class="listaRecogida">
+        <li>Tamano cifrado: {{ '%.2f' | format(compartido.tamano / 1048576) }} MB</li>
+        <li>Caduca: <time id="caducaRecogida" data-unix="{{ compartido.caduca | int }}">en cuanto pase su plazo</time></li>
+        <li>Descargas restantes: {{ 'ilimitadas hasta que caduque' if compartido.descargasRestantes is none else compartido.descargasRestantes }}</li>
+    </ul>
+    <button type="button" class="botonAccion" id="botonRecoger">Descargar y descifrar</button>
+    <p class="estadoRecogida" id="estadoRecogida" aria-live="polite"></p>
+    <a class="botonSecundario botonSecundario--pequeno" id="enlaceRecogido" hidden>Guardar de nuevo</a>
+    {% else %}
+    <p class="estadoRecogida">Este archivo ya no esta disponible: ha caducado, se agotaron sus descargas o quien lo compartio lo retiro. Pidele que lo comparta de nuevo.</p>
+    {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+{% if compartido %}
+<script src="{{ urlEstatico('js/cifrado-compartido.js') }}"></script>
+<script src="{{ urlEstatico('js/compartido.js') }}"></script>
+{% endif %}
+{% endblock %}

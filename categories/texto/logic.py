@@ -6,18 +6,18 @@ import ipaddress
 import json
 import logging
 import math
-import os
 import random
 import re
 import secrets
 import string
 import subprocess
-import sys
 import time
 import urllib.parse
 import uuid
 
 import zxcvbn
+
+from categories.archivos import sandbox
 
 logger = logging.getLogger(__name__)
 
@@ -214,7 +214,6 @@ def decodificarJwt(token):
 
 MODOS_IOC = ("extraer", "defang", "refang")
 ACCIONES_REGEX = ("buscar", "reemplazar", "dividir")
-RUTA_PROCESO_REGEX = os.path.join(os.path.dirname(__file__), "regex_proceso.py")
 PLAZO_REGEX_SEGUNDOS = 3
 MAX_CARACTERES_PATRON = 2_000
 MAX_CARACTERES_TEXTO_REGEX = 200_000
@@ -398,28 +397,19 @@ def probarRegex(patron: str, texto: str, flags: str = "", accion: str = "buscar"
     if accion not in ACCIONES_REGEX:
         raise ValueError(f"Accion no valida. Usa una de: {', '.join(ACCIONES_REGEX)}")
 
-    peticion = json.dumps({
+    peticion = {
         "patron": patron, "texto": texto or "", "flags": flags or "", "accion": accion,
         "reemplazo": reemplazo or "", "maxCoincidencias": MAX_COINCIDENCIAS_REGEX,
-    })
+    }
     inicio = time.perf_counter()
     try:
-        # -I: sin site-packages del usuario ni el directorio actual en sys.path
-        proceso = subprocess.run(
-            [sys.executable, "-I", RUTA_PROCESO_REGEX], input=peticion, capture_output=True,
-            text=True, encoding="utf-8", timeout=PLAZO_REGEX_SEGUNDOS, check=False,
-        )
+        # el mismo proceso aislado que los archivos subidos: entorno sin secretos, limites de
+        # memoria y CPU, y en Linux Landlock y seccomp (ver categories/archivos/sandbox.py)
+        resultado = sandbox.solicitar("probarRegex", peticion, plazoSegundos=PLAZO_REGEX_SEGUNDOS)
     except subprocess.TimeoutExpired:
         raise ValueError(
             f"La expresion tardo mas de {PLAZO_REGEX_SEGUNDOS} s y se detuvo: probablemente tiene "
             "retroceso catastrofico (cuantificadores anidados como (a+)+)"
         )
-    try:
-        resultado = json.loads(proceso.stdout)
-    except json.JSONDecodeError:
-        logger.error("El proceso de regex termino sin respuesta valida (codigo %s): %s", proceso.returncode, proceso.stderr[-500:])
-        raise ValueError("La expresion no se pudo evaluar (el proceso termino sin respuesta)")
-    if "error" in resultado:
-        raise ValueError(resultado["error"])
     resultado["milisegundos"] = round((time.perf_counter() - inicio) * 1000, 1)
     return resultado

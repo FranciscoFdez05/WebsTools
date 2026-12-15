@@ -3,7 +3,7 @@ from flask import Blueprint, jsonify, render_template
 import acceso_ajustes
 from entrada import leerDatos
 
-from . import diagnostico, logic
+from . import diagnostico, logic, reconocimiento
 
 redesBp = Blueprint("redes", __name__, url_prefix="/redes")
 
@@ -213,6 +213,78 @@ TOOLS = {
             {"nombre": "modo", "tipo": "select", "etiqueta": "Modo", "opciones": list(diagnostico.MODOS_BARRIDO)},
         ],
     },
+    "banner-servicios": {
+        "nombre": "Banner de Servicios",
+        "descripcion": "Lee el saludo de puertos TCP para identificar el servicio y su version",
+        "detalle": "Conecta desde el servidor a uno o varios puertos TCP (hasta 20), lee lo que el servicio envia al conectar y, si no dice nada, le hace una peticion HTTP HEAD. Reconoce SSH, HTTP, SMTP, FTP, POP3, IMAP, MySQL/MariaDB, Redis y VNC y muestra el banner completo. Las IPs internas solo con la sesion de Ajustes iniciada.",
+        "casosUso": [
+            "Comprobar que version de OpenSSH o de servidor de correo expone un equipo",
+            "Identificar que hay detras de un puerto abierto desconocido",
+            "Verificar que un servicio no anuncia su version al publico",
+        ],
+        "icono": '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10l3 2-3 2M12 15h5"/>',
+        "campos": [
+            {"nombre": "host", "tipo": "text", "etiqueta": "Host o IP (ej. example.com)", "requerido": True},
+            {"nombre": "puertos", "tipo": "text", "etiqueta": f"Puertos (ej. 21,22,25,80; maximo {reconocimiento.MAX_PUERTOS_BANNER})", "requerido": True},
+        ],
+    },
+    "huella-ttl": {
+        "nombre": "Huella de SO por TTL",
+        "descripcion": "Estima el sistema operativo de un host por el TTL de sus respuestas al ping",
+        "detalle": "Hace ping desde el servidor y, a partir del TTL de las respuestas, deduce el TTL inicial (64, 128 o 255), los saltos recorridos y la familia de sistema que suele usarlo: Linux/macOS, Windows o equipo de red. Es orientativo. Las IPs internas solo con la sesion de Ajustes iniciada.",
+        "casosUso": [
+            "Saber de un vistazo si un equipo es Windows o Linux",
+            "Distinguir un router de un servidor en un rango",
+            "Estimar a cuantos saltos esta un host",
+        ],
+        "icono": '<path d="M12 3a9 9 0 0 1 9 9M12 7a5 5 0 0 1 5 5M3 12a9 9 0 0 0 9 9M7 12a5 5 0 0 0 5 5"/><circle cx="12" cy="12" r="1.6"/>',
+        "campos": [{"nombre": "host", "tipo": "text", "etiqueta": "Host o IP (ej. example.com)", "requerido": True}],
+    },
+    "nmap": {
+        "nombre": "Escaner nmap",
+        "descripcion": "Escanea un host con nmap: puertos abiertos, servicio y version",
+        "detalle": "Ejecuta nmap en el servidor con perfiles fijos de escaneo TCP connect (sin root): los 100 puertos mas habituales, con deteccion de version, los 1000 mas habituales o los puertos que indiques. Muestra servicio, producto, version y las pistas de sistema operativo que da nmap. Las IPs internas solo con la sesion de Ajustes iniciada.",
+        "casosUso": [
+            "Auditar que servicios y versiones expone un servidor propio",
+            "Detectar software desactualizado antes de que lo haga otro",
+            "Comprobar el efecto de un cambio en el firewall",
+        ],
+        "icono": '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.2 15.2L21 21"/><path d="M7.5 10.5h6M10.5 7.5v6"/>',
+        "campos": [
+            {"nombre": "host", "tipo": "text", "etiqueta": "Host o IP (ej. scanme.nmap.org)", "requerido": True},
+            {"nombre": "perfil", "tipo": "select", "etiqueta": "Perfil", "opciones": list(reconocimiento.PERFILES_NMAP_DISPONIBLES), "defecto": "servicios"},
+            {"nombre": "puertos", "tipo": "text", "etiqueta": f"Puertos, solo con puertos-indicados (ej. 22,80,8000-8100; maximo {reconocimiento.MAX_PUERTOS_NMAP})"},
+        ],
+    },
+    "descubrir-servicios": {
+        "nombre": "Descubrir Servicios de la LAN",
+        "descripcion": "Lista los dispositivos que se anuncian por SSDP (UPnP) y mDNS (requiere sesion de Ajustes)",
+        "detalle": "Envia una busqueda SSDP y una consulta mDNS a la red local y recoge durante unos segundos las respuestas: routers, impresoras, Chromecast, televisores, NAS, altavoces y demas dispositivos que se anuncian solos, con su nombre, los servicios que ofrecen y la URL de su descripcion UPnP. Solo funciona con la sesion de Ajustes iniciada y con WebsTools instalado en la propia LAN (en Docker el multicast no sale del contenedor).",
+        "casosUso": [
+            "Encontrar impresoras, NAS y dispositivos multimedia de la red",
+            "Detectar routers con UPnP activo",
+            "Ver que anuncian de si mismos los dispositivos IoT",
+        ],
+        "icono": '<circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/>',
+        "campos": [
+            {"nombre": "espera", "tipo": "number", "etiqueta": f"Segundos escuchando (1-{reconocimiento.MAX_ESPERA_DESCUBRIMIENTO})", "defecto": str(reconocimiento.ESPERA_DESCUBRIMIENTO_POR_DEFECTO)},
+        ],
+    },
+    "nombre-netbios": {
+        "nombre": "Nombres NetBIOS",
+        "descripcion": "Nombre de equipo, grupo de trabajo y MAC de equipos Windows y Samba (requiere sesion de Ajustes)",
+        "detalle": "Envia una consulta NBSTAT (UDP 137) a una IP privada o a todas las de una red privada (como mucho una /24) y muestra el nombre de cada equipo, su grupo de trabajo o dominio, si comparte archivos, el usuario si lo anuncia y la MAC con su fabricante. Solo funciona con la sesion de Ajustes iniciada.",
+        "casosUso": [
+            "Poner nombre a las IPs de la LAN",
+            "Encontrar equipos Windows y NAS con Samba",
+            "Saber el grupo de trabajo o dominio de un equipo",
+        ],
+        "icono": '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/><path d="M7 8h6M7 11h10"/>',
+        "campos": [
+            {"nombre": "objetivo", "tipo": "text", "etiqueta": "IP o red privada (ej. 192.168.1.20 o 192.168.1.0/24)", "requerido": True},
+            {"nombre": "espera", "tipo": "number", "etiqueta": f"Segundos esperando respuestas (1-{reconocimiento.MAX_ESPERA_NETBIOS})", "defecto": str(reconocimiento.ESPERA_NETBIOS_POR_DEFECTO)},
+        ],
+    },
 }
 
 
@@ -369,3 +441,33 @@ def apiTraceroute():
 def apiBarridoLan():
     datos = leerDatos()
     return _ejecutarDiagnostico(diagnostico.barrerRed, datos.get("red", ""), datos.get("modo", "icmp"))
+
+
+@redesBp.route("/api/banner-servicios", methods=["POST"])
+def apiBannerServicios():
+    datos = leerDatos()
+    return _ejecutarDiagnostico(reconocimiento.leerBanners, datos.get("host", ""), datos.get("puertos", ""))
+
+
+@redesBp.route("/api/huella-ttl", methods=["POST"])
+def apiHuellaTtl():
+    datos = leerDatos()
+    return _ejecutarDiagnostico(reconocimiento.huellaPorTtl, datos.get("host", ""))
+
+
+@redesBp.route("/api/nmap", methods=["POST"])
+def apiNmap():
+    datos = leerDatos()
+    return _ejecutarDiagnostico(reconocimiento.escanearConNmap, datos.get("host", ""), datos.get("perfil", "servicios"), datos.get("puertos", ""))
+
+
+@redesBp.route("/api/descubrir-servicios", methods=["POST"])
+def apiDescubrirServicios():
+    datos = leerDatos()
+    return _ejecutarDiagnostico(reconocimiento.descubrirServicios, datos.get("espera", reconocimiento.ESPERA_DESCUBRIMIENTO_POR_DEFECTO))
+
+
+@redesBp.route("/api/nombre-netbios", methods=["POST"])
+def apiNombreNetbios():
+    datos = leerDatos()
+    return _ejecutarDiagnostico(reconocimiento.consultarNetbios, datos.get("objetivo", ""), datos.get("espera", reconocimiento.ESPERA_NETBIOS_POR_DEFECTO))

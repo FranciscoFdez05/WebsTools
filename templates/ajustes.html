@@ -30,6 +30,14 @@
                 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 5 6v5c0 4.4 3 8.3 7 10 4-1.7 7-5.6 7-10V6l-7-3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 Seguridad
             </a>
+            <a class="itemMenuAjustes" href="#limites" data-panel="limites">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="16" cy="7" r="2" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="17" r="2" stroke="currentColor" stroke-width="1.6"/></svg>
+                Limites
+            </a>
+            <a class="itemMenuAjustes" href="#cuentas" data-panel="cuentas">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="9" cy="8" r="3.5" stroke="currentColor" stroke-width="1.6"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2 .7 3 2.9 3 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                Cuentas
+            </a>
         </nav>
     </aside>
 
@@ -112,6 +120,35 @@
                     <p class="estadoAjustes" id="estadoHerramientas"></p>
                 </div>
             </section>
+
+            <section class="seccionAjustes" id="seccionModos">
+                <div class="cabeceraSeccionAjustes">
+                    <span class="iconoSeccionAjustes" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4 2.5-2.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+                    </span>
+                    <div class="textoSeccionAjustes">
+                        <h3>Modo mantenimiento</h3>
+                        <p>Cierra la web a todos menos al administrador: los demas ven el aviso de abajo y las herramientas
+                            responden 503. Ajustes, el panel Dev y /healthz siguen funcionando. Sobrevive a un reinicio
+                            (data/ajustes/modos.json) hasta que lo desactives.</p>
+                    </div>
+                </div>
+                <form id="formularioModos" class="cuerpoSeccionAjustes" data-api-url="{{ url_for('apiGuardarModos') }}">
+                    <label class="casillaLimite">
+                        <input type="checkbox" id="mantenimientoActivo" {% if mantenimiento.activo %}checked{% endif %}>
+                        <span><strong>Activar modo mantenimiento</strong></span>
+                    </label>
+                    <div class="campoFormulario">
+                        <label for="mantenimientoMensaje">Aviso para los demas</label>
+                        <input type="text" id="mantenimientoMensaje" value="{{ mantenimiento.mensaje }}"
+                               maxlength="{{ maxCaracteresMantenimiento }}">
+                    </div>
+                    <div class="accionesSeccionAjustes">
+                        <button type="submit" class="botonAccion" id="botonGuardarModos">Guardar</button>
+                    </div>
+                    <p class="estadoAjustes" id="estadoModos">{% if mantenimiento.activo %}Activo desde {{ mantenimiento.desde }}.{% endif %}</p>
+                </form>
+            </section>
         </div>
 
         <div class="panelAjustes" data-panel="conexion">
@@ -125,7 +162,11 @@
                      data-prueba-url="{{ url_for('tls.apiPrueba') }}"
                      data-puertos-url="{{ url_for('tls.apiPuertos') }}"
                      data-prueba-puerto-url="{{ url_for('tls.apiPruebaPuerto') }}"
-                     data-ca-url="{{ url_for('tls.apiCa') }}">
+                     data-ca-url="{{ url_for('tls.apiCa') }}"
+                     data-crear-cliente-url="{{ url_for('tls.apiCrearCliente') }}"
+                     data-revocar-cliente-url="{{ url_for('tls.apiRevocarCliente', identificador='__ID__') }}"
+                     data-borrar-cliente-url="{{ url_for('tls.apiBorrarCliente', identificador='__ID__') }}"
+                     data-exigir-cliente-url="{{ url_for('tls.apiExigirCliente') }}">
                 <div class="cabeceraSeccionAjustes">
                     <span class="iconoSeccionAjustes" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none"><rect x="5" y="10" width="14" height="10" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M8 10V7a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
@@ -199,6 +240,45 @@
                             </ul>
                         </details>
                     </div>
+
+                    <div class="cuerpoSeccionAjustes" id="bloqueClientesHttps">
+                        <h4 class="tituloNotas">Usuarios y certificados de cliente</h4>
+                        <p class="notaClientesHttps">Cada usuario recibe un certificado propio (.p12) para instalar en su aparato.
+                            Al exigirlo, el puerto HTTPS solo deja entrar a quien lo presente; revocar a un usuario le
+                            corta el acceso al momento. El puerto HTTP no lo pide: sigue siendo el acceso de rescate.</p>
+                        <div class="campoFormulario">
+                            <label for="nombreClienteHttps">Nombre del usuario o del aparato</label>
+                            <input type="text" id="nombreClienteHttps" maxlength="64" autocomplete="off" spellcheck="false">
+                        </div>
+                        <div class="accionesSeccionAjustes">
+                            <button type="button" id="botonCrearClienteHttps" class="botonSecundario">Crear usuario y descargar su certificado</button>
+                            <button type="button" id="botonExigirClienteHttps" class="botonAccion" hidden>Exigir certificado en el HTTPS</button>
+                            <button type="button" id="botonNoExigirClienteHttps" class="botonSecundario" hidden>Dejar de exigir certificado</button>
+                        </div>
+                        <p class="estadoAjustes" id="estadoClientesHttps"></p>
+                        <div class="passwordClienteHttps" id="passwordClienteHttps" hidden>
+                            <span>Contrasena del certificado (solo se muestra ahora):</span>
+                            <code id="valorPasswordClienteHttps"></code>
+                        </div>
+                        <ul class="listaClientesHttps" id="listaClientesHttps"></ul>
+
+                        <details class="instruccionesCa">
+                            <summary>Como instalar el certificado de un usuario</summary>
+                            <ul>
+                                <li>Antes, instala en ese aparato la CA del HTTPS (arriba): sin ella el navegador no se fia del servidor.</li>
+                                <li><strong>Windows</strong>: doble clic en el .p12 &gt; Usuario actual &gt; escribe la contrasena.
+                                    Chrome y Edge lo ofrecen al entrar por HTTPS.</li>
+                                <li><strong>macOS</strong>: doble clic para importarlo en Acceso a Llaveros (llavero <em>inicio de sesion</em>).</li>
+                                <li><strong>iOS</strong>: abre el .p12 desde Archivos o Safari, instala el perfil en Ajustes &gt; Perfil descargado
+                                    y escribe la contrasena.</li>
+                                <li><strong>Android</strong>: Ajustes &gt; Seguridad &gt; Mas ajustes &gt; Cifrado y credenciales &gt;
+                                    Instalar un certificado &gt; Certificado de usuario de app y VPN.</li>
+                                <li><strong>Firefox</strong>: Ajustes &gt; Privacidad y seguridad &gt; Ver certificados &gt; Sus certificados &gt; Importar.</li>
+                                <li>Si se pierde el .p12 no se puede volver a descargar: revoca al usuario y crea otro.
+                                    Rescate desde el servidor: <code>docker exec webtools python -m clientes_tls desactivar</code>.</li>
+                            </ul>
+                        </details>
+                    </div>
                 </div>
             </section>
         </div>
@@ -252,6 +332,124 @@
                 {% endif %}
             </section>
         </div>
+
+        <div class="panelAjustes" data-panel="limites">
+            <h2 class="tituloPanelAjustes">Limites</h2>
+
+            <section class="seccionAjustes">
+                <div class="cabeceraSeccionAjustes">
+                    <span class="iconoSeccionAjustes" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="16" cy="7" r="2" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="17" r="2" stroke="currentColor" stroke-width="1.6"/></svg>
+                    </span>
+                    <div class="textoSeccionAjustes">
+                        <h3>Limites de uso</h3>
+                        <p>Tamano de subida, entradas, sandbox y peticiones por IP. Se aplican al guardar, sin reiniciar,
+                            salvo donde se indica. Se guardan en el servidor (data/ajustes/limites.json) y ganan a
+                            config.ini; Restablecer vuelve a los valores de config.ini.</p>
+                    </div>
+                </div>
+
+                <form id="formularioLimites" class="cuerpoSeccionAjustes"
+                      data-api-url="{{ url_for('apiGuardarLimites') }}"
+                      data-restablecer-url="{{ url_for('apiRestablecerLimites') }}">
+                    {% for grupo in gruposLimites %}
+                    <h4 class="tituloGrupoLimites">{{ grupo.nombre }}</h4>
+                    <div class="rejillaCamposAjustes">
+                        {% for limite in grupo.limites %}
+                        <div class="campoFormulario">
+                            <label for="limite-{{ limite.clave }}">{{ limite.etiqueta }}</label>
+                            {% if limite.tipo == "entero" %}
+                            <input type="number" id="limite-{{ limite.clave }}" name="{{ limite.clave }}"
+                                   value="{{ limite.valor }}" min="{{ limite.minimo }}" max="{{ limite.maximo }}" step="1" required>
+                            {% elif limite.tipo == "booleano" %}
+                            <label class="casillaLimite">
+                                <input type="checkbox" id="limite-{{ limite.clave }}" name="{{ limite.clave }}"
+                                       {% if limite.valor %}checked{% endif %}>
+                                <span>Activado</span>
+                            </label>
+                            {% else %}
+                            <input type="text" id="limite-{{ limite.clave }}" name="{{ limite.clave }}"
+                                   value="{{ limite.valor }}" maxlength="100" spellcheck="false" required>
+                            {% endif %}
+                            <p class="ayudaCampo" data-ayuda-limite="{{ limite.clave }}"
+                               data-ayuda="{{ limite.ayuda }}">{{ limite.ayuda }} config.ini: {{ limite.valorIni }}.</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endfor %}
+                    <div class="accionesSeccionAjustes">
+                        <button type="submit" class="botonAccion" id="botonGuardarLimites">Guardar limites</button>
+                        <button type="button" class="botonSecundario" id="botonRestablecerLimites">Restablecer</button>
+                    </div>
+                    <p class="estadoAjustes" id="estadoLimites"></p>
+                </form>
+            </section>
+        </div>
+
+        <div class="panelAjustes" data-panel="cuentas">
+            <h2 class="tituloPanelAjustes">Cuentas</h2>
+
+            <!-- lo rellena static/js/cuentas.js con GET /api/ajustes/cuentas -->
+            <section class="seccionAjustes" id="seccionCuentas" data-api-url="{{ url_for('cuentas.apiListar') }}"
+                     data-exigir-url="{{ url_for('cuentas.apiExigir') }}">
+                <div class="cabeceraSeccionAjustes">
+                    <span class="iconoSeccionAjustes" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none"><circle cx="9" cy="8" r="3.5" stroke="currentColor" stroke-width="1.6"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2 .7 3 2.9 3 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                    </span>
+                    <div class="textoSeccionAjustes">
+                        <h3>Cuentas de usuario</h3>
+                        <p>Las cuentas solo pueden usar las herramientas: no abren Ajustes. Cada una tiene su propio limite
+                            de subida, que nunca pasa del global de Limites. El administrador entra con el usuario
+                            <code>admin</code> y la contrasena de Seguridad. Se guardan en el servidor (data/cuentas/).</p>
+                    </div>
+                </div>
+
+                <div class="cuerpoSeccionAjustes">
+                    <label class="interruptorCuentas">
+                        <input type="checkbox" id="exigirSesionCuentas" disabled>
+                        <span><strong>Exigir inicio de sesion</strong> para usar la web. Apagado, cualquiera que la abra
+                            usa las herramientas sin cuenta, con el limite global.</span>
+                    </label>
+                </div>
+
+                <form id="formularioCuenta" class="cuerpoSeccionAjustes" data-api-url="{{ url_for('cuentas.apiCrear') }}">
+                    <h4 class="tituloNotas">Nueva cuenta</h4>
+                    <div class="rejillaCamposAjustes">
+                        <div class="campoFormulario">
+                            <label for="nombreCuenta">Usuario</label>
+                            <input type="text" id="nombreCuenta" autocomplete="off" autocapitalize="none" spellcheck="false"
+                                   minlength="3" maxlength="32" pattern="[a-z0-9][a-z0-9._\-]{2,31}" required>
+                        </div>
+                        <div class="campoFormulario">
+                            <label for="passwordCuentaNueva">Contrasena (minimo 8)</label>
+                            <input type="password" id="passwordCuentaNueva" autocomplete="new-password" minlength="8" required>
+                        </div>
+                        <div class="campoFormulario">
+                            <label for="limiteCuentaNueva">Subida maxima (MB)</label>
+                            <input type="number" id="limiteCuentaNueva" min="1" max="2048" step="1" value="50" required>
+                        </div>
+                    </div>
+                    <div class="accionesSeccionAjustes">
+                        <button type="submit" class="botonAccion" id="botonCrearCuenta">Crear cuenta</button>
+                    </div>
+                </form>
+
+                <div class="cuerpoSeccionAjustes">
+                    <table class="tablaAjustes tablaCuentas">
+                        <thead>
+                            <tr>
+                                <th>Usuario</th>
+                                <th>Subida maxima (MB)</th>
+                                <th>Creada</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="listaCuentas"></tbody>
+                    </table>
+                    <p class="estadoAjustes" id="estadoCuentas">Cargando cuentas...</p>
+                </div>
+            </section>
+        </div>
     </div>
 </div>
 {% endblock %}
@@ -259,4 +457,6 @@
 {% block scripts %}
 <script src="{{ urlEstatico('js/ajustes.js') }}"></script>
 <script src="{{ urlEstatico('js/https.js') }}"></script>
+<script src="{{ urlEstatico('js/certificados-cliente.js') }}"></script>
+<script src="{{ urlEstatico('js/cuentas.js') }}"></script>
 {% endblock %}

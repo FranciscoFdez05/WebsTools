@@ -12,11 +12,11 @@ import json
 import logging
 import re
 import shutil
-import subprocess
 import time
 from datetime import datetime
 from pathlib import Path
 
+import registro_procesos
 import version_remota
 from catalogo import recargarHerramientas
 from config import Config
@@ -82,8 +82,10 @@ def esMasNueva(remota, instalada):
 
 def _git(*argumentos, timeout=TIMEOUT_GIT_LOCAL_SEGUNDOS):
     """Ejecuta git en la raiz del proyecto. Devuelve (ok, salida)."""
-    proceso = subprocess.run(
+    # como subprocess.run, pero visible (y se puede matar) en el panel Dev
+    proceso = registro_procesos.ejecutar(
         ["git", *argumentos],
+        herramienta=f"git {argumentos[0]}" if argumentos else "git",
         cwd=RAIZ,
         capture_output=True,
         text=True,
@@ -305,9 +307,11 @@ def panelActualizacion():
     # de donde salga la hora de referencia: la propia senial si no se ha consumido, lo que el
     # vigilante copio de ella al estado, o -si eso faltase- cuando el vigilante empezo a
     # trabajar. Sin ninguna de las tres no hay forma de saber si lleva demasiado en marcha.
+    # La senial va primero: el estado que queda de la vez anterior lleva la hora de aquella, y con
+    # ella una peticion recien hecha se daria por perdida
     solicitadaEn = (
-        estado.get("solicitadaEn")
-        or (solicitud.get("solicitadaEn") if solicitud else None)
+        (solicitud.get("solicitadaEn") if solicitud else None)
+        or estado.get("solicitadaEn")
         or (estado.get("actualizadoEn") if estado.get("estado") == "en_marcha" else None)
     )
 

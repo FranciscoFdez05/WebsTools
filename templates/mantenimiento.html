@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mantenimiento - WebTools</title>
+    <link rel="icon" type="image/svg+xml" href="{{ urlEstatico('img/logo.svg') }}">
+    <link rel="stylesheet" href="{{ urlEstatico('css/style.css') }}">
+</head>
+<!-- sin base.html a proposito: su cabecera consulta APIs que en mantenimiento responden 503 -->
+<body class="paginaMantenimiento">
+    <main class="cajaMantenimiento">
+        <h1>En mantenimiento</h1>
+        <p>{{ mensaje }}</p>
+        <a class="botonSecundario enlaceBoton" href="{{ url_for('accesoAjustes', siguiente='/') }}">Entrar como administrador</a>
+    </main>
+</body>
+</html>

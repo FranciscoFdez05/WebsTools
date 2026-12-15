@@ -8,11 +8,17 @@
     POST /api/tls/puertos         elegir los puertos HTTP y HTTPS
     GET  /api/tls/puerto/prueba   si el puerto HTTPS escucha y lleva a la aplicacion
     GET  /api/tls/ca.crt          certificado raiz, para instalar en cada aparato
+    POST /api/tls/clientes                  crear un usuario y entregar su .p12 (una sola vez)
+    POST /api/tls/clientes/<id>/revocar     revocar su certificado
+    POST /api/tls/clientes/<id>/borrar      quitar de la lista un usuario ya revocado
+    POST /api/tls/clientes/exigir           exigir o no el certificado de cliente en el HTTPS
 
 Todas quedan detras de la contrasena de Ajustes (ver VISTAS_PROTEGIDAS en app.py). La
 descarga de la CA tambien: quien la instala decide confiar en una autoridad para todos los
 sitios que visite, y servirla sin autenticar invita a que alguien enlace a ella desde fuera.
 """
+
+import base64
 
 from flask import Blueprint, jsonify, make_response, request
 
@@ -30,6 +36,10 @@ VISTAS_TLS = frozenset({
     "tls.apiPuertos",
     "tls.apiPruebaPuerto",
     "tls.apiCa",
+    "tls.apiCrearCliente",
+    "tls.apiRevocarCliente",
+    "tls.apiBorrarCliente",
+    "tls.apiExigirCliente",
 })
 
 
@@ -105,3 +115,40 @@ def apiCa():
     respuesta.headers["Content-Disposition"] = 'attachment; filename="WebsTools-CA.crt"'
     respuesta.headers["Cache-Control"] = "no-store"
     return respuesta
+
+
+@tlsBp.route("/api/tls/clientes", methods=["POST"])
+def apiCrearCliente():
+    """Crea un usuario y devuelve su .p12 en base64 junto a la contrasena.
+
+    Va en JSON y no como descarga porque la contrasena tiene que llegar en la misma respuesta:
+    la clave del usuario no se guarda y no hay segunda oportunidad de pedirla.
+    """
+    creado = tls.crearUsuarioCliente(_cuerpo().get("nombre"))
+    respuesta = jsonify({
+        "usuario": creado["usuario"],
+        "p12": base64.b64encode(creado["p12"]).decode("ascii"),
+        "password": creado["password"],
+        "fichero": creado["fichero"],
+        "estado": tls.estadoPublico(_hostActual()),
+    })
+    respuesta.headers["Cache-Control"] = "no-store"
+    return respuesta
+
+
+@tlsBp.route("/api/tls/clientes/<identificador>/revocar", methods=["POST"])
+def apiRevocarCliente(identificador: str):
+    tls.revocarUsuarioCliente(identificador)
+    return jsonify(tls.estadoPublico(_hostActual()))
+
+
+@tlsBp.route("/api/tls/clientes/<identificador>/borrar", methods=["POST"])
+def apiBorrarCliente(identificador: str):
+    tls.borrarUsuarioCliente(identificador)
+    return jsonify(tls.estadoPublico(_hostActual()))
+
+
+@tlsBp.route("/api/tls/clientes/exigir", methods=["POST"])
+def apiExigirCliente():
+    tls.exigirCertificadoCliente(bool(_cuerpo().get("exigir")))
+    return jsonify(tls.estadoPublico(_hostActual()))
