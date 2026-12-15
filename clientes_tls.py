@@ -152,7 +152,7 @@ class AlmacenClientes:
         cerrojo: el que serializa los cambios; uno propio si no se indica.
     """
 
-    def __init__(self, ruta: Path, cerrojo: threading.Lock | None = None):
+    def __init__(self, ruta: Path, cerrojo: "threading.Lock | None" = None):
         self.ruta = ruta
         # las rutas de Flask corren en hilos de gunicorn: dos altas a la vez no pueden pisarse
         self._cerrojo = cerrojo or threading.Lock()
@@ -217,7 +217,7 @@ class AutoridadClientes:
         cerrojo: el que serializa su creacion; uno propio si no se indica.
     """
 
-    def __init__(self, directorio: Path, cerrojo: threading.Lock | None = None):
+    def __init__(self, directorio: Path, cerrojo: "threading.Lock | None" = None):
         self.directorio = directorio
         self.rutaCertificado = directorio / "ca.crt"
         self.rutaClave = directorio / "ca.key"
