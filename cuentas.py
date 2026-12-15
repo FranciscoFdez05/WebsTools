@@ -1,6 +1,6 @@
 """Cuentas de usuario con acceso limitado: solo herramientas y con su propio limite de subida.
 
-**Quien es quien.** El administrador entra con el usuario `admin` y la contrasena de Ajustes
+**Quien es quien.** El administrador entra con el usuario `root` y la contrasena de Ajustes
 (ver acceso_ajustes); no tiene entrada en este archivo. Las cuentas las crea el administrador
 desde Ajustes > Cuentas y no pueden abrir Ajustes ni ninguna de sus APIs.
 
@@ -38,8 +38,9 @@ RUTA_CUENTAS = RAIZ / "data" / "cuentas" / "cuentas.json"
 CLAVE_SESION = "cuenta"
 # el nombre del administrador en el formulario de acceso. "webstools" es el usuario oculto que
 # llevaba el formulario antiguo: los gestores de contrasenas lo tienen guardado con la de Ajustes
-NOMBRE_ADMIN = "admin"
-NOMBRES_RESERVADOS = frozenset({NOMBRE_ADMIN, "webstools"})
+NOMBRE_ADMIN = "root"
+# "admin" fue el nombre hasta la 2.1.0: sigue entrando por el mismo motivo que "webstools"
+NOMBRES_RESERVADOS = frozenset({NOMBRE_ADMIN, "admin", "webstools"})
 PATRON_NOMBRE = re.compile(r"^[a-z0-9][a-z0-9._-]{2,31}$")
 LIMITE_SUBIDA_MINIMO_MB = 1
 # el mismo tope que admite Ajustes > Limites para la subida global
@@ -397,15 +398,16 @@ def _huella(cuenta: Cuenta) -> str:
     return hmac.new(Config.secretKey.encode("utf-8"), material, hashlib.sha256).hexdigest()
 
 
-def iniciarSesion(cuenta: Cuenta) -> None:
+def iniciarSesion(cuenta: Cuenta, recordar: bool = True) -> None:
     """Deja este navegador dentro con la cuenta, sin sesion de administrador.
 
     Args:
         cuenta: Cuenta ya autenticada.
+        recordar: True para que la sesion sobreviva a cerrar el navegador.
     """
     acceso_ajustes.cerrarSesion()
     session[CLAVE_SESION] = {"nombre": cuenta.nombre, "huella": _huella(cuenta)}
-    session.permanent = True
+    session.permanent = recordar
 
 
 def cerrarSesion() -> None:

@@ -224,10 +224,14 @@ def cambiarPassword(actual: str, nueva: str, repetida: str) -> None:
         _codigoConfiguracion = None
 
 
-def iniciarSesion() -> None:
-    """Marca el navegador como autenticado con una cookie que sobrevive a cerrarlo."""
+def iniciarSesion(recordar: bool = True) -> None:
+    """Marca el navegador como autenticado.
+
+    Args:
+        recordar: True para que la cookie sobreviva a cerrar el navegador.
+    """
     session[CLAVE_SESION] = _huella()
-    session.permanent = True
+    session.permanent = recordar
 
 
 def cerrarSesion() -> None:

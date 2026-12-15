@@ -11,6 +11,8 @@
 }
 
 :root {
+    /* controles nativos (flechas de los numeros, desplegables, autocompletado) en oscuro */
+    color-scheme: dark;
     --bg: #0f1117;
     --bg-header: rgba(20, 23, 33, 0.72);
     --borde-barra: rgba(255, 255, 255, 0.07);
@@ -1718,9 +1720,11 @@ body.paginaAjustes .enlaceAjustes {
 .botonDev {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 0.35rem;
+    min-width: 32px;
     height: 32px;
-    padding: 0 0.6rem;
+    padding: 0 0.4rem;
     border: 1px solid var(--borde-barra);
     border-radius: 8px;
     background-color: rgba(255, 255, 255, 0.03);
@@ -1731,6 +1735,11 @@ body.paginaAjustes .enlaceAjustes {
     letter-spacing: 0.04em;
     cursor: pointer;
     transition: color var(--transicion), border-color var(--transicion), background-color var(--transicion);
+}
+
+.botonDev svg {
+    width: 18px;
+    height: 18px;
 }
 
 .botonDev:hover,
@@ -2022,10 +2031,55 @@ body.paginaAjustes .enlaceAjustes {
     cursor: pointer;
 }
 
-.casillaLimite input {
-    width: auto;
+/* casillas de toda la web: la nativa sin marcar es un cuadro blanco sobre el tema oscuro. El
+   selector lleva :not() para ganar a ".campoFormulario input", que les daba relleno de campo */
+input[type="checkbox"]:not([hidden]) {
+    appearance: none;
+    flex: none;
+    display: inline-grid;
+    place-content: center;
+    width: 18px;
+    height: 18px;
     margin: 0;
-    accent-color: var(--accent);
+    padding: 0;
+    border: 1px solid #4a4f63;
+    border-radius: 5px;
+    background-color: var(--bg-input);
+    cursor: pointer;
+    transition: border-color var(--transicion), background-color var(--transicion);
+}
+
+input[type="checkbox"]:not([hidden])::before {
+    content: "";
+    width: 5px;
+    height: 9px;
+    border: solid #0f1117;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-1px) rotate(45deg);
+    opacity: 0;
+}
+
+input[type="checkbox"]:not([hidden]):hover {
+    border-color: var(--border-hover);
+}
+
+input[type="checkbox"]:not([hidden]):checked {
+    border-color: var(--accent);
+    background-color: var(--accent);
+}
+
+input[type="checkbox"]:not([hidden]):checked::before {
+    opacity: 1;
+}
+
+input[type="checkbox"]:not([hidden]):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+input[type="checkbox"]:not([hidden]):disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
 }
 
 /* aviso de la cabecera para el administrador con el modo mantenimiento activo */
@@ -2447,15 +2501,37 @@ body.paginaAjustes .enlaceAjustes {
     color: var(--accent);
 }
 
+/* pagina de acceso: la tarjeta centrada en el hueco entre cabecera y pie */
+body.paginaAcceso .contenido {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 0;
+}
+
 .formularioAcceso {
-    max-width: 460px;
-    padding: 1.75rem 2rem 2rem;
+    width: min(420px, 100%);
+    padding: 2rem;
+    box-shadow: var(--shadow-card);
+}
+
+.cabeceraAcceso {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.8rem;
+    margin-bottom: 1.25rem;
+}
+
+.contenido .cabeceraAcceso h1 {
+    margin: 0;
+    font-size: 1.45rem;
 }
 
 /* la seccion no tiene padding propio: en Ajustes lo ponen cabecera y cuerpo */
 .formularioAcceso .textoSeccionAjustes h2 {
     margin: 0 0 0.5rem;
-    font-size: 1.35rem;
+    font-size: 1.05rem;
 }
 
 .formularioAcceso .textoSeccionAjustes p {
@@ -2466,27 +2542,42 @@ body.paginaAjustes .enlaceAjustes {
     display: flex;
     flex-direction: column;
     gap: 1.1rem;
-    margin-top: 1.5rem;
+    margin-top: 1.25rem;
+}
+
+/* sin contrasena pero con cuentas hay dos formularios seguidos */
+.formularioAcceso form + .textoSeccionAjustes {
+    margin-top: 1.75rem;
     padding-top: 1.5rem;
     border-top: 1px solid var(--border);
 }
 
-.formularioAcceso .botonAccion {
-    align-self: flex-start;
-    margin-top: 0.4rem;
+.errorAcceso {
+    margin: 0 0 1.25rem;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid rgba(255, 107, 107, 0.45);
+    border-radius: 8px;
+    background-color: var(--danger-soft);
+    color: var(--danger);
+    font-size: 0.88rem;
 }
 
-.formularioAcceso .estadoAjustes {
-    margin-top: 1rem;
+.volverAcceso {
+    display: block;
+    margin-top: 1.25rem;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    text-align: center;
+    text-decoration: none;
+}
+
+.volverAcceso:hover {
+    color: var(--accent);
 }
 
 @media (max-width: 520px) {
     .formularioAcceso {
         padding: 1.25rem;
-    }
-
-    .formularioAcceso .botonAccion {
-        align-self: stretch;
     }
 }
 
@@ -3729,69 +3820,95 @@ body.paginaAjustes .enlaceAjustes {
     }
 }
 
-/* --- sesion: bloque sobre la cabecera (base.html) ---------------------------------------- */
+/* --- sesion: quien esta dentro y salir, en la cabecera (base.html) ------------------------ */
 
-/* misma anchura que la cabecera para que se lea como parte de ella; no es sticky: solo informa
-   de quien esta dentro y no debe robar altura al desplazarse */
-.bloqueSesion {
-    width: min(var(--ancho-barra), calc(100% - 2 * var(--margen-barra)));
-    margin: var(--margen-barra) auto 0;
-    box-sizing: border-box;
-    display: flex;
-    flex-wrap: wrap;
+.chipSesion {
+    display: inline-flex;
     align-items: center;
-    gap: 0.4rem 1rem;
-    padding: 0.4rem 0.9rem;
+    gap: 0.45rem;
+    height: 32px;
+    padding: 0 0.55rem 0 0.25rem;
     border: 1px solid var(--borde-barra);
-    border-radius: 10px;
-    background-color: var(--bg-vidrio);
-    font-size: 0.82rem;
-    color: var(--text-muted);
+    border-radius: 8px;
+    background-color: rgba(255, 255, 255, 0.03);
+    color: var(--text);
+    text-decoration: none;
+    white-space: nowrap;
+    transition: border-color var(--transicion), background-color var(--transicion);
 }
 
-.bloqueSesion--admin {
-    border-color: rgba(250, 204, 21, 0.35);
-    background-color: var(--advertencia-soft);
-}
-
-.bloqueSesion--admin strong {
-    color: var(--advertencia);
-}
-
-.bloqueSesion--cuenta {
-    border-color: rgba(91, 140, 255, 0.35);
+a.chipSesion:hover {
+    border-color: rgba(91, 140, 255, 0.45);
     background-color: var(--accent-soft);
 }
 
-.bloqueSesion--cuenta strong {
-    color: var(--text);
+.avatarSesion {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: linear-gradient(135deg, #5b6ef5, #7c4ddb);
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 700;
 }
 
-.textoSesion {
-    margin-right: auto;
+/* un nombre admite 32 caracteres: se recorta para no partir la cabecera */
+.nombreSesion {
+    max-width: 9rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 600;
 }
 
-.bloqueSesion form {
+.rolSesion {
+    padding: 0.05rem 0.45rem;
+    border-radius: 999px;
+    background-color: var(--accent-soft);
+    color: #9db8ff;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.formularioSalir {
+    display: inline-flex;
     margin: 0;
 }
 
-.enlaceSesion {
-    background: none;
-    border: none;
+.botonSalir {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
     padding: 0;
-    font: inherit;
-    color: var(--accent);
-    text-decoration: none;
+    border: 1px solid var(--borde-barra);
+    border-radius: 8px;
+    background-color: rgba(255, 255, 255, 0.03);
+    color: var(--text-muted);
     cursor: pointer;
+    transition: color var(--transicion), border-color var(--transicion), background-color var(--transicion);
 }
 
-.enlaceSesion:hover {
-    text-decoration: underline;
+.botonSalir svg {
+    width: 17px;
+    height: 17px;
 }
 
-/* con el bloque encima, la cabecera ya no necesita su propio margen superior */
-.bloqueSesion + .cabecera {
-    margin-top: 0.4rem;
+.botonSalir:hover {
+    color: var(--danger);
+    border-color: rgba(255, 107, 107, 0.45);
+    background-color: var(--danger-soft);
+}
+
+.chipSesion:focus-visible,
+.botonSalir:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
 }
 
 /* --- Ajustes > Cuentas ----------------------------------------------------------------------- */
@@ -3805,9 +3922,9 @@ body.paginaAjustes .enlaceAjustes {
     cursor: pointer;
 }
 
-.interruptorCuentas input {
-    margin-top: 0.2rem;
-    accent-color: var(--accent);
+/* alineada con la primera linea del texto, que puede ocupar varias */
+.interruptorCuentas input[type="checkbox"]:not([hidden]) {
+    margin-top: 0.15rem;
 }
 
 .tablaCuentas td {

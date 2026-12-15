@@ -8,7 +8,7 @@ import urllib.parse
 from dataclasses import asdict
 from datetime import timedelta
 
-from flask import Blueprint, Flask, Response, g, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, Flask, Response, g, jsonify, redirect, render_template, request, session, url_for
 from flask.wrappers import Request
 from flask_limiter import Limiter
 from werkzeug.exceptions import HTTPException, InternalServerError
@@ -705,9 +705,9 @@ def createApp():
 
     @app.context_processor
     def inyectarSesion():
-        # el bloque de sesion de base.html: administrador, cuenta o nada
+        # la sesion que ensena la cabecera de base.html: administrador, cuenta o nada
         if acceso_ajustes.sesionValida():
-            return {"sesionActual": {"tipo": "admin"}}
+            return {"sesionActual": {"tipo": "admin", "nombre": cuentas.NOMBRE_ADMIN}}
         cuenta = g.get("cuenta")
         if cuenta is not None:
             return {"sesionActual": {"tipo": "cuenta", "nombre": cuenta.nombre, "limiteMb": cuentas.limiteEfectivoMb(cuenta)}}
@@ -763,14 +763,19 @@ def createApp():
             mantenimiento=modos.mantenimiento(), maxCaracteresMantenimiento=modos.MAX_CARACTERES_MENSAJE,
         )
 
-    def _paginaAcceso(crear: bool, siguiente: str, error: str | None, usuario: str = "") -> str:
+    def _paginaAcceso(crear: bool, siguiente: str, error: str | None, usuario: str = "", recordar: bool = True) -> str:
         return render_template(
             "acceso.html", crear=crear, siguiente=siguiente, error=error, diasSesion=Config.ajustesSesionDias,
             hayCuentas=bool(cuentas.listarCuentas()), usuario=usuario,
+            recordar=recordar, nombreAdmin=cuentas.NOMBRE_ADMIN, exigeSesion=cuentas.exigeSesion(),
         )
 
-    def _entrarComoAdmin(crear: bool) -> None:
+    def _entrarComoAdmin(crear: bool, recordar: bool) -> None:
         """Comprueba la contrasena de Ajustes (o la crea con el codigo) y abre sesion de admin.
+
+        Args:
+            crear: True si Ajustes todavia no tiene contrasena.
+            recordar: True para que la sesion sobreviva a cerrar el navegador.
 
         Raises:
             acceso_ajustes.ErrorPassword: Con el motivo, para mostrarlo en la pagina.
@@ -785,9 +790,9 @@ def createApp():
             raise acceso_ajustes.ErrorPassword("Contrasena incorrecta.")
         # una sola identidad por navegador: entrar como admin deja fuera la cuenta que hubiera
         cuentas.cerrarSesion()
-        acceso_ajustes.iniciarSesion()
+        acceso_ajustes.iniciarSesion(recordar)
 
-    # entrar como administrador (usuario admin, o crear la primera contrasena con el codigo del
+    # entrar como administrador (usuario root, o crear la primera contrasena con el codigo del
     # log) o con una cuenta. Formulario HTML y no fetch: funciona sin JS y el navegador puede
     # ofrecer guardar la contrasena
     @app.route("/ajustes/acceso", methods=["GET", "POST"])
@@ -808,17 +813,20 @@ def createApp():
             return _paginaAcceso(crear, siguiente, None)
 
         usuario = request.form.get("usuario", "")
+        # una casilla sin marcar no se envia: el formulario manda antes un "0" oculto. Si no llega
+        # ninguno es un script con el formulario antiguo, que siempre recordaba la sesion
+        recordar = request.form.getlist("recordar")[-1:] != ["0"]
         if cuentas.esNombreAdmin(usuario) or "codigo" in request.form:
             try:
-                _entrarComoAdmin(crear)
+                _entrarComoAdmin(crear, recordar)
             except acceso_ajustes.ErrorPassword as error:
-                return _paginaAcceso(crear, siguiente, str(error), usuario), 401
+                return _paginaAcceso(crear, siguiente, str(error), usuario, recordar), 401
             return redirect(siguiente)
 
         cuenta = cuentas.autenticar(usuario, request.form.get("password"))
         if cuenta is None:
-            return _paginaAcceso(crear, siguiente, "Usuario o contrasena incorrectos.", usuario), 401
-        cuentas.iniciarSesion(cuenta)
+            return _paginaAcceso(crear, siguiente, "Usuario o contrasena incorrectos.", usuario, recordar), 401
+        cuentas.iniciarSesion(cuenta, recordar)
         # Ajustes no es para las cuentas: llevarla alli solo la devolveria a esta pagina
         return redirect(url_for("index") if _esDestinoDeAjustes(siguiente) else siguiente)
 
@@ -842,7 +850,8 @@ def createApp():
         except acceso_ajustes.ErrorPassword as error:
             return jsonify({"error": str(error), "codigo": 400}), 400
         # este navegador sigue dentro; los demas tienen la huella vieja y tendran que entrar
-        acceso_ajustes.iniciarSesion()
+        # session.permanent: se conserva lo elegido en "Mantener la sesion iniciada"
+        acceso_ajustes.iniciarSesion(session.permanent)
         return jsonify({"mensaje": "Contrasena guardada. Los demas navegadores tendran que volver a entrar."})
 
     def _aplicarLimitesFueraDeConfig():

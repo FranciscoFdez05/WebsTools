@@ -12,20 +12,6 @@
     {% endif %}
 </head>
 <body class="{% block bodyClass %}{% endblock %}">
-    {% if sesionActual %}
-    <!-- quien esta dentro en este navegador: administrador (Ajustes) o una cuenta limitada -->
-    <div class="bloqueSesion bloqueSesion--{{ sesionActual.tipo }}" role="status">
-        {% if sesionActual.tipo == "admin" %}
-        <span class="textoSesion"><strong>Sesion de administrador</strong> &middot; acceso completo a Ajustes</span>
-        <a class="enlaceSesion" href="{{ url_for('ajustes') }}#cuentas">Gestionar cuentas</a>
-        {% else %}
-        <span class="textoSesion">Conectado como <strong>{{ sesionActual.nombre }}</strong> &middot; subida maxima {{ sesionActual.limiteMb }} MB</span>
-        {% endif %}
-        <form method="post" action="{{ url_for('salirAjustes') }}">
-            <button type="submit" class="enlaceSesion">Cerrar sesion</button>
-        </form>
-    </div>
-    {% endif %}
     <header class="cabecera">
         <div class="cabeceraIzquierda">
             <a href="{{ url_for('index') }}" class="logo">WebTools</a>
@@ -82,10 +68,35 @@
             <!-- panel Dev (solo administrador): errores tolerados, logs, procesos y sandbox -->
             <button type="button" class="botonDev{% if panelDev.errores %} botonDev--conErrores{% endif %}" id="botonDev"
                     aria-haspopup="dialog" aria-controls="ventanaDev"
-                    title="Panel Dev: errores, logs, procesos y sandbox">Dev<span class="contadorDev" id="contadorDev"
+                    title="Panel Dev: errores, logs, procesos y sandbox" aria-label="Panel Dev">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 7 5 5-5 5M12.5 18H19" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span class="contadorDev" id="contadorDev"
                     {% if not panelDev.errores %}hidden{% endif %}>{{ panelDev.errores }}</span></button>
             {% endif %}
+            {% if sesionActual %}
+            <!-- quien esta dentro en este navegador: administrador (enlaza a Cuentas) o una cuenta limitada -->
+            {% if sesionActual.tipo == "admin" %}
+            <a class="chipSesion" href="{{ url_for('ajustes') }}#cuentas" title="Sesion de administrador. Gestionar cuentas">
+                <span class="avatarSesion" aria-hidden="true">{{ sesionActual.nombre[0] | upper }}</span>
+                <strong class="nombreSesion">{{ sesionActual.nombre }}</strong>
+                <span class="rolSesion">Admin</span>
+            </a>
+            {% else %}
+            <span class="chipSesion" title="Conectado como {{ sesionActual.nombre }}. Subida maxima: {{ sesionActual.limiteMb }} MB">
+                <span class="avatarSesion" aria-hidden="true">{{ sesionActual.nombre[0] | upper }}</span>
+                <strong class="nombreSesion">{{ sesionActual.nombre }}</strong>
+                <span class="rolSesion">Usuario</span>
+            </span>
+            {% endif %}
+            {% endif %}
             <a class="enlaceAjustes" href="{{ url_for('ajustes') }}" title="Ajustes" aria-label="Ajustes"></a>
+            {% if sesionActual %}
+            <form class="formularioSalir" method="post" action="{{ url_for('salirAjustes') }}">
+                <button type="submit" class="botonSalir" title="Cerrar sesion" aria-label="Cerrar sesion">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+            </form>
+            {% endif %}
         </div>
     </header>
 

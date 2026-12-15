@@ -2,17 +2,25 @@
 
 {% block title %}Iniciar sesion - WebTools{% endblock %}
 
-{% block content %}
-<a class="enlaceVolver" href="{{ url_for('index') }}">&larr; Volver</a>
-<h1>Iniciar sesion</h1>
+{% block bodyClass %}paginaAcceso{% endblock %}
 
+{% block content %}
 <section class="seccionAjustes formularioAcceso">
+    <div class="cabeceraAcceso">
+        <img src="{{ urlEstatico('img/logo.svg') }}" alt="" width="48" height="48">
+        <h1>Iniciar sesion</h1>
+    </div>
+
+    {% if error %}
+    <p class="errorAcceso" role="alert">{{ error }}</p>
+    {% endif %}
+
     {% if crear %}
     <div class="textoSeccionAjustes">
         <h2>Crear la contrasena de administrador</h2>
         <p>Ajustes todavia no tiene contrasena. Para crearla desde otro equipo hace falta el codigo de un solo
             uso que la aplicacion ha escrito en el log del servidor (en Docker: <code>docker logs webtools</code>).
-            Despues se entra con el usuario <code>admin</code>.</p>
+            Despues se entra con el usuario <code>{{ nombreAdmin }}</code>.</p>
     </div>
 
     <form method="post" action="{{ url_for('accesoAjustes') }}">
@@ -29,6 +37,11 @@
             <label for="repetida">Repite la contrasena</label>
             <input type="password" id="repetida" name="repetida" autocomplete="new-password" minlength="8" required>
         </div>
+        <input type="hidden" name="recordar" value="0">
+        <label class="casillaLimite">
+            <input type="checkbox" name="recordar" value="1" {% if recordar %}checked{% endif %}>
+            <span>Mantener la sesion iniciada ({{ diasSesion }} dias)</span>
+        </label>
         <button type="submit" class="botonAccion">Crear y entrar</button>
     </form>
     {% endif %}
@@ -36,8 +49,8 @@
     {% if not crear or hayCuentas %}
     <div class="textoSeccionAjustes">
         {% if crear %}<h2>Entrar con una cuenta</h2>{% endif %}
-        <p>Usa <code>admin</code> y la contrasena de Ajustes para administrar, o la cuenta que te haya dado el
-            administrador para usar las herramientas. Este navegador recordara la sesion durante {{ diasSesion }} dias.</p>
+        <p>Usa <code>{{ nombreAdmin }}</code> y la contrasena de Ajustes para administrar, o la cuenta que te haya dado el
+            administrador para usar las herramientas.</p>
     </div>
 
     <form method="post" action="{{ url_for('accesoAjustes') }}">
@@ -51,12 +64,18 @@
             <label for="passwordCuenta">Contrasena</label>
             <input type="password" id="passwordCuenta" name="password" autocomplete="current-password" required>
         </div>
+        <input type="hidden" name="recordar" value="0">
+        <label class="casillaLimite">
+            <input type="checkbox" name="recordar" value="1" {% if recordar %}checked{% endif %}>
+            <span>Mantener la sesion iniciada ({{ diasSesion }} dias)</span>
+        </label>
         <button type="submit" class="botonAccion">Entrar</button>
     </form>
     {% endif %}
 
-    {% if error %}
-    <p class="estadoAjustes estadoAjustes--error">{{ error }}</p>
+    {% if not exigeSesion %}
+    <!-- con la sesion obligatoria el inicio devolveria a esta misma pagina -->
+    <a class="volverAcceso" href="{{ url_for('index') }}">Volver al inicio</a>
     {% endif %}
 </section>
 {% endblock %}

@@ -628,10 +628,11 @@ En Docker se puede pasar tambien por entorno, que tiene prioridad: `AJUSTES_PASS
 como hash en `data/ajustes/password.json` y gana a la de `.env` y `config.ini`. Para volver a
 la del `.env`, borra ese archivo.
 
-Se pide en un formulario (`/ajustes/acceso`, usuario `admin`, 10 intentos por minuto) y cubre `/ajustes`,
+Se pide en un formulario (`/ajustes/acceso`, usuario `root`, 10 intentos por minuto) y cubre `/ajustes`,
 recargar herramientas, actualizar la aplicacion y el HTTPS. Al entrar, el navegador recibe una
 cookie de sesion que dura `[app] ajustesSesionDias` dias (30 por defecto, renovados con cada
-visita); "Cerrar sesion" en Ajustes la quita, y cambiar la contrasena saca a todos los demas
+visita), o hasta cerrar el navegador si se desmarca "Mantener la sesion iniciada"; el boton de
+cerrar sesion de la cabecera la quita, y cambiar la contrasena saca a todos los demas
 navegadores. Los scripts pueden seguir mandandola por HTTP Basic (el usuario da igual).
 
 Queda fuera a proposito la consulta de version (`/api/ajustes/version`): solo devuelve un
@@ -824,10 +825,10 @@ el panel lo indica). Desde el mismo panel se le pone una contrasena nueva o se b
 cosas cierran al momento sus sesiones abiertas.
 
 Todos entran por el mismo formulario (`/ajustes/acceso`): el administrador con el usuario
-`admin` y la contrasena de Ajustes (`webstools`, el usuario del formulario antiguo, sigue
-valiendo), y cada cuenta con su nombre y contrasena. Arriba de cada pagina un bloque indica la
-sesion: *Sesion de administrador* con un enlace a Gestionar cuentas, o *Conectado como ...* con
-la subida maxima de esa cuenta.
+`root` y la contrasena de Ajustes (`admin` y `webstools`, los nombres anteriores, siguen
+valiendo), y cada cuenta con su nombre y contrasena. La cabecera muestra la sesion con el nombre
+y el rol: *Admin*, que enlaza a Ajustes > Cuentas, o *Usuario*, con la subida maxima de esa
+cuenta al pasar el raton. A su lado esta el boton de cerrar sesion.
 
 El interruptor **Exigir inicio de sesion** decide quien puede usar la web:
 

@@ -57,7 +57,7 @@ def test_crearCuentaGuardaSoloElHash(ana):
     assert cuentas.autenticar("ANA ", PASSWORD_CUENTA) == ana
 
 
-@pytest.mark.parametrize("nombre", ["admin", "Webstools", "ab", "con espacio", "-empieza", "x" * 33, ""])
+@pytest.mark.parametrize("nombre", ["root", "admin", "Webstools", "ab", "con espacio", "-empieza", "x" * 33, ""])
 def test_nombresNoValidos(nombre):
     with pytest.raises(cuentas.ErrorCuenta):
         cuentas.crearCuenta(nombre, PASSWORD_CUENTA, 10)
@@ -128,7 +128,7 @@ def test_cuentaEntraYVaAlInicioEnVezDeAjustes(cliente, ana):
 
     assert respuesta.status_code == 302
     assert respuesta.headers["Location"].endswith("/")
-    assert "Conectado como <strong>ana</strong>" in cliente.get("/", environ_base=REMOTO).get_data(as_text=True)
+    assert '<strong class="nombreSesion">ana</strong>' in cliente.get("/", environ_base=REMOTO).get_data(as_text=True)
 
 
 def test_cuentaNoAbreAjustesNiSusApis(cliente, ana):
@@ -147,26 +147,26 @@ def test_cuentaConPasswordMalaNoEntra(cliente, ana):
     assert "Usuario o contrasena incorrectos" in respuesta.get_data(as_text=True)
 
 
-@pytest.mark.parametrize("usuario", ["admin", "webstools", ""])
+@pytest.mark.parametrize("usuario", ["root", "admin", "webstools", ""])
 def test_adminEntraConSuNombreOElAntiguo(cliente, usuario):
     respuesta = _entrar(cliente, usuario, PASSWORD_ADMIN)
 
     assert respuesta.status_code == 302
     pagina = cliente.get("/", environ_base=REMOTO).get_data(as_text=True)
-    assert "Sesion de administrador" in pagina
+    assert '<strong class="nombreSesion">root</strong>' in pagina
     assert "Gestionar cuentas" in pagina
 
 
-def test_sinSesionNoHayBloque(cliente):
-    assert "bloqueSesion" not in cliente.get("/", environ_base=REMOTO).get_data(as_text=True)
+def test_sinSesionNoHayChip(cliente):
+    assert "chipSesion" not in cliente.get("/", environ_base=REMOTO).get_data(as_text=True)
 
 
 def test_entrarComoAdminCierraLaCuenta(cliente, ana):
     _entrar(cliente, "ana", PASSWORD_CUENTA)
-    _entrar(cliente, "admin", PASSWORD_ADMIN)
+    _entrar(cliente, "root", PASSWORD_ADMIN)
 
     pagina = cliente.get("/", environ_base=REMOTO).get_data(as_text=True)
-    assert "Sesion de administrador" in pagina and "Conectado como" not in pagina
+    assert 'class="nombreSesion">root<' in pagina and 'class="nombreSesion">ana<' not in pagina
 
 
 def test_salirCierraLaSesionDeCuenta(cliente, ana):
@@ -174,7 +174,7 @@ def test_salirCierraLaSesionDeCuenta(cliente, ana):
 
     cliente.post("/ajustes/salir", environ_base=REMOTO)
 
-    assert "bloqueSesion" not in cliente.get("/", environ_base=REMOTO).get_data(as_text=True)
+    assert "chipSesion" not in cliente.get("/", environ_base=REMOTO).get_data(as_text=True)
 
 
 @pytest.mark.parametrize("cambio", [
@@ -189,10 +189,58 @@ def test_borrarOCambiarPasswordInvalidaLaSesion(cliente, ana, cambio):
     assert "Conectado como" not in cliente.get("/", environ_base=REMOTO).get_data(as_text=True)
 
 
+# --- mantener la sesion iniciada -------------------------------------------------------------
+
+def _caducidadCookie(respuesta) -> bool:
+    """True si la cookie de sesion lleva fecha, es decir, si sobrevive a cerrar el navegador."""
+    cookies = [valor for valor in respuesta.headers.getlist("Set-Cookie") if valor.startswith("session=")]
+    assert len(cookies) == 1
+    return "Expires=" in cookies[0]
+
+
+@pytest.mark.parametrize("usuario, password", [("root", PASSWORD_ADMIN), ("ana", PASSWORD_CUENTA)])
+@pytest.mark.parametrize("extra, recuerda", [({"recordar": ["0", "1"]}, True), ({"recordar": "0"}, False), ({}, True)])
+def test_mantenerSesionDecideSiLaCookieCaduca(cliente, ana, usuario, password, extra, recuerda):
+    respuesta = cliente.post("/ajustes/acceso", data={"usuario": usuario, "password": password, **extra}, environ_base=REMOTO)
+
+    assert respuesta.status_code == 302
+    assert _caducidadCookie(respuesta) is recuerda
+
+
+def test_mantenerSesionVieneMarcadaYConservaLoElegidoTrasUnError(cliente):
+    casillaMarcada = 'name="recordar" value="1" checked'
+
+    assert casillaMarcada in cliente.get("/ajustes/acceso", environ_base=REMOTO).get_data(as_text=True)
+    fallida = cliente.post(
+        "/ajustes/acceso", data={"usuario": "root", "password": "mala-clave", "recordar": "0"}, environ_base=REMOTO,
+    )
+    assert fallida.status_code == 401
+    assert casillaMarcada not in fallida.get_data(as_text=True)
+
+
+@pytest.mark.parametrize("extra, recuerda", [({"recordar": ["0", "1"]}, True), ({"recordar": "0"}, False), ({}, True)])
+def test_cambiarPasswordConservaMantenerSesion(cliente, extra, recuerda):
+    cliente.post("/ajustes/acceso", data={"usuario": "root", "password": PASSWORD_ADMIN, **extra}, environ_base=REMOTO)
+
+    datos = {"actual": PASSWORD_ADMIN, "nueva": "otra-clave-larga", "repetida": "otra-clave-larga"}
+    respuesta = _post(cliente, "/api/ajustes/password", datos)
+
+    assert respuesta.status_code == 200
+    assert _caducidadCookie(respuesta) is recuerda
+
+
+def test_accesoSinEnlaceAlInicioConSesionObligatoria(cliente, ana):
+    assert "Volver al inicio" in cliente.get("/ajustes/acceso", environ_base=REMOTO).get_data(as_text=True)
+
+    cuentas.fijarExigirSesion(True)
+
+    assert "Volver al inicio" not in cliente.get("/ajustes/acceso", environ_base=REMOTO).get_data(as_text=True)
+
+
 # --- API de gestion --------------------------------------------------------------------------
 
 def test_adminGestionaCuentasPorLaApi(cliente):
-    _entrar(cliente, "admin", PASSWORD_ADMIN)
+    _entrar(cliente, "root", PASSWORD_ADMIN)
 
     creada = _post(cliente, "/api/ajustes/cuentas", {"nombre": "Luis", "password": "clave-de-luis", "limiteSubidaMb": 20})
     assert creada.status_code == 200
@@ -206,7 +254,7 @@ def test_adminGestionaCuentasPorLaApi(cliente):
 
 
 def test_apiDevuelveErrorDeValidacionComo400(cliente):
-    _entrar(cliente, "admin", PASSWORD_ADMIN)
+    _entrar(cliente, "root", PASSWORD_ADMIN)
 
     respuesta = _post(cliente, "/api/ajustes/cuentas", {"nombre": "admin", "password": "clave-larga-1", "limiteSubidaMb": 5})
 
@@ -263,7 +311,7 @@ def test_exigirSesionDejaPasarCuentaYAdmin(cliente, exigir):
     assert cliente.get("/", environ_base=REMOTO).status_code == 200
 
     otro = app.test_client()
-    _entrar(otro, "admin", PASSWORD_ADMIN)
+    _entrar(otro, "root", PASSWORD_ADMIN)
     assert otro.get("/", environ_base=REMOTO).status_code == 200
 
 
