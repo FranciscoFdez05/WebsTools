@@ -55,7 +55,7 @@ function prepararCuentas(seccion) {
         const limite = document.createElement("input");
         limite.type = "number";
         limite.min = "1";
-        limite.max = "2048";
+        limite.max = campos.limite.max;
         limite.step = "1";
         limite.value = cuenta.limiteSubidaMb;
         limite.className = "campoLimiteCuenta";

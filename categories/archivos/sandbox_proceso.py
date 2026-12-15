@@ -146,7 +146,9 @@ def limitarRecursos(memoriaMb: int, segundosCpu: int) -> None:
     limites = {
         resource.RLIMIT_AS: memoriaMb * BYTES_POR_MB,
         resource.RLIMIT_CPU: segundosCpu,
-        resource.RLIMIT_FSIZE: MAX_BYTES_FICHERO,
+        # exiftool trabaja sobre una copia en disco del archivo, que puede ser tan grande como
+        # permita la memoria
+        resource.RLIMIT_FSIZE: max(MAX_BYTES_FICHERO, memoriaMb * BYTES_POR_MB),
         resource.RLIMIT_NOFILE: MAX_DESCRIPTORES,
         # un volcado de memoria dejaria en disco el archivo analizado
         resource.RLIMIT_CORE: 0,
@@ -208,6 +210,18 @@ def cargarHerramienta(herramienta: Herramienta) -> Any:
     return modulo
 
 
+def _fijarMaxPixeles(maxPixeles: int | None) -> None:
+    """Aplica el limite de pixeles de esta peticion, si la herramienta usa Pillow.
+
+    Args:
+        maxPixeles: Pixeles maximos por imagen, o None para no limitarlos.
+    """
+    # sin importarla: encerrado ya no se puede, y quien la usa la carga en su cabecera
+    pillow = sys.modules.get("PIL.Image")
+    if pillow is not None:
+        pillow.MAX_IMAGE_PIXELS = maxPixeles
+
+
 def _ejecutar(nombreHerramienta: str, exigirAislamiento: bool) -> bytes:
     herramienta = HERRAMIENTAS[nombreHerramienta]
     modulo = cargarHerramienta(herramienta)
@@ -217,7 +231,9 @@ def _ejecutar(nombreHerramienta: str, exigirAislamiento: bool) -> bytes:
         except RuntimeError as error:
             return codificarMensaje([], aislamiento=str(error))
     try:
-        _, argumentos = decodificarMensaje(sys.stdin.buffer.read())
+        cabecera, argumentos = decodificarMensaje(sys.stdin.buffer.read())
+        if "maxPixeles" in cabecera:
+            _fijarMaxPixeles(cabecera["maxPixeles"])
         resultado = getattr(modulo, herramienta.funcion)(*argumentos)
     except ValueError as error:
         return codificarMensaje([], error=str(error))

@@ -28,7 +28,7 @@ from flask import session
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import acceso_ajustes
-from config import Config
+from config import SUBIDA_MAXIMA_CONFIGURABLE_MB, Config
 
 log = logging.getLogger(__name__)
 
@@ -44,7 +44,7 @@ NOMBRES_RESERVADOS = frozenset({NOMBRE_ADMIN, "admin", "webstools"})
 PATRON_NOMBRE = re.compile(r"^[a-z0-9][a-z0-9._-]{2,31}$")
 LIMITE_SUBIDA_MINIMO_MB = 1
 # el mismo tope que admite Ajustes > Limites para la subida global
-LIMITE_SUBIDA_MAXIMO_MB = 2048
+LIMITE_SUBIDA_MAXIMO_MB = SUBIDA_MAXIMA_CONFIGURABLE_MB
 # acota el tamano del archivo y el trabajo de cada lectura; muy por encima de un uso domestico
 MAX_CUENTAS = 500
 PERMISOS_ARCHIVO = 0o600

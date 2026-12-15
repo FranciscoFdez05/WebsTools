@@ -86,7 +86,9 @@ _ESPERA_CA = 1
 
 # Descargas de video y subidas grandes tardan mas que el minuto que cortaba el proxy; va
 # a juego con el --timeout 180 de gunicorn, con margen
-_TIMEOUT_PROXY = "300s"
+# root no tiene plazo: con 300 s, Caddy cortaba las subidas y los analisis largos. Para los demas
+# el plazo lo ponen la aplicacion y el navegador (ver limites_peticion.PLAZO_SIN_LIMITE_SEGUNDOS)
+_TIMEOUT_PROXY = "24h"
 
 _ESTADO_POR_DEFECTO = {
     "activado": False,

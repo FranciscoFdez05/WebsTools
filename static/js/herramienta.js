@@ -132,7 +132,31 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // por debajo del --timeout 180 de gunicorn: si el servidor se cuelga, la pagina se libera antes
     const TIEMPO_MAXIMO_PETICION_MS = 170 * 1000;
+    // el plazo cuenta tambien la subida: sin este margen, un archivo de varios GB se cortaba a medias
+    const BYTES_SUBIDA_POR_MS = 1000;
     let peticionEnCurso = null;
+
+    // root no tiene plazo (null); los demas, el fijo mas lo que tarde en subir el archivo
+    function plazoPeticionMs() {
+        if (formulario.dataset.sinLimites) {
+            return null;
+        }
+        const bytesArchivos = Array.from(formulario.querySelectorAll('input[type="file"]'))
+            .flatMap((control) => Array.from(control.files))
+            .reduce((total, archivo) => total + archivo.size, 0);
+        return TIEMPO_MAXIMO_PETICION_MS + Math.round(bytesArchivos / BYTES_SUBIDA_POR_MS);
+    }
+
+    // el error de una herramienta, con acceso directo a los limites si quien la usa es admin
+    function crearAvisoHerramienta(titulo, detalle) {
+        const aviso = crearAviso(titulo, detalle);
+        if (formulario.dataset.limitesUrl) {
+            const enlace = crearElemento("a", "botonSecundario botonSecundario--pequeno enlaceLimites", "Abrir Ajustes > Limites");
+            enlace.href = formulario.dataset.limitesUrl;
+            aviso.appendChild(enlace);
+        }
+        return aviso;
+    }
 
     let cronometro = null;
 
@@ -182,7 +206,8 @@ document.addEventListener("DOMContentLoaded", () => {
         formulario.dispatchEvent(new CustomEvent("herramienta:ejecutar"));
 
         const controlador = new AbortController();
-        const temporizador = setTimeout(() => controlador.abort("tiempo"), TIEMPO_MAXIMO_PETICION_MS);
+        const plazoMs = plazoPeticionMs();
+        const temporizador = plazoMs === null ? null : setTimeout(() => controlador.abort("tiempo"), plazoMs);
         peticionEnCurso = controlador;
         bloquear(true);
         marcarEstado("Ejecutando...", "cargando");
@@ -216,7 +241,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 const porTiempo = controlador.signal.reason === "tiempo";
                 pintar(crearAviso(
                     porTiempo ? "La herramienta tardo demasiado" : "Ejecucion cancelada",
-                    porTiempo ? `No hubo respuesta en ${TIEMPO_MAXIMO_PETICION_MS / 1000} s. Prueba con una entrada mas pequena.` : "Has cancelado la peticion.",
+                    porTiempo ? `No hubo respuesta en ${Math.round(plazoMs / 1000)} s. Prueba con una entrada mas pequena.` : "Has cancelado la peticion.",
                 ));
                 marcarEstado(porTiempo ? "Tiempo agotado" : "Cancelada", "error");
             } else {
@@ -255,7 +280,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 const tamano = formatearTamano(new Blob([ultimaRespuesta.texto]).size);
                 marcarEstado(`OK - ${formatearDuracion(duracion)} - ${tamano}`, "ok");
             } else {
-                pintar(crearAviso(tituloDeEstado(respuesta.status), datos.error || mensajeDeEstado(respuesta.status)));
+                pintar(crearAvisoHerramienta(tituloDeEstado(respuesta.status), datos.error || mensajeDeEstado(respuesta.status)));
                 marcarEstado(`Error ${respuesta.status} - ${formatearDuracion(duracion)}`, "error");
             }
             return;
@@ -264,7 +289,7 @@ document.addEventListener("DOMContentLoaded", () => {
         // el limitador de peticiones y los errores de Flask responden con HTML, no con JSON
         if (!respuesta.ok) {
             mostrarAcciones(false);
-            pintar(crearAviso(tituloDeEstado(respuesta.status), mensajeDeEstado(respuesta.status)));
+            pintar(crearAvisoHerramienta(tituloDeEstado(respuesta.status), mensajeDeEstado(respuesta.status)));
             marcarEstado(`Error ${respuesta.status} - ${formatearDuracion(duracion)}`, "error");
             return;
         }

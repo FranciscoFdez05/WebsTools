@@ -47,7 +47,8 @@ services:
       # actualizacion completa del vigilante
       - WEBTOOLS_PERMITIR_APLICAR=false
     # mismos limites que caddy: una herramienta desbocada no se lleva la memoria del host
-    mem_limit: 2g
+    # WEBTOOLS_MEM_LIMIT (.env) la sube para analizar archivos de varios GB: se leen en memoria
+    mem_limit: ${WEBTOOLS_MEM_LIMIT:-2g}
     pids_limit: 512
     security_opt:
       - no-new-privileges:true

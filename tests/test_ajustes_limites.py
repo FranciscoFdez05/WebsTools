@@ -38,12 +38,12 @@ def configIni(tmp_path, monkeypatch):
 
 # --- validacion --------------------------------------------------------------------------
 
-@pytest.mark.parametrize("valor, esperado", [(64, 64), ("128", 128), (1, 1), (2048, 2048)])
+@pytest.mark.parametrize("valor, esperado", [(64, 64), ("128", 128), (1, 1), (1048576, 1048576)])
 def test_validar_enteroDentroDeRango_loNormaliza(valor, esperado):
     assert ajustes_limites.validar(LIMITE_SUBIDA, valor) == esperado
 
 
-@pytest.mark.parametrize("valor", [0, 2049, -5, "abc", "", None, True, 1.5, [], {}])
+@pytest.mark.parametrize("valor", [0, 1048577, -5, "abc", "", None, True, 1.5, [], {}])
 def test_validar_enteroNoValido_lanzaErrorLimite(valor):
     with pytest.raises(ajustes_limites.ErrorLimite):
         ajustes_limites.validar(LIMITE_SUBIDA, valor)
@@ -172,7 +172,7 @@ def test_apiGuardarLimites_rateLimitSeAplicaSinReiniciar(cliente, configIni):
 def test_apiGuardarLimites_valorNoValidoResponde400(cliente):
     respuesta = cliente.post("/api/ajustes/limites", json={"valores": {"maxUploadMb": 0}}, environ_base=LOCAL)
     assert respuesta.status_code == 400
-    assert "entre 1 y 2048" in respuesta.get_json()["error"]
+    assert "entre 1 y 1048576" in respuesta.get_json()["error"]
 
 
 @pytest.mark.parametrize("cuerpo", [[], {"valores": []}, {"otro": 1}])

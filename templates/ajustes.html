@@ -345,7 +345,8 @@
                         <h3>Limites de uso</h3>
                         <p>Tamano de subida, entradas, sandbox y peticiones por IP. Se aplican al guardar, sin reiniciar,
                             salvo donde se indica. Se guardan en el servidor (data/ajustes/limites.json) y ganan a
-                            config.ini; Restablecer vuelve a los valores de config.ini.</p>
+                            config.ini; Restablecer vuelve a los valores de config.ini. El administrador (root) no
+                            tiene limite de subida, caracteres, megapixeles, memoria, plazo ni peticiones.</p>
                     </div>
                 </div>
 
@@ -426,7 +427,7 @@
                         </div>
                         <div class="campoFormulario">
                             <label for="limiteCuentaNueva">Subida maxima (MB)</label>
-                            <input type="number" id="limiteCuentaNueva" min="1" max="2048" step="1" value="50" required>
+                            <input type="number" id="limiteCuentaNueva" min="1" max="{{ maxSubidaCuentaMb }}" step="1" value="50" required>
                         </div>
                     </div>
                     <div class="accionesSeccionAjustes">

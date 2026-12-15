@@ -30,6 +30,7 @@ from catalogo import (
 )
 from config import BYTES_POR_MB, Config, claveEsInsegura
 from entrada import EntradaInvalida
+from limites_peticion import sinLimites
 from version import VERSION
 
 
@@ -142,11 +143,18 @@ class PeticionConLimitePorCuenta(Request):
 
     Flask 3.0 solo expone MAX_CONTENT_LENGTH, comun a toda la app. Werkzeug consulta esta
     propiedad al leer el cuerpo, asi que se corta igual una subida con Content-Length que una
-    por bloques sin el.
+    por bloques sin el. El administrador no tiene limite.
     """
 
     @property
+    def max_form_memory_size(self) -> int | None:  # type: ignore[override]
+        # Werkzeug corta en 500 KB los campos de texto de un formulario
+        return None if sinLimites() else super().max_form_memory_size
+
+    @property
     def max_content_length(self) -> int | None:  # type: ignore[override]
+        if sinLimites():
+            return None
         maximoGlobal = super().max_content_length
         cuenta = g.get("cuenta") if g else None
         if cuenta is None:
@@ -360,6 +368,7 @@ def _esRutaApi():
 # (no fetch) pero cada apertura lanza yt-dlp y ffmpeg; el acceso a Ajustes, para frenar a
 # quien pruebe contrasenas o codigos
 VISTAS_LIMITADAS_FUERA_DE_API = frozenset({"descargas.streamVlc", "accesoAjustes"})
+BLUEPRINTS_HERRAMIENTAS = frozenset(categoria["blueprint"] for categoria in CATEGORIAS)
 
 
 # limite global por IP para todas las herramientas; OSINT usa un limite mas estricto por ser mas sensible a abuso.
@@ -381,6 +390,16 @@ def _navegarNoGastaCupo():
     proxy inverso o de un NAT ese cupo lo comparten todos los equipos de la red.
     """
     return not _esRutaApi() and request.endpoint not in VISTAS_LIMITADAS_FUERA_DE_API
+
+
+@limiter.request_filter
+def _rootNoGastaCupo() -> bool:
+    """Deja al administrador usar las herramientas sin limite de peticiones.
+
+    Solo las herramientas: el acceso, el cambio de contrasena y las actualizaciones conservan el
+    suyo, que frena a quien pruebe contrasenas.
+    """
+    return request.blueprint in BLUEPRINTS_HERRAMIENTAS and sinLimites()
 
 
 def _segundosHastaElReintento():
@@ -761,6 +780,7 @@ def createApp():
             "ajustes.html", catalogo=obtenerCatalogo(), repoGithub=Config.repoGithub,
             tienePassword=acceso_ajustes.hayPassword(), gruposLimites=ajustes_limites.describirLimites(),
             mantenimiento=modos.mantenimiento(), maxCaracteresMantenimiento=modos.MAX_CARACTERES_MENSAJE,
+            maxSubidaCuentaMb=cuentas.LIMITE_SUBIDA_MAXIMO_MB,
         )
 
     def _paginaAcceso(crear: bool, siguiente: str, error: str | None, usuario: str = "", recordar: bool = True) -> str:

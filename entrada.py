@@ -7,6 +7,7 @@ logica y terminaba en un 500.
 from flask import request
 
 from config import Config
+from limites_peticion import sinLimites
 
 
 class EntradaInvalida(ValueError):
@@ -54,10 +55,10 @@ def _normalizarValor(nombre: str, valor: object, conservarTipos: bool) -> object
     texto = valor if isinstance(valor, str) else str(valor)
     if not _esUtf8Valido(texto):
         raise EntradaInvalida(f"El campo {nombre} contiene caracteres no validos (sustitutos UTF-16 sueltos)")
-    if len(texto) > Config.maxCaracteresCampo:
+    if len(texto) > Config.maxCaracteresCampo and not sinLimites():
         raise EntradaInvalida(
             f"El campo {nombre} supera el maximo de {Config.maxCaracteresCampo} caracteres "
-            "(ajustable en config.ini con [limites] maxCaracteresCampo)"
+            "(ajustable en Ajustes > Limites o en config.ini con [limites] maxCaracteresCampo)"
         )
     return valor if conservarTipos else texto
 

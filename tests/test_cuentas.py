@@ -63,7 +63,7 @@ def test_nombresNoValidos(nombre):
         cuentas.crearCuenta(nombre, PASSWORD_CUENTA, 10)
 
 
-@pytest.mark.parametrize("limite", [0, 2049, True, "10", 1.5, None])
+@pytest.mark.parametrize("limite", [0, 1048577, True, "10", 1.5, None])
 def test_limitesNoValidos(limite):
     with pytest.raises(cuentas.ErrorCuenta):
         cuentas.crearCuenta("luis", PASSWORD_CUENTA, limite)

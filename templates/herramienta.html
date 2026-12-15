@@ -47,7 +47,9 @@
 {% set formularioLargo = camposHerramienta | length > 4 %}
 <div class="diseñoHerramienta{% if formularioLargo %} diseñoHerramienta--largo{% endif %}">
     <form id="formHerramienta" class="formHerramienta{% if formularioLargo %} formHerramienta--largo{% endif %}" novalidate
-          data-api-url="/{{ categoriaSlug }}/api/{{ toolSlug }}" data-tool-slug="{{ toolSlug }}">
+          data-api-url="/{{ categoriaSlug }}/api/{{ toolSlug }}" data-tool-slug="{{ toolSlug }}"
+          {% if panelDev %}data-limites-url="{{ url_for('ajustes') }}#limites"{% endif %}
+          {% if sesionActual and sesionActual.tipo == "admin" %}data-sin-limites="true"{% endif %}>
         {% for campo in camposHerramienta %}
         {# data-sensible lo lee preajustes.js: esos campos no se recuerdan ni se guardan en el navegador #}
         <div class="campoFormulario{% if campo.tipo in ('textarea', 'file') %} campoFormulario--ancho{% endif %}" data-campo="{{ campo.nombre }}"

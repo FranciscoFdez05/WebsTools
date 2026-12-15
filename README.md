@@ -3,7 +3,7 @@
 ---
 
 [![CI](https://github.com/FranciscoFdez05/WebsTools/actions/workflows/ci.yml/badge.svg)](https://github.com/FranciscoFdez05/WebsTools/actions/workflows/ci.yml)
-[![versión](https://img.shields.io/badge/versi%C3%B3n-2.1.1-blue)](https://github.com/FranciscoFdez05/WebsTools/releases)
+[![versión](https://img.shields.io/badge/versi%C3%B3n-2.1.2-blue)](https://github.com/FranciscoFdez05/WebsTools/releases)
 [![python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue)](https://www.python.org/)
 [![licencia](https://img.shields.io/badge/licencia-MIT-green)](LICENSE)
 
@@ -806,14 +806,33 @@ los definas a mano en `.env` ni en `docker-compose.yml`. Con `install.sh` el pue
 ### Limites desde Ajustes
 
 **Ajustes > Limites** cambia sin reiniciar la subida maxima, los caracteres por campo, los
-puertos por escaneo, los streams de VLC, el timeout OSINT, el plazo, la memoria, los procesos a la
-vez, la espera de turno, las peticiones en espera, **Exigir aislamiento** y **Servidor de fork**
+puertos por escaneo, los streams de VLC, el timeout OSINT, el plazo, la memoria, los megapixeles
+por imagen, los procesos a la vez, la espera de turno, las peticiones en espera, **Exigir aislamiento** y **Servidor de fork**
 del sandbox (desactivar este ultimo para el servidor sin cortar los analisis en curso) y
 los limites de peticiones por IP (general, OSINT y pesadas). Desactivar **Exigir aislamiento**
 pide confirmacion: es lo unico de la pantalla que baja la seguridad. Lo elegido se guarda en
 `data/ajustes/limites.json` y gana a `config.ini`; solo se guardan los valores que difieren de
 `config.ini`, y **Restablecer** borra el archivo y vuelve a los de `config.ini`. Los puertos
 por escaneo se aplican al pulsar Actualizar herramientas (Sistema) o al reiniciar.
+
+La subida maxima admite hasta 1 TB (1048576 MB), tanto la global como la de cada cuenta.
+
+**El administrador (`root`) no tiene cuotas** mientras su sesion este iniciada: ni tamano de
+subida, ni caracteres por campo, ni megapixeles, ni peticiones por minuto en las herramientas, ni
+memoria o plazo en el analisis de archivos (un analisis olvidado se corta a las 24 horas). Si
+conserva el aislamiento del sandbox, los procesos a la vez y los topes propios de cada herramienta
+(puertos por escaneo, plazo de Analizar Macros y del Probador de regex, etc.). La contrasena por
+HTTP Basic no quita los limites: hace falta la sesion.
+
+Cuando una herramienta falla, el administrador ve en el error un acceso directo a este panel.
+
+#### Archivos de varios GB
+
+Los archivos se analizan en memoria y un analisis ocupa varias veces el tamano del archivo. En
+Docker el contenedor tiene 2 GB: para subir archivos grandes, aumenta `WEBTOOLS_MEM_LIMIT` en
+`.env` (por ejemplo `WEBTOOLS_MEM_LIMIT=16g`), sin pasar de la RAM libre del servidor, y ejecuta
+`./docker-up.sh`. Si la memoria se agota, el kernel mata el analisis y, en el peor caso, reinicia la
+web. Para las cuentas sube tambien **Memoria (MB)** en Ajustes > Limites.
 
 ### Cuentas de usuario
 
@@ -860,6 +879,7 @@ archivo elimina todas las cuentas y vuelve a abrir la web.
 | `[compartir] maxActivos` | Archivos compartidos por QR vigentes a la vez (50). Al llegar al tope, compartir otro responde 503 hasta que caduque alguno |
 | `[sandbox] plazoSegundos` | Segundos que puede tardar el analisis de un archivo antes de matar su proceso (60). Analizar Macros tiene su propio plazo de 30 s |
 | `[sandbox] memoriaMb` | Memoria maxima de ese proceso, solo en Linux (1536). |
+| `[sandbox] maxMegapixeles` | Megapixeles maximos de las imagenes que se analizan (100). Protege de imagenes de pocos KB que declaran un tamano enorme. Ocultar archivos en imagenes de mas de 40 megapixeles puede necesitar mas `memoriaMb` |
 | `[sandbox] exigirAislamiento` | Con `true` (por defecto), si el kernel no puede cortar la red y el disco a ese proceso, las herramientas de archivos responden 503 en vez de analizar sin proteccion; el motivo queda en el log. Hace falta Linux 5.13 o superior con Landlock, en x86_64 o aarch64 (lo cumplen Ubuntu 22.04 y 24.04 y Debian 12). Con `false` analizan con lo que haya disponible. Sin efecto en Windows |
 | `[sandbox] maxSimultaneos` | Procesos de analisis a la vez, contando Leer QR y el Probador de regex (3). Cada uno puede llegar a `memoriaMb`: el producto de ambos es la memoria que puede pedir el sandbox en el peor caso |
 | `[sandbox] esperaSegundos` | Segundos que una peticion espera a que quede un proceso libre antes de responder 503 (10). Se atienden por orden de llegada |
@@ -897,8 +917,8 @@ La app no corre como root: al arrancar, `docker-entrypoint.sh` toma el UID/GID d
 clon, le devuelve `data/` (versiones anteriores corrian como root y dejaron archivos suyos ahi)
 y lanza gunicorn con ese usuario. El codigo va montado en solo lectura y solo `data/` es
 escribible, asi que un fallo en una herramienta no puede modificar los scripts que el
-vigilante ejecuta en el host. Lleva ademas `no-new-privileges`, 2 GB de memoria como maximo y
-512 procesos.
+vigilante ejecuta en el host. Lleva ademas `no-new-privileges`, 2 GB de memoria como maximo
+(`WEBTOOLS_MEM_LIMIT` en `.env`) y 512 procesos.
 
 ### Gestion del servicio (instalacion con `install.sh`)
 

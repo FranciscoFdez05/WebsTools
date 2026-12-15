@@ -4,6 +4,28 @@ Todos los cambios reseñables de WebsTools. El formato sigue
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa
 [versionado semantico](https://semver.org/lang/es/).
 
+## [2.1.2] - 2026-12-15
+
+### Anadido
+
+- **Megapixeles por imagen** en Ajustes > Limites (`[sandbox] maxMegapixeles`, 100 por defecto).
+- `WEBTOOLS_MEM_LIMIT` en `.env`: memoria maxima del contenedor (2 GB por defecto).
+- Cuando una herramienta falla, el administrador ve un acceso directo a Ajustes > Limites.
+
+### Cambiado
+
+- **El administrador (`root`) no tiene cuotas** con la sesion iniciada: subida, caracteres,
+  megapixeles, peticiones por minuto en las herramientas, memoria y plazo del analisis.
+- La subida maxima, global y por cuenta, admite hasta 1 TB (antes 2 GB), y los caracteres por
+  campo, hasta 10.000 millones (antes 100).
+- El navegador espera mas cuanto mayor es el archivo, y Caddy ya no corta a los 5 minutos.
+- Los menus desplegables siguen el tema oscuro de la web.
+
+### Corregido
+
+- Las fotos de mas de 40 megapixeles, como las DNG de un iPhone, se rechazaban sin poder cambiarlo.
+- Los analisis de archivos de mas de 256 MB podian fallar aunque la subida se aceptase.
+
 ## [2.1.1] - 2026-12-15
 
 ### Anadido

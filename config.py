@@ -10,6 +10,8 @@ RUTA_CONFIG_INI = os.path.join(os.path.dirname(__file__), "config.ini")
 # no esta versionado y en Docker es el unico directorio en el que la app puede escribir
 RUTA_LIMITES_WEB = os.path.join(os.path.dirname(__file__), "data", "ajustes", "limites.json")
 BYTES_POR_MB = 1024 * 1024
+# 1 TB: el mayor limite de subida que se puede elegir en Ajustes, global o de una cuenta
+SUBIDA_MAXIMA_CONFIGURABLE_MB = 1024 * 1024
 
 
 def leerLimitesWeb(ruta: str = RUTA_LIMITES_WEB) -> dict[str, dict[str, str]]:
@@ -151,6 +153,8 @@ class Config:
     # ocultar un archivo en una imagen de 40 Mpx (el tope) reserva casi 1 GB, y el limite cuenta
     # ademas las bibliotecas cargadas
     sandboxMemoriaMb = _leerInt("sandbox", "memoriaMb", 1536, 256)
+    # una imagen de pocos KB puede declarar miles de millones de pixeles y agotar la memoria
+    maxMegapixeles = _leerInt("sandbox", "maxMegapixeles", 100, 1)
     # True: si el kernel no puede cortar la red y el disco al proceso, no se analiza nada
     sandboxExigirAislamiento = _leerBool("sandbox", "exigirAislamiento", True)
     # cada proceso puede llegar a memoriaMb: sin tope, los hilos de gunicorn a la vez podrian

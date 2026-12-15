@@ -29,6 +29,7 @@ from PIL import Image
 import registro_procesos
 from categories.archivos import sandbox
 from config import Config
+from limites_peticion import maxPixelesImagen
 
 from .proxy_ip_fijada import ProxyIpFijada
 
@@ -416,7 +417,7 @@ def leerQr(imagenBytes):
     """
     if not imagenBytes:
         raise ValueError("El archivo esta vacio")
-    return sandbox.ejecutar("leerQr", imagenBytes)
+    return sandbox.ejecutar("leerQr", imagenBytes, maxPixelesImagen())
 
 
 PALABRAS_LOREM_IPSUM = (

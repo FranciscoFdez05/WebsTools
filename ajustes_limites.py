@@ -20,7 +20,7 @@ from pathlib import Path
 
 from limits import parse_many
 
-from config import BYTES_POR_MB, RUTA_CONFIG_INI, RUTA_LIMITES_WEB, Config
+from config import BYTES_POR_MB, RUTA_CONFIG_INI, RUTA_LIMITES_WEB, SUBIDA_MAXIMA_CONFIGURABLE_MB, Config
 
 log = logging.getLogger(__name__)
 
@@ -83,11 +83,11 @@ LIMITES: tuple[Limite, ...] = (
         # el archivo se lee entero en memoria y se pasa al proceso aislado: por encima de la
         # mitad de su memoria el analisis puede fallar aunque la subida se acepte
         "Tamano maximo de cada peticion. Conviene que no pase de la mitad de la memoria del sandbox.",
-        256, minimo=1, maximo=2048,
+        256, minimo=1, maximo=SUBIDA_MAXIMA_CONFIGURABLE_MB,
     ),
     Limite(
         "limites", "maxCaracteresCampo", "maxCaracteresCampo", GRUPO_ENTRADAS, "Caracteres por campo",
-        "Maximo de caracteres de cada campo de texto.", 1_000_000, minimo=1, maximo=100_000_000,
+        "Maximo de caracteres de cada campo de texto.", 1_000_000, minimo=1, maximo=10_000_000_000,
     ),
     Limite(
         "limites", "maxPuertos", "maxPuertos", GRUPO_HERRAMIENTAS, "Puertos por escaneo",
@@ -111,6 +111,11 @@ LIMITES: tuple[Limite, ...] = (
         "sandbox", "memoriaMb", "sandboxMemoriaMb", GRUPO_SANDBOX, "Memoria (MB)",
         "Memoria maxima del proceso de analisis (solo Linux). Con menos de 1536 pueden fallar "
         "las imagenes cercanas a 40 megapixeles.", 1536, minimo=256, maximo=65536,
+    ),
+    Limite(
+        "sandbox", "maxMegapixeles", "maxMegapixeles", GRUPO_SANDBOX, "Megapixeles por imagen",
+        "Las imagenes mas grandes se rechazan. Si lo subes, sube tambien la memoria.",
+        100, minimo=1, maximo=10_000,
     ),
     Limite(
         "sandbox", "maxSimultaneos", "sandboxMaxSimultaneos", GRUPO_SANDBOX, "Procesos a la vez",

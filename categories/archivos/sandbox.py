@@ -33,6 +33,7 @@ from typing import IO, Any
 
 from werkzeug.exceptions import ServiceUnavailable
 
+import limites_peticion
 import registro_procesos
 from config import Config
 
@@ -203,10 +204,12 @@ def _leerFinal(fichero: IO[bytes], maximoBytes: int) -> str:
     return fichero.read(maximoBytes).decode("utf-8", errors="replace").strip()
 
 
-def _leerRespuesta(fichero: IO[bytes]) -> bytes:
+def _leerRespuesta(fichero: IO[bytes], bytesPeticion: int) -> bytes:
+    # eliminar o editar metadatos devuelve el archivo entero: el tope crece con lo subido
+    maximoBytes = max(MAX_BYTES_FICHERO, 2 * bytesPeticion)
     fichero.seek(0)
-    contenido = fichero.read(MAX_BYTES_FICHERO + 1)
-    if len(contenido) > MAX_BYTES_FICHERO:
+    contenido = fichero.read(maximoBytes + 1)
+    if len(contenido) > maximoBytes:
         raise ValueError("Respuesta demasiado grande")
     return contenido
 
@@ -249,9 +252,10 @@ def estadoPanel() -> dict[str, Any]:
 
 
 def _memoriaPara(nombreHerramienta: str) -> int:
-    """Memoria maxima del proceso: la de config.ini, o menos si la herramienta tiene su tope."""
+    """Memoria maxima del proceso: la de quien hace la peticion, o menos si la herramienta tiene su tope."""
+    memoriaMb = limites_peticion.memoriaSandboxMb()
     topeHerramienta = HERRAMIENTAS[nombreHerramienta].memoriaMaxMb
-    return Config.sandboxMemoriaMb if topeHerramienta is None else min(Config.sandboxMemoriaMb, topeHerramienta)
+    return memoriaMb if topeHerramienta is None else min(memoriaMb, topeHerramienta)
 
 
 def _lanzar(nombreHerramienta: str, peticion: bytes, plazoSegundos: int) -> tuple[bytes, int, str]:
@@ -294,7 +298,7 @@ def _lanzarConFork(nombreHerramienta: str, peticion: bytes, plazoSegundos: int) 
         codigoSalida = _servidorFork.ejecutar(
             orden, peticion, salida, diagnostico, plazoSegundos, avisarHijo=_apuntarHijo(_procesoActual.get()),
         )
-        return _leerRespuesta(salida), codigoSalida, _leerFinal(diagnostico, MAX_BYTES_DIAGNOSTICO)
+        return _leerRespuesta(salida, len(peticion)), codigoSalida, _leerFinal(diagnostico, MAX_BYTES_DIAGNOSTICO)
 
 
 def _apuntarHijo(entrada: registro_procesos.ProcesoEnCurso | None) -> Callable[[int | None], None] | None:
@@ -347,7 +351,7 @@ def _lanzarProceso(nombreHerramienta: str, peticion: bytes, plazoSegundos: int) 
             input=peticion, stdout=salida, stderr=diagnostico, check=False, timeout=plazoSegundos,
             cwd=directorioTemporal, env=_entornoMinimo(directorioTemporal), **opcionesGrupo,
         )
-        return _leerRespuesta(salida), proceso.returncode, _leerFinal(diagnostico, MAX_BYTES_DIAGNOSTICO)
+        return _leerRespuesta(salida, len(peticion)), proceso.returncode, _leerFinal(diagnostico, MAX_BYTES_DIAGNOSTICO)
 
 
 def solicitar(nombreHerramienta: str, *argumentos: Any, plazoSegundos: int) -> Any:
@@ -377,7 +381,8 @@ def solicitar(nombreHerramienta: str, *argumentos: Any, plazoSegundos: int) -> A
     ):
         marca = _procesoActual.set(entrada)
         try:
-            respuesta, codigoSalida, diagnostico = _lanzar(nombreHerramienta, codificarMensaje(argumentos), plazoSegundos)
+            peticion = codificarMensaje(argumentos, maxPixeles=limites_peticion.maxPixelesImagen())
+            respuesta, codigoSalida, diagnostico = _lanzar(nombreHerramienta, peticion, plazoSegundos)
         finally:
             _procesoActual.reset(marca)
     try:
@@ -422,7 +427,7 @@ def ejecutar(nombreHerramienta: str, *argumentos: Any) -> Any:
         >>> ejecutar("generarHashes", b"hola")["md5"]
         '4d186321c1a7f0f354b297e8914ab240'
     """
-    plazoSegundos = Config.sandboxPlazoSegundos
+    plazoSegundos = limites_peticion.plazoSandboxSegundos()
     try:
         return solicitar(nombreHerramienta, *argumentos, plazoSegundos=plazoSegundos)
     except subprocess.TimeoutExpired:
