@@ -17,21 +17,6 @@
     <a class="enlaceVolver" href="{{ url_for(categoriaSlug.replace('-', '_') ~ '.index') }}">&larr; Volver a {{ nombreCategoria(categoriaSlug) }}</a>
 </header>
 
-{% if tool.detalle or tool.casosUso %}
-<details class="infoHerramienta">
-    <summary>Como funciona y cuando usarla</summary>
-    <div class="cuerpoInfoHerramienta">
-        {% if tool.detalle %}<p>{{ tool.detalle }}</p>{% endif %}
-        {% if tool.casosUso %}
-        <p class="tituloCasosUso">Casos de uso</p>
-        <ul>
-            {% for caso in tool.casosUso %}<li>{{ caso }}</li>{% endfor %}
-        </ul>
-        {% endif %}
-    </div>
-</details>
-{% endif %}
-
 {# lo lee recientes.js para anotar la visita en el navegador; el servidor no guarda nada #}
 <div id="datosHerramienta" hidden
      data-nombre="{{ tool.nombre }}"
@@ -203,6 +188,18 @@
         </table>
         <p class="notaTabla">Pulsa una fila para ver el detalle de esa peticion.</p>
     </div>
+</section>
+{% endif %}
+
+{# debajo del formulario y de los paneles propios: siempre a la vista sin alejar el formulario #}
+{% set seccionDocumentacion = documentacionHerramienta(categoriaSlug, toolSlug) %}
+{% if seccionDocumentacion %}
+<section class="documentacionHerramienta" id="documentacion" aria-labelledby="tituloDocumentacion">
+    <header class="cabeceraDocumentacion">
+        <h2 id="tituloDocumentacion">Documentacion</h2>
+        <a href="{{ url_for('paginaDocumentacion') }}#{{ seccionDocumentacion.ancla }}">Ver la documentacion completa &rarr;</a>
+    </header>
+    {{ seccionDocumentacion.html | safe }}
 </section>
 {% endif %}
 {% endblock %}

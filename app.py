@@ -29,6 +29,7 @@ from catalogo import (
     recargarHerramientas,
 )
 from config import BYTES_POR_MB, Config, claveEsInsegura
+from documentacion import SeccionHerramienta, documentacion
 from entrada import EntradaInvalida
 from limites_peticion import sinLimites
 from version import VERSION
@@ -224,6 +225,11 @@ def _urlIconoHerramienta(categoriaSlug: str, toolSlug: str) -> str:
     if not os.path.isfile(os.path.join(app.static_folder, nombreArchivo)):
         nombreArchivo = f"{CARPETA_ICONOS_HERRAMIENTA}/_defecto.svg"
     return _urlEstatico(nombreArchivo)
+
+
+def _documentacionHerramienta(categoriaSlug: str, toolSlug: str) -> SeccionHerramienta | None:
+    """Seccion de docs/DOCUMENTACION.md de una herramienta, para su pagina; None si no tiene."""
+    return documentacion.herramienta(categoriaSlug, toolSlug, _urlEstatico)
 
 
 def _nombreDeHost(cabeceraHost: str) -> str:
@@ -533,6 +539,7 @@ def createApp():
     app.config["SEND_FILE_MAX_AGE_DEFAULT"] = SEGUNDOS_CACHE_ESTATICOS
     app.jinja_env.globals["urlEstatico"] = _urlEstatico
     app.jinja_env.globals["urlIconoHerramienta"] = _urlIconoHerramienta
+    app.jinja_env.globals["documentacionHerramienta"] = _documentacionHerramienta
     # cabeceras X-RateLimit-* y Retry-After en las respuestas de las herramientas
     app.config["RATELIMIT_HEADERS_ENABLED"] = True
     # la cookie de Ajustes: dura dias y se renueva con cada visita. Lax para que un enlace
@@ -773,6 +780,10 @@ def createApp():
         categorias = [categoria for categoria in CATEGORIAS if categoria["blueprint"] in app.blueprints]
         herramientas = [herramienta for herramienta in obtenerHerramientas() if herramienta["blueprint"] in app.blueprints]
         return render_template("index.html", categorias=categorias, herramientas=herramientas)
+
+    @app.route("/documentacion")
+    def paginaDocumentacion():
+        return render_template("documentacion.html", categorias=documentacion.categorias(_urlEstatico))
 
     @app.route("/ajustes")
     def ajustes():

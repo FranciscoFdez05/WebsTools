@@ -3,7 +3,7 @@
 ---
 
 [![CI](https://github.com/FranciscoFdez05/WebsTools/actions/workflows/ci.yml/badge.svg)](https://github.com/FranciscoFdez05/WebsTools/actions/workflows/ci.yml)
-[![versión](https://img.shields.io/badge/versi%C3%B3n-2.1.2-blue)](https://github.com/FranciscoFdez05/WebsTools/releases)
+[![versión](https://img.shields.io/badge/versi%C3%B3n-2.2.0-blue)](https://github.com/FranciscoFdez05/WebsTools/releases)
 [![python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue)](https://www.python.org/)
 [![licencia](https://img.shields.io/badge/licencia-MIT-green)](LICENSE)
 
@@ -13,7 +13,7 @@ interfaz. Se despliega con un unico comando en un servidor de la red local —co
 servicio de systemd en Ubuntu Server— y queda accesible desde el navegador de cualquier
 dispositivo de la LAN, sin instalar nada en los clientes.
 
-[Novedades de cada version →](CHANGELOG.md)
+[Novedades de cada version →](CHANGELOG.md) · [Documentacion de las herramientas →](docs/DOCUMENTACION.md)
 
 ![Menu principal de WebsTools](img/mainMenu.png)
 
@@ -1014,8 +1014,15 @@ Las contribuciones son bienvenidas. Para proponer un cambio:
 
    Mientras no se genere, la herramienta usa `static/img/herramientas/_defecto.svg`, y el test
    `tests/test_iconos_herramientas.py` falla para avisar de que el archivo no esta al dia.
-4. Acompana el cambio con tests en [tests/](tests/) y comprueba que `pytest` pasa en verde.
-5. Abre un Pull Request explicando que aporta el cambio.
+4. Documenta la herramienta en [docs/DOCUMENTACION.md](docs/DOCUMENTACION.md), dentro de su
+   categoria y en la misma posicion que ocupa en `TOOLS`: copia el apartado de otra, cambia el
+   ancla a `<categoria>-<herramienta>` y guarda la captura en
+   `static/img/documentacion/<categoria>/<herramienta>.webp`. La app lee ese archivo para la
+   pagina **Documentacion** y para el apartado de cada herramienta, y
+   `tests/test_documentacion.py` falla si falta alguno. Que en la captura no salgan tu IP
+   publica ni datos de tu red.
+5. Acompana el cambio con tests en [tests/](tests/) y comprueba que `pytest` pasa en verde.
+6. Abre un Pull Request explicando que aporta el cambio.
 
 Si encuentras un fallo o se te ocurre una herramienta util, abre un issue.
 

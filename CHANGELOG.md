@@ -4,6 +4,26 @@ Todos los cambios reseñables de WebsTools. El formato sigue
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa
 [versionado semantico](https://semver.org/lang/es/).
 
+## [2.2.0] - 2026-12-22
+
+Documentacion de las 123 herramientas, con capturas y casos de uso.
+
+**Al actualizar desde la 2.1.2:** no hay dependencias nuevas. Usa la actualizacion completa, o
+reinicia la app si traes los cambios con "Traer cambios ahora": hasta entonces algunas paginas
+pueden dar error.
+
+### Anadido
+
+- **Documentacion completa** en el boton **Documentacion** del pie de pagina: que hace cada
+  herramienta, que datos pide, un ejemplo con su captura, casos de uso y avisos. Va agrupada por
+  categorias y en el mismo orden que la web.
+- La misma guia se puede leer en GitHub: `docs/DOCUMENTACION.md`.
+
+### Cambiado
+
+- Cada herramienta muestra su documentacion debajo del formulario, siempre a la vista, en lugar
+  del desplegable "Como funciona y cuando usarla".
+
 ## [2.1.2] - 2026-12-15
 
 ### Anadido

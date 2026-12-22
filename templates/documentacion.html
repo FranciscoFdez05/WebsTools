@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}Documentacion - WebTools{% endblock %}
+
+{% block content %}
+<a class="enlaceVolver" href="{{ url_for('index') }}">&larr; Volver</a>
+
+<div class="cabeceraIndice">
+    <h1>Documentacion</h1>
+</div>
+
+{% if categorias %}
+<div class="paginaDocumentacion">
+    {# las categorias son <details>: con mas de cien herramientas, el indice entero no cabe a la vista #}
+    <nav class="indiceDocumentacion" aria-label="Indice de la documentacion">
+        {% for categoria in categorias %}
+        <details{% if loop.first %} open{% endif %}>
+            <summary>{{ categoria.titulo }} <span>{{ categoria.herramientas | length }}</span></summary>
+            <ul>
+                {% for herramienta in categoria.herramientas %}
+                <li><a href="#{{ herramienta.ancla }}">{{ herramienta.titulo }}</a></li>
+                {% endfor %}
+            </ul>
+        </details>
+        {% endfor %}
+    </nav>
+
+    {# el HTML lo genera documentacion.py, que escapa todo el texto del .md #}
+    <div class="cuerpoDocumentacion">
+        {% for categoria in categorias %}
+        <section aria-labelledby="{{ categoria.ancla }}">
+            <h2 id="{{ categoria.ancla }}">{{ categoria.titulo }}</h2>
+            {{ categoria.html | safe }}
+            {% for herramienta in categoria.herramientas %}
+            <article class="documentacionHerramienta" aria-labelledby="{{ herramienta.ancla }}">
+                <header class="cabeceraDocumentacion">
+                    <h3 id="{{ herramienta.ancla }}">{{ herramienta.titulo }}</h3>
+                    <a href="/{{ categoria.ancla }}/{{ herramienta.ancla[categoria.ancla | length + 1:] }}">Abrir herramienta &rarr;</a>
+                </header>
+                {{ herramienta.html | safe }}
+            </article>
+            {% endfor %}
+        </section>
+        {% endfor %}
+    </div>
+</div>
+{% else %}
+<p class="mensajeVacio">La documentacion no esta disponible en este servidor.</p>
+{% endif %}
+{% endblock %}

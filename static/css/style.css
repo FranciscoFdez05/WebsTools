@@ -1192,8 +1192,7 @@ body.paginaAjustes .contenido {
     max-width: 60ch;
 }
 
-.cabeceraHerramienta,
-.infoHerramienta {
+.cabeceraHerramienta {
     display: block;
     width: 100%;
     margin-inline: auto;
@@ -1249,47 +1248,180 @@ body.paginaHerramienta .cabeceraHerramienta {
     }
 }
 
-.infoHerramienta {
-    margin-bottom: 0.5rem;
-    background-color: var(--bg-vidrio);
-    border: 1px solid var(--borde-vidrio);
+/* --- documentacion: seccion de cada herramienta y pagina completa ----------- */
+
+.documentacionHerramienta {
+    margin-top: 1.25rem;
+    padding: 1.1rem 1.4rem 1.3rem;
+    background-color: var(--bg-card);
+    border: 1px solid var(--border);
     border-radius: var(--radio);
-    box-shadow: var(--brillo-vidrio);
+    font-size: 0.92rem;
+    line-height: 1.55;
 }
 
-.infoHerramienta summary {
-    padding: 0.6rem 1rem;
-    font-size: 0.88rem;
-    font-weight: 600;
-    color: var(--text-muted);
-    cursor: pointer;
-    user-select: none;
-    transition: color var(--transicion);
+.cabeceraDocumentacion {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.3rem 1rem;
+    margin-bottom: 0.6rem;
 }
 
-.infoHerramienta summary:hover,
-.infoHerramienta[open] summary {
-    color: var(--text);
-}
-
-.cuerpoInfoHerramienta {
-    padding: 0 1rem 0.9rem;
-    font-size: 0.9rem;
-    color: var(--text-muted);
-    max-width: 90ch;
-}
-
-.cuerpoInfoHerramienta p {
-    margin: 0 0 0.6rem;
-}
-
-.cuerpoInfoHerramienta ul {
+.cabeceraDocumentacion h2,
+.cabeceraDocumentacion h3 {
     margin: 0;
+    font-size: 1.15rem;
+}
+
+.documentacionHerramienta h4 {
+    margin: 1.2rem 0 0.4rem;
+    font-size: 0.95rem;
+}
+
+.documentacionHerramienta p,
+.documentacionHerramienta ul {
+    max-width: 90ch;
+    margin: 0 0 0.6rem;
+    color: var(--text-muted);
+}
+
+.documentacionHerramienta ul {
     padding-left: 1.2rem;
 }
 
-.cuerpoInfoHerramienta li + li {
-    margin-top: 0.25rem;
+.documentacionHerramienta a {
+    color: var(--accent);
+}
+
+.documentacionHerramienta code {
+    padding: 0.05rem 0.3rem;
+    border-radius: 4px;
+    background-color: var(--bg-input);
+    overflow-wrap: anywhere;
+}
+
+.documentacionHerramienta .notaDocumentacion {
+    margin-top: 1rem;
+    padding: 0.6rem 0.9rem;
+    border-left: 3px solid var(--accent);
+    background-color: var(--accent-soft);
+    color: var(--text);
+}
+
+.tablaDocumentacion {
+    overflow-x: auto;
+}
+
+.tablaDocumentacion table {
+    border-collapse: collapse;
+}
+
+.tablaDocumentacion th,
+.tablaDocumentacion td {
+    padding: 0.4rem 0.9rem 0.4rem 0;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
+}
+
+.tablaDocumentacion td {
+    color: var(--text-muted);
+}
+
+.capturaDocumentacion {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+}
+
+.capturaDocumentacion img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+.paginaDocumentacion {
+    display: grid;
+    grid-template-columns: 17rem minmax(0, 1fr);
+    align-items: start;
+    gap: 1.5rem;
+    margin-top: 1rem;
+}
+
+/* bajo la cabecera y sobre el pie, que tambien se quedan fijos */
+.indiceDocumentacion {
+    position: sticky;
+    top: 5.5rem;
+    max-height: calc(100vh - 10.5rem);
+    overflow-y: auto;
+    padding: 0.6rem 0.9rem;
+    background-color: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radio);
+    font-size: 0.88rem;
+}
+
+.indiceDocumentacion summary {
+    padding: 0.4rem 0;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.indiceDocumentacion summary span {
+    font-weight: 400;
+    color: var(--text-muted);
+}
+
+.indiceDocumentacion ul {
+    margin: 0 0 0.5rem;
+    padding-left: 1rem;
+    list-style: none;
+}
+
+.indiceDocumentacion li a {
+    display: block;
+    padding: 0.2rem 0;
+    color: var(--text-muted);
+    text-decoration: none;
+}
+
+.indiceDocumentacion li a:hover {
+    color: var(--accent);
+}
+
+/* la cabecera fija taparia el titulo al llegar desde el indice */
+.cuerpoDocumentacion h2,
+.cuerpoDocumentacion h3 {
+    scroll-margin-top: 6rem;
+}
+
+.cuerpoDocumentacion section:first-child h2 {
+    margin-top: 0;
+}
+
+.cuerpoDocumentacion section + section {
+    margin-top: 2.5rem;
+}
+
+@media (max-width: 900px) {
+    .paginaDocumentacion {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .indiceDocumentacion {
+        position: static;
+        max-height: 50vh;
+    }
+
+    /* en estrecho la cabecera ocupa varias filas */
+    .cuerpoDocumentacion h2,
+    .cuerpoDocumentacion h3 {
+        scroll-margin-top: 11rem;
+    }
 }
 
 .contadorCampo {
@@ -2817,6 +2949,23 @@ body.paginaAcceso .contenido {
 
 .pie a:hover {
     color: var(--accent);
+}
+
+.pie .enlaceDocumentacion {
+    justify-self: end;
+    padding: 0.25rem 0.7rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+.pie .enlaceDocumentacion:hover {
+    border-color: var(--border-hover);
+}
+
+@media (max-width: 520px) {
+    .pie .enlaceDocumentacion {
+        justify-self: center;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {
