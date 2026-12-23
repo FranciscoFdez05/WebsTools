@@ -56,7 +56,7 @@ MAX_CARACTERES_NOVEDAD = 6000
 
 _PATRON_VERSION = re.compile(r'^VERSION\s*=\s*"(\d+\.\d+\.\d+)"', re.M)
 _PATRON_ETIQUETA = re.compile(r"^v?(\d+\.\d+\.\d+)$")
-_PATRON_SECCION = re.compile(r"^## \[(\d+\.\d+\.\d+)\][ \t]*(?:[-–—][ \t]*(\S+))?[ \t]*$", re.M)
+_PATRON_SECCION = re.compile(r"^## \[v?(\d+\.\d+\.\d+)\][ \t]*(?:[-–—][ \t]*(\S+))?[ \t]*$", re.M)
 _PATRON_REPOSITORIO = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
 _PATRON_RAMA = re.compile(r"^[A-Za-z0-9._/-]+$")
 

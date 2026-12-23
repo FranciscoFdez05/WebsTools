@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# Genera webstools-docker-<version>.tar.gz, el adjunto de la release con el que se instala
+# Genera webstools-docker-v<version>.tar.gz, el adjunto de la release con el que se instala
 # WebsTools sin clonar el repositorio (ver despliegue/webstools.sh). Lo lanza GitHub Actions.
 #
 # Uso: sh tools/empaquetar_release.sh [carpeta_de_salida]
@@ -20,5 +20,5 @@ cp tools/actualizador/*.sh "$kit/tools/actualizador/"
 echo "$VERSION" > "$kit/VERSION"
 chmod 755 "$kit/webstools.sh" "$kit"/tools/actualizador/*.sh
 
-tar -czf - -C "$temporal" webstools > "$SALIDA/webstools-docker-$VERSION.tar.gz"
-echo "$SALIDA/webstools-docker-$VERSION.tar.gz"
+tar -czf - -C "$temporal" webstools > "$SALIDA/webstools-docker-v$VERSION.tar.gz"
+echo "$SALIDA/webstools-docker-v$VERSION.tar.gz"

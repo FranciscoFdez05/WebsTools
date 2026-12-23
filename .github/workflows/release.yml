@@ -1,6 +1,6 @@
-# Publica una version al subir su etiqueta (git push origin v2.3.0): repite la CI entera y, solo
-# si pasa, sube la imagen a ghcr.io y crea la release con las notas del CHANGELOG. La release es
-# lo ultimo porque es lo que miran los servidores para avisar de una version nueva.
+# Publica una version al subir su etiqueta (git push origin v2.5.0): repite la CI entera y, solo
+# si pasa, sube la imagen a ghcr.io (amd64 y arm64) y deja la release en borrador con las notas del
+# CHANGELOG. Los servidores no avisan de la version nueva hasta que se publica a mano el borrador.
 name: Release
 
 on:
@@ -32,12 +32,30 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           echo "VERSION=$version" >> "$GITHUB_ENV"
-          awk -v cabecera="## [$version]" '/^## \[/{dentro = index($0, cabecera) == 1; next} dentro' CHANGELOG.md > notas.md
+          awk -v cabecera="## [v$version]" '/^## \[/{dentro = index($0, cabecera) == 1; next} dentro' CHANGELOG.md > notas.md
           if ! grep -q '[^[:space:]]' notas.md; then
-            echo "::error::El CHANGELOG no tiene la seccion [$version]"
+            echo "::error::El CHANGELOG no tiene la seccion [v$version]"
             exit 1
           fi
           sh tools/empaquetar_release.sh dist
+          (cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
+
+      # lo publicado no se sustituye: una version mala se corrige con otra nueva
+      - name: Comprobar que la version no esta ya publicada
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [ "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>/dev/null)" = false ]; then
+            echo "::error::$GITHUB_REF_NAME ya esta publicada; publica una version nueva"
+            exit 1
+          fi
+
+      # emula arm64 para poder construir las dos arquitecturas en el mismo equipo
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@v3
 
       - name: Subir la imagen
         env:
@@ -47,37 +65,39 @@ jobs:
           # el final de la salida va en el aviso de error, que se ve sin abrir el registro
           log="$RUNNER_TEMP/imagen.log"
           trap 'echo "::error::$(tail -n 8 "$log" | tr "\r\n" "  ")"' ERR
-          subir() {
-            for intento in 1 2 3; do
-              if docker push "$1" 2>&1 | tee "$log"; then return 0; fi
-              echo "Fallo al subir $1 (intento $intento de 3)"
-              sleep 15
-            done
-            return 1
-          }
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin 2>&1 | tee "$log"
+          fuente="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
           # la etiqueta source enlaza el paquete con el repositorio
-          docker build \
-            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-            --label "org.opencontainers.image.version=$VERSION" \
-            --label "org.opencontainers.image.licenses=MIT" \
-            -t "$IMAGEN:$VERSION" -t "$IMAGEN:latest" . 2>&1 | tee "$log"
-          subir "$IMAGEN:$VERSION"
-          subir "$IMAGEN:latest"
+          construir() {
+            docker buildx build --platform linux/amd64,linux/arm64 --provenance=false \
+              --label "org.opencontainers.image.source=$fuente" \
+              --label "org.opencontainers.image.version=v$VERSION" \
+              --label "org.opencontainers.image.licenses=MIT" \
+              --annotation "index:org.opencontainers.image.source=$fuente" \
+              --annotation "index:org.opencontainers.image.version=v$VERSION" \
+              -t "$IMAGEN:v$VERSION" -t "$IMAGEN:latest" "$@" . 2>&1 | tee "$log"
+          }
+          construir
+          # lo ya construido sale de la cache: cada intento solo repite la subida
+          for intento in 1 2 3; do
+            if construir --push; then exit 0; fi
+            echo "Fallo al subir la imagen (intento $intento de 3)"
+            sleep 15
+          done
+          echo "::error::$(tail -n 8 "$log" | tr "\r\n" "  ")"
+          exit 1
 
-      - name: Crear la release
+      - name: Crear el borrador de la release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          export GH_REPO="$GITHUB_REPOSITORY"
-          paquete="dist/webstools-docker-$VERSION.tar.gz"
-          # creada antes desde la web de GitHub (como pre-release, para que los servidores no la
-          # vean todavia): se completa y se marca como la ultima
+          titulo="WebsTools $GITHUB_REF_NAME"
+          # el borrador puede existir de un intento anterior o creado desde la web
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "$paquete" --clobber
-            gh release edit "$GITHUB_REF_NAME" --title "WebsTools $VERSION" --notes-file notas.md \
-              --draft=false --prerelease=false --latest
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+            gh release edit "$GITHUB_REF_NAME" --draft --title "$titulo" --notes-file notas.md
           else
-            gh release create "$GITHUB_REF_NAME" --verify-tag --latest \
-              --title "WebsTools $VERSION" --notes-file notas.md "$paquete"
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+              --title "$titulo" --notes-file notas.md dist/*
           fi

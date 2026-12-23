@@ -29,7 +29,7 @@ esac
 CURL_SIMULADO = """#!/bin/sh
 case "$*" in
     *releases/latest*) printf '%s' "https://github.com/x/y/releases/tag/v$ULTIMA" ;;
-    *webstools-docker-*) cp "$KIT_NUEVO" "$3" ;;
+    */webstools-docker-"$PAQUETE".tar.gz) cp "$KIT_NUEVO" "$3" ;;
 esac
 """
 
@@ -46,7 +46,7 @@ class Instalacion:
     def __init__(self, raiz: Path) -> None:
         self.raiz, self.carpeta, self.registro = raiz, raiz / "webstools", raiz / "registro.txt"
         subprocess.run(["sh", "tools/empaquetar_release.sh", raiz.as_posix()], cwd=RAIZ, check=True, capture_output=True)
-        with tarfile.open(raiz / f"webstools-docker-{VERSION}.tar.gz") as paquete:
+        with tarfile.open(raiz / f"webstools-docker-v{VERSION}.tar.gz") as paquete:
             paquete.extractall(raiz, filter="data")
         nuevo = raiz / "nuevo" / "webstools"
         shutil.copytree(self.carpeta, nuevo)
@@ -62,7 +62,7 @@ class Instalacion:
         entorno = {
             **os.environ, "PATH": f"{self.raiz / 'bin'}{os.pathsep}{os.environ['PATH']}",
             "REGISTRO": self.registro.as_posix(), "KIT_NUEVO": (self.raiz / "nuevo.tar.gz").as_posix(),
-            "ULTIMA": NUEVA, **variables,
+            "ULTIMA": NUEVA, "PAQUETE": f"v{NUEVA}", **variables,
         }
         return subprocess.run(
             ["sh", "./webstools.sh", *argumentos], cwd=self.carpeta, env=entorno,
@@ -90,7 +90,7 @@ def test_primerArranque_creaElEnvYLaContrasena(instalacion: Instalacion) -> None
     assert "SECRET_KEY=clave-generada\n" in instalacion.leer(".env")
     assert "COMPOSE_FILE=docker-compose.yml:docker-compose.release.yml" in instalacion.leer(".env")
     assert "pw-generada" in resultado.stdout
-    assert instalacion.arranques == [VERSION]
+    assert instalacion.arranques == [f"v{VERSION}"]
 
 
 def test_segundoArranque_conservaElEnv(instalacion: Instalacion) -> None:
@@ -116,21 +116,28 @@ def test_actualizar_conservaLaConfiguracion(instalacion: Instalacion, argumentos
     assert instalacion.leer("VERSION").strip() == NUEVA
     assert instalacion.leer("Caddyfile") == "nuevo"
     assert instalacion.leer("config.ini") == "mio"
-    assert instalacion.arranques == [VERSION, NUEVA]
+    assert instalacion.arranques == [f"v{VERSION}", f"v{NUEVA}"]
     assert '"fase": "correcta"' in fase.read_text(encoding="utf-8")
+
+
+def test_actualizar_aUnaVersionAnteriorALa250_usaNombresSinV(instalacion: Instalacion) -> None:
+    resultado = instalacion.ejecutar("--actualizar", "v2.4.0", PAQUETE="2.4.0")
+
+    assert resultado.returncode == 0, resultado.stderr
+    assert " pull ghcr.io/franciscofdez05/webstools:2.4.0\n" in instalacion.registro.read_text(encoding="utf-8")
 
 
 def test_actualizar_siNoArrancaVuelveAtras(instalacion: Instalacion) -> None:
     instalacion.ejecutar()
     caddyfile = instalacion.leer("Caddyfile")
 
-    resultado = instalacion.ejecutar("--actualizar", ROTAS=NUEVA)
+    resultado = instalacion.ejecutar("--actualizar", ROTAS=f"v{NUEVA}")
 
     assert resultado.returncode == 1
     assert f"Se ha vuelto a la {VERSION}" in resultado.stdout
     assert instalacion.leer("VERSION").strip() == VERSION
     assert instalacion.leer("Caddyfile") == caddyfile
-    assert instalacion.arranques == [VERSION, NUEVA, VERSION]
+    assert instalacion.arranques == [f"v{VERSION}", f"v{NUEVA}", f"v{VERSION}"]
 
 
 def test_actualizar_siFallaLaDescargaNoTocaNada(instalacion: Instalacion) -> None:
@@ -141,7 +148,7 @@ def test_actualizar_siFallaLaDescargaNoTocaNada(instalacion: Instalacion) -> Non
     assert resultado.returncode == 1
     assert "No se ha cambiado nada" in resultado.stderr
     assert instalacion.leer("VERSION").strip() == VERSION
-    assert instalacion.arranques == [VERSION]
+    assert instalacion.arranques == [f"v{VERSION}"]
 
 
 @pytest.mark.parametrize("ultima, codigo", [(VERSION, 0), ("https://github.com/x/y/releases", 1), ("1.0;ls", 1)])

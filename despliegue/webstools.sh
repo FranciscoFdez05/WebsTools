@@ -3,7 +3,7 @@
 #
 # Uso: ./webstools.sh                        arranca (y aplica cambios de config.ini o .env)
 #      ./webstools.sh --actualizar           pasa a la ultima release
-#      ./webstools.sh --actualizar 2.3.0     pasa a esa version, tambien si es anterior
+#      ./webstools.sh --actualizar v2.5.0    pasa a esa version, tambien si es anterior
 #
 # La version instalada esta en el fichero VERSION. Si al actualizar la nueva no responde, se
 # vuelve sola a la anterior. config.ini, .env y data/ no se tocan nunca al actualizar.
@@ -31,12 +31,20 @@ fase() {
     return 0
 }
 
+# La imagen y el paquete llevan la "v" delante desde la 2.5.0; las anteriores se publicaron sin ella
+etiqueta() {
+    case "$1" in
+        2.[34].*) echo "$1" ;;
+        *) echo "v$1" ;;
+    esac
+}
+
 # Python de la propia imagen: el host no necesita tenerlo
 python_imagen() { docker run --rm --entrypoint python "$@"; }
 
 crear_env() {
     paso "Creando .env con una SECRET_KEY propia"
-    clave=$(python_imagen "$IMAGEN:$VERSION" -c 'import secrets; print(secrets.token_hex(32))') || return 1
+    clave=$(python_imagen "$IMAGEN:$ETIQUETA" -c 'import secrets; print(secrets.token_hex(32))') || return 1
     [ -n "$clave" ] || return 1
     (
         umask 077
@@ -49,20 +57,21 @@ crear_env() {
 
 arrancar() {
     VERSION=$(cat VERSION) || return 1
+    ETIQUETA=$(etiqueta "$VERSION")
     [ -f .env ] || crear_env || return 1
 
     # la contrasena se crea antes del primer arranque; despues manda la que se elija en la web
     if [ ! -e data ] && grep -q '^AJUSTES_PASSWORD=$' .env; then
-        password=$(python_imagen -u "$(id -u):$(id -g)" -v "$PWD:/w" "$IMAGEN:$VERSION" tools/password_ajustes.py /w) || return 1
+        password=$(python_imagen -u "$(id -u):$(id -g)" -v "$PWD:/w" "$IMAGEN:$ETIQUETA" tools/password_ajustes.py /w) || return 1
         [ -z "$password" ] || echo "Contrasena de Ajustes, guardada en .env (AJUSTES_PASSWORD): $password"
     fi
     mkdir -p data/tmp || return 1
 
-    puertos=$(python_imagen -v "$PWD:/w:ro" "$IMAGEN:$VERSION" tools/puertos.py /w) || return 1
+    puertos=$(python_imagen -v "$PWD:/w:ro" "$IMAGEN:$ETIQUETA" tools/puertos.py /w) || return 1
     PORT=${puertos% *}
     CADDY_HTTPS_PORT=${puertos#* }
     WEBTOOLS_LAN_IP=$(hostname -I 2>/dev/null | awk '{print $1}')
-    WEBSTOOLS_VERSION=$VERSION
+    WEBSTOOLS_VERSION=$ETIQUETA
     WEBTOOLS_UID=$(id -u)
     WEBTOOLS_GID=$(id -g)
     export PORT CADDY_HTTPS_PORT WEBTOOLS_LAN_IP WEBSTOOLS_VERSION WEBTOOLS_UID WEBTOOLS_GID
@@ -108,9 +117,9 @@ actualizar() {
     temporal=$(mktemp -d) || return 1
     trap 'rm -rf "$temporal"' EXIT
     # todo lo que puede fallar por la red va antes de tocar la instalacion
-    if ! curl -fsSL -o "$temporal/kit.tar.gz" "$REPOSITORIO/releases/download/v$nueva/webstools-docker-$nueva.tar.gz" \
+    if ! curl -fsSL -o "$temporal/kit.tar.gz" "$REPOSITORIO/releases/download/v$nueva/webstools-docker-$(etiqueta "$nueva").tar.gz" \
        || ! tar -xzf "$temporal/kit.tar.gz" -C "$temporal" \
-       || ! docker pull "$IMAGEN:$nueva"; then
+       || ! docker pull "$IMAGEN:$(etiqueta "$nueva")"; then
         error "No se pudo descargar la $nueva. No se ha cambiado nada."
         return 1
     fi

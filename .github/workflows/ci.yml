@@ -13,8 +13,8 @@ on:
 
 jobs:
   tests:
-    name: Tests en Python ${{ matrix.python }}
-    runs-on: ubuntu-latest
+    name: Tests en Python ${{ matrix.python }} (${{ matrix.equipo }})
+    runs-on: ${{ matrix.equipo }}
 
     strategy:
       # sin fail-fast: si una version falla, interesa saber si las otras tambien
@@ -22,6 +22,11 @@ jobs:
       matrix:
         # las que anuncia el README. 3.11 es ademas la de la imagen Docker
         python: ["3.11", "3.12", "3.13"]
+        equipo: [ubuntu-latest]
+        include:
+          # el aislamiento de los analizadores filtra llamadas al sistema distintas en ARM
+          - python: "3.11"
+            equipo: ubuntu-24.04-arm
 
     steps:
       - uses: actions/checkout@v4
@@ -48,8 +53,14 @@ jobs:
         run: pytest -q
 
   imagen:
-    name: Construir la imagen Docker
-    runs-on: ubuntu-latest
+    name: Construir la imagen Docker (${{ matrix.equipo }})
+    runs-on: ${{ matrix.equipo }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # las dos arquitecturas que publica release.yml, cada una en un equipo real
+        equipo: [ubuntu-latest, ubuntu-24.04-arm]
 
     steps:
       - uses: actions/checkout@v4
@@ -79,9 +90,9 @@ jobs:
       - name: Instalar desde el paquete de la release
         run: |
           version="$(sed -n 's/^VERSION = "\(.*\)"/\1/p' version.py)"
-          docker tag webstools:ci "ghcr.io/franciscofdez05/webstools:$version"
+          docker tag webstools:ci "ghcr.io/franciscofdez05/webstools:v$version"
           sh tools/empaquetar_release.sh "$RUNNER_TEMP"
-          cd "$RUNNER_TEMP" && tar -xzf "webstools-docker-$version.tar.gz" && cd webstools
+          cd "$RUNNER_TEMP" && tar -xzf "webstools-docker-v$version.tar.gz" && cd webstools
           ./webstools.sh || { docker compose logs; exit 1; }
           curl -fsS http://127.0.0.1:8580/healthz | grep -F "\"$version\""
           grep -Eq '^AJUSTES_PASSWORD=.+' .env
@@ -146,7 +157,7 @@ jobs:
       - name: Comprobar el badge de version del README
         run: |
           declarada="$(python -c 'import version; print(version.VERSION)')"
-          if ! grep -q "badge/versi%C3%B3n-$declarada-blue" README.md; then
-            echo "::error::El badge de version del README no dice $declarada. Actualizalo antes de publicar."
+          if ! grep -q "badge/versi%C3%B3n-v$declarada-blue" README.md; then
+            echo "::error::El badge de version del README no dice v$declarada. Actualizalo antes de publicar."
             exit 1
           fi

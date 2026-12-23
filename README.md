@@ -3,7 +3,7 @@
 ---
 
 [![CI](https://github.com/FranciscoFdez05/WebsTools/actions/workflows/ci.yml/badge.svg)](https://github.com/FranciscoFdez05/WebsTools/actions/workflows/ci.yml)
-[![versión](https://img.shields.io/badge/versi%C3%B3n-2.4.0-blue)](https://github.com/FranciscoFdez05/WebsTools/releases)
+[![versión](https://img.shields.io/badge/versi%C3%B3n-v2.5.0-blue)](https://github.com/FranciscoFdez05/WebsTools/releases)
 [![python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue)](https://www.python.org/)
 [![licencia](https://img.shields.io/badge/licencia-MIT-green)](LICENSE)
 
@@ -324,12 +324,12 @@ cd WebsTools
 #### Con la imagen ya construida, sin clonar el repositorio
 
 Cada [release](https://github.com/FranciscoFdez05/WebsTools/releases) publica la imagen con todo
-el codigo y sus dependencias dentro. Hace falta un servidor x86-64 (amd64) con Docker Compose
-2.24.4 o superior:
+el codigo y sus dependencias dentro. Funciona en servidores x86-64 (amd64) y ARM de
+64 bits (arm64, como una Raspberry Pi con sistema de 64 bits) con Docker Compose 2.24.4 o superior:
 
 ```bash
-curl -fsSLO https://github.com/FranciscoFdez05/WebsTools/releases/download/v2.4.0/webstools-docker-2.4.0.tar.gz
-tar -xzf webstools-docker-2.4.0.tar.gz
+curl -fsSLO https://github.com/FranciscoFdez05/WebsTools/releases/download/v2.5.0/webstools-docker-v2.5.0.tar.gz
+tar -xzf webstools-docker-v2.5.0.tar.gz
 cd webstools
 ./webstools.sh
 ```
@@ -340,11 +340,23 @@ o `.env`, vuelve a ejecutar `./webstools.sh`.
 
 ```bash
 ./webstools.sh --actualizar          # pasa a la ultima release
-./webstools.sh --actualizar 2.4.0    # pasa a una version concreta
+./webstools.sh --actualizar v2.5.0   # pasa a una version concreta
 ```
 
 Al actualizar no se tocan `config.ini`, `.env` ni `data/`, y si la version nueva no responde se
-vuelve sola a la anterior. Para actualizar tambien desde la web, instala el vigilante una vez:
+vuelve sola a la anterior.
+
+> ⚠️ Los paquetes 2.3.0 y 2.4.0 no encuentran las versiones nuevas con `--actualizar`, porque desde
+> la v2.5.0 los nombres llevan una `v`. Hay que pasar a mano una sola vez, desde la carpeta que
+> contiene `webstools/`. Conserva la configuracion y los datos:
+>
+> ```bash
+> curl -fsSLO https://github.com/FranciscoFdez05/WebsTools/releases/download/v2.5.0/webstools-docker-v2.5.0.tar.gz
+> tar -xzf webstools-docker-v2.5.0.tar.gz --exclude=webstools/config.ini
+> cd webstools && ./webstools.sh
+> ```
+
+Para actualizar tambien desde la web, instala el vigilante una vez:
 `sudo ./tools/actualizador/instalar-vigilante.sh`.
 
 ### Opcion B — Ubuntu Server sin Docker (servicio de systemd)
@@ -992,27 +1004,29 @@ Para publicar:
 1. Sube `VERSION` en [`version.py`](version.py).
 2. Actualiza el badge de version de la cabecera de este README y el numero de la descarga en la
    guia de instalacion.
-3. Anade la seccion `## [x.y.z] - fecha` al [CHANGELOG](CHANGELOG.md): sera el texto de la release
+3. Anade la seccion `## [vX.Y.Z] - fecha` al [CHANGELOG](CHANGELOG.md): sera el texto de la release
    y el "Que trae" de la ventana de actualizacion.
 4. Confirma los cambios, subelos y espera a que la CI de `main` pase.
 5. Sube la etiqueta con el **mismo numero** precedido de `v`:
 
    ```bash
-   git tag -a v2.4.0 -m "WebsTools 2.4.0"
-   git push origin v2.4.0
+   git tag -a v2.5.0 -m "WebsTools v2.5.0"
+   git push origin v2.5.0
    ```
 
-   O desde la web de GitHub: **Releases > Draft a new release**, etiqueta nueva `v2.4.0` sobre
-   `main`, marca **Set as a pre-release** y publica. El workflow la completa y le quita la marca.
+6. Cuando termine el workflow, abre el borrador en **Releases**, comprueba el texto y los archivos y
+   pulsa **Publish release** (o `gh release edit v2.5.0 --draft=false --latest`).
 
 No hay que adjuntar nada a mano. La etiqueta lanza
 [`release.yml`](.github/workflows/release.yml), que repite la CI, comprueba que la etiqueta,
-`version.py` y el badge coinciden y, si todo pasa, publica:
+`version.py` y el badge coinciden y, si todo pasa, sube la imagen y deja la release en
+borrador. Una version ya publicada no se sustituye: se corrige con otra nueva.
 
 | | |
 | --- | --- |
-| `ghcr.io/franciscofdez05/webstools:<version>` y `:latest` | La imagen con el codigo y las dependencias |
-| `webstools-docker-<version>.tar.gz` | El paquete para instalarla sin clonar |
+| `ghcr.io/franciscofdez05/webstools:v<version>` y `:latest` | La imagen para amd64 y arm64 |
+| `webstools-docker-v<version>.tar.gz` | El paquete para instalarla sin clonar |
+| `SHA256SUMS` | El hash del paquete |
 | Codigo fuente (zip y tar.gz) | Lo anade GitHub solo |
 
 > ⚠️ La primera vez, GitHub crea el paquete de la imagen como **privado** y nadie podria

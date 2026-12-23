@@ -16,7 +16,7 @@ CHANGELOG = """# Changelog
 
 - sin publicar
 
-## [99.1.0] - 2026-12-01
+## [v99.1.0] - 2026-12-01
 
 ### Anadido
 

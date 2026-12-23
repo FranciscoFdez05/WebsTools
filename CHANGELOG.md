@@ -4,6 +4,38 @@ Todos los cambios reseñables de WebsTools. El formato sigue
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa
 [versionado semantico](https://semver.org/lang/es/).
 
+## [v2.5.0] - 2026-12-23
+
+### Cambiado
+
+- La imagen y el paquete de instalación llevan ahora una «v» delante de la versión:
+  `ghcr.io/franciscofdez05/webstools:v2.5.0` y `webstools-docker-v2.5.0.tar.gz`. Antes eran `:2.4.0` y
+  `webstools-docker-2.4.0.tar.gz`.
+- **Si instalaste el paquete 2.3.0 o 2.4.0**, `./webstools.sh --actualizar` y el botón de la web no
+  encuentran esta versión y avisan de que no se ha cambiado nada. Pasa a la v2.5.0 a mano una sola
+  vez, desde la carpeta que contiene `webstools/`. La configuración y los datos se conservan:
+
+  ```bash
+  curl -fsSLO https://github.com/FranciscoFdez05/WebsTools/releases/download/v2.5.0/webstools-docker-v2.5.0.tar.gz
+  tar -xzf webstools-docker-v2.5.0.tar.gz --exclude=webstools/config.ini
+  cd webstools && ./webstools.sh
+  ```
+
+- Las instalaciones con el repositorio clonado se actualizan como siempre, con `./docker-update.sh` o
+  `./install.sh --actualizar`. No hay dependencias nuevas respecto a la 2.4.0.
+
+### Añadido
+
+- La imagen Docker funciona también en servidores ARM de 64 bits (`linux/arm64`), como una Raspberry Pi
+  con sistema de 64 bits. Antes solo se publicaba para `linux/amd64`. Docker elige sola la adecuada:
+
+  ```bash
+  docker pull ghcr.io/franciscofdez05/webstools:v2.5.0
+  ```
+
+- Cada release incluye `SHA256SUMS`, para comprobar con `sha256sum -c SHA256SUMS` que el paquete se ha
+  descargado bien.
+
 ## [2.4.0] - 2026-12-23
 
 Seis herramientas nuevas para analizar capturas, malware, vulnerabilidades, logs y configuraciones.
