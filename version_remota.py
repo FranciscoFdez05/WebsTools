@@ -1,13 +1,12 @@
-"""Version publicada de WebsTools en la rama de GitHub y novedades que trae.
+"""Version publicada de WebsTools en GitHub y novedades que trae.
 
-Antes se preguntaba por la "ultima release" (releases/latest), pero el repositorio solo
-publica etiquetas, no releases: GitHub respondia 404 y el menu de la version decia que no
-habia nada publicado. Ademas, lo que instala la actualizacion no es una release sino lo que
-traiga "git pull --ff-only" de la rama configurada. Por eso aqui se lee version.py de esa
-misma rama: responde exactamente a "si pulso Actualizar, a que version voy".
+La version publicada es la de la ultima release: el workflow release.yml solo la crea cuando
+los tests han pasado y la imagen Docker ya se puede descargar, asi que un servidor no avisa de
+una version a medio publicar. Si el repositorio no tiene releases (un fork, por ejemplo), o si
+[actualizaciones] canal = rama, se lee el version.py de la rama configurada.
 
-Se usa la API de contenidos y no raw.githubusercontent.com porque raw va detras de una CDN
-con max-age=300 y durante cinco minutos tras un push devolvia la version anterior.
+El version.py y el CHANGELOG se piden a la API de contenidos y no a raw.githubusercontent.com,
+que va detras de una CDN con max-age=300 y tras un push devolvia cinco minutos la version vieja.
 
 La respuesta se guarda en data/tmp/ con su fecha: el menu de la cabecera se abre en cualquier
 pagina y la API de GitHub sin token solo admite 60 peticiones por hora y IP.
@@ -33,7 +32,9 @@ RAIZ = Path(__file__).resolve().parent
 RUTA_CACHE = RAIZ / "data" / "tmp" / "version.remota.json"
 
 PLANTILLA_URL = "https://api.github.com/repos/{repositorio}/contents/{ruta}?ref={rama}"
-CABECERA_ACCEPT = "application/vnd.github.raw"
+PLANTILLA_URL_RELEASE = "https://api.github.com/repos/{repositorio}/releases/latest"
+CABECERA_ACCEPT_CONTENIDO = "application/vnd.github.raw"
+CABECERA_ACCEPT_JSON = "application/vnd.github+json"
 VERSION_API_GITHUB = "2022-11-28"
 RUTA_VERSION = "version.py"
 RUTA_CHANGELOG = "CHANGELOG.md"
@@ -48,10 +49,13 @@ ESPERA_MINIMA_FORZADO_SEGUNDOS = 20
 # esa URL acaba sirviendo otra cosa. Del CHANGELOG solo interesa el principio: lo nuevo va arriba
 MAX_BYTES_VERSION = 64 * 1024
 MAX_BYTES_CHANGELOG = 128 * 1024
+# incluye las notas y la lista de adjuntos: cortado a medias el JSON no se podria leer
+MAX_BYTES_RELEASE = 1024 * 1024
 MAX_NOVEDADES = 8
 MAX_CARACTERES_NOVEDAD = 6000
 
 _PATRON_VERSION = re.compile(r'^VERSION\s*=\s*"(\d+\.\d+\.\d+)"', re.M)
+_PATRON_ETIQUETA = re.compile(r"^v?(\d+\.\d+\.\d+)$")
 _PATRON_SECCION = re.compile(r"^## \[(\d+\.\d+\.\d+)\][ \t]*(?:[-–—][ \t]*(\S+))?[ \t]*$", re.M)
 _PATRON_REPOSITORIO = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
 _PATRON_RAMA = re.compile(r"^[A-Za-z0-9._/-]+$")
@@ -102,10 +106,31 @@ def construirUrl(ruta: str, repositorio: str, rama: str) -> str:
     return PLANTILLA_URL.format(repositorio=repositorio, ruta=ruta, rama=quote(rama, safe=""))
 
 
+def construirUrlRelease(repositorio: str) -> str:
+    """URL de la API de GitHub con la ultima release (sin borradores ni versiones previas).
+
+    Raises:
+        ErrorVersionRemota: Si el repositorio de config.ini no es valido.
+    """
+    repositorio = repositorio.strip().strip("/")
+    if not _PATRON_REPOSITORIO.match(repositorio) or ".." in repositorio:
+        raise ErrorVersionRemota("El repositorio configurado en config.ini no es valido.")
+    return PLANTILLA_URL_RELEASE.format(repositorio=repositorio)
+
+
+def extraerEtiqueta(texto: Optional[str]) -> Optional[str]:
+    """Etiqueta de una release de la API ("v2.3.0"), o None si no es la de una version."""
+    try:
+        etiqueta = json.loads(texto or "").get("tag_name")
+    except (AttributeError, ValueError):
+        return None
+    return etiqueta if isinstance(etiqueta, str) and _PATRON_ETIQUETA.match(etiqueta) else None
+
+
 def _descargar(url: str, maximoBytes: int) -> str:
     peticion = urllib.request.Request(url, headers={
         "User-Agent": f"WebsTools/{VERSION}",
-        "Accept": CABECERA_ACCEPT,
+        "Accept": CABECERA_ACCEPT_CONTENIDO if "/contents/" in url else CABECERA_ACCEPT_JSON,
         "X-GitHub-Api-Version": VERSION_API_GITHUB,
     })
     with urllib.request.urlopen(peticion, timeout=Config.actualizacionesTimeoutSegundos) as respuesta:
@@ -164,7 +189,7 @@ def _mensajeHttp(codigo: int) -> str:
 
 
 class ConsultorVersionRemota:
-    """Consulta la version publicada en la rama y la cachea en disco.
+    """Consulta la version publicada en GitHub y la cachea en disco.
 
     La descarga se inyecta (por defecto, urllib contra GitHub) para poder probar la logica de
     cache y de novedades sin red.
@@ -192,8 +217,8 @@ class ConsultorVersionRemota:
             forzar: Saltar la cache (respetando ESPERA_MINIMA_FORZADO_SEGUNDOS).
 
         Returns:
-            {"publicada", "error", "novedades", "comprobado"}; publicada es None si nunca se
-            ha podido leer.
+            {"publicada", "url", "error", "novedades", "comprobado"}; publicada es None si nunca
+            se ha podido leer, y url es la pagina de la release (None si salio de la rama).
         """
         cache = self._leerCache()
         if self._vigente(cache, forzar):
@@ -209,7 +234,11 @@ class ConsultorVersionRemota:
     def _preguntar(self, cacheAnterior: Optional[dict]) -> dict:
         repositorio, rama = Config.repoGithub, Config.ramaGithub
         try:
-            publicada = extraerVersion(self._descargar(construirUrl(RUTA_VERSION, repositorio, rama), MAX_BYTES_VERSION))
+            etiqueta = self._etiquetaRelease(repositorio) if Config.canalActualizaciones != "rama" else None
+            if etiqueta:
+                publicada = etiqueta.removeprefix("v")
+            else:
+                publicada = extraerVersion(self._descargar(construirUrl(RUTA_VERSION, repositorio, rama), MAX_BYTES_VERSION))
             if publicada is None:
                 raise ErrorVersionRemota("El version.py de GitHub no declara ninguna version.")
         except ErrorVersionRemota as error:
@@ -221,13 +250,24 @@ class ConsultorVersionRemota:
 
         novedades = []
         if (_tupla(publicada) or ()) > (_tupla(VERSION) or ()):
-            novedades = self._novedades(repositorio, rama)
-        return {"publicada": publicada, "error": None, "novedades": novedades}
+            novedades = self._novedades(repositorio, etiqueta or rama)
+        url = f"https://github.com/{repositorio.strip().strip('/')}/releases/tag/{etiqueta}" if etiqueta else None
+        return {"publicada": publicada, "url": url, "error": None, "novedades": novedades}
 
-    def _novedades(self, repositorio: str, rama: str) -> list[dict]:
+    def _etiquetaRelease(self, repositorio: str) -> Optional[str]:
+        try:
+            return extraerEtiqueta(self._descargar(construirUrlRelease(repositorio), MAX_BYTES_RELEASE))
+        except urllib.error.HTTPError as error:
+            # 404 es "sin releases", y entonces manda la rama; cualquier otro codigo es un fallo
+            # de verdad y preguntar a la rama solo gastaria mas cupo de la API
+            if error.code != 404:
+                raise
+            return None
+
+    def _novedades(self, repositorio: str, referencia: str) -> list[dict]:
         # no saber que trae no cambia que haya version nueva: un fallo deja la lista vacia
         try:
-            texto = self._descargar(construirUrl(RUTA_CHANGELOG, repositorio, rama), MAX_BYTES_CHANGELOG)
+            texto = self._descargar(construirUrl(RUTA_CHANGELOG, repositorio, referencia), MAX_BYTES_CHANGELOG)
         except (ErrorVersionRemota, urllib.error.URLError, OSError) as error:
             logger.info("No se pudieron leer las novedades del CHANGELOG: %s", error)
             return []
@@ -239,7 +279,12 @@ class ConsultorVersionRemota:
         # se conserva la ultima version conocida: saber que hace un rato habia una 1.8.0 es
         # mas util que un hueco por un corte de red
         anterior = cacheAnterior or {}
-        return {"publicada": anterior.get("publicada"), "error": mensaje, "novedades": anterior.get("novedades") or []}
+        return {
+            "publicada": anterior.get("publicada"),
+            "url": anterior.get("url"),
+            "error": mensaje,
+            "novedades": anterior.get("novedades") or [],
+        }
 
     def _vigente(self, cache: Optional[dict], forzar: bool) -> bool:
         if not cache or cache.get("instalada") != VERSION:

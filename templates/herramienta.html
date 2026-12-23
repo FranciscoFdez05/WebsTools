@@ -191,15 +191,15 @@
 </section>
 {% endif %}
 
-{# debajo del formulario y de los paneles propios: siempre a la vista sin alejar el formulario #}
+{# debajo del formulario y de los paneles propios, plegada: se abre con su boton #}
 {% set seccionDocumentacion = documentacionHerramienta(categoriaSlug, toolSlug) %}
 {% if seccionDocumentacion %}
 <section class="documentacionHerramienta" id="documentacion" aria-labelledby="tituloDocumentacion">
-    <header class="cabeceraDocumentacion">
-        <h2 id="tituloDocumentacion">Documentacion</h2>
-        <a href="{{ url_for('paginaDocumentacion') }}#{{ seccionDocumentacion.ancla }}">Ver la documentacion completa &rarr;</a>
-    </header>
-    {{ seccionDocumentacion.html | safe }}
+    <details class="desplegableDocumentacion">
+        <summary><h2 id="tituloDocumentacion">Documentacion</h2></summary>
+        <p><a href="{{ url_for('paginaDocumentacion') }}#{{ seccionDocumentacion.ancla }}">Ver la documentacion completa &rarr;</a></p>
+        {{ seccionDocumentacion.html | safe }}
+    </details>
 </section>
 {% endif %}
 {% endblock %}

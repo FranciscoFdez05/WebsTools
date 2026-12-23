@@ -4,6 +4,29 @@ Todos los cambios reseñables de WebsTools. El formato sigue
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa
 [versionado semantico](https://semver.org/lang/es/).
 
+## [2.3.0] - 2026-12-23
+
+Cifrado de archivos con contrasena e instalacion con la imagen Docker ya construida.
+
+**Al actualizar desde la 2.2.0:** no hay dependencias nuevas ni nada que cambiar a mano. Usa la
+actualizacion completa, `./docker-update.sh` o `./install.sh --actualizar`.
+
+### Anadido
+
+- **Cifrar / Descifrar Archivo** en Analisis de Archivos: protege cualquier archivo con una
+  contrasena y lo recupera con su nombre original.
+- **Instalacion sin clonar ni compilar**: cada release trae la imagen Docker ya construida
+  (`ghcr.io/franciscofdez05/webstools`) y un paquete `webstools-docker` que la arranca, la
+  actualiza y vuelve atras si la version nueva no responde.
+- `[actualizaciones] canal` en `config.ini`: avisar de la ultima release (por defecto) o de lo que
+  haya en la rama.
+
+### Cambiado
+
+- El aviso de version nueva sale de la ultima release de GitHub, que solo se publica cuando ha
+  pasado todas las pruebas.
+- La documentacion de cada herramienta aparece plegada y se abre con el boton **Documentacion**.
+
 ## [2.2.0] - 2026-12-22
 
 Documentacion de las 123 herramientas, con capturas y casos de uso.

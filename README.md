@@ -3,11 +3,11 @@
 ---
 
 [![CI](https://github.com/FranciscoFdez05/WebsTools/actions/workflows/ci.yml/badge.svg)](https://github.com/FranciscoFdez05/WebsTools/actions/workflows/ci.yml)
-[![versión](https://img.shields.io/badge/versi%C3%B3n-2.2.0-blue)](https://github.com/FranciscoFdez05/WebsTools/releases)
+[![versión](https://img.shields.io/badge/versi%C3%B3n-2.3.0-blue)](https://github.com/FranciscoFdez05/WebsTools/releases)
 [![python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue)](https://www.python.org/)
 [![licencia](https://img.shields.io/badge/licencia-MIT-green)](LICENSE)
 
-Navaja suiza web para ciberseguridad y administracion de sistemas: **123 herramientas** de
+Navaja suiza web para ciberseguridad y administracion de sistemas: **124 herramientas** de
 analisis de archivos, criptografia, OSINT, redes, texto, utilidades y descargas, reunidas en una sola
 interfaz. Se despliega con un unico comando en un servidor de la red local —con Docker o como
 servicio de systemd en Ubuntu Server— y queda accesible desde el navegador de cualquier
@@ -21,7 +21,7 @@ dispositivo de la LAN, sin instalar nada en los clientes.
 
 ---
 
-### 📁 Analisis de Archivos (17)
+### 📁 Analisis de Archivos (18)
 
 | Herramienta | Descripcion |
 | --- | --- |
@@ -37,6 +37,7 @@ dispositivo de la LAN, sin instalar nada en los clientes.
 | Analizar Firma Digital | Comprueba la firma Authenticode de un ejecutable PE de Windows |
 | Ocultar Archivo en Imagen | Esteganografia LSB: esconde una imagen o cualquier archivo dentro de otra imagen, con contrasena opcional |
 | Extraer Archivo de Imagen | Recupera el archivo oculto con su nombre original |
+| Cifrar / Descifrar Archivo | Protege cualquier archivo con contrasena (AES-256-GCM y scrypt) y lo recupera con su nombre original |
 | Inspeccionar ZIP / TAR | Lista el contenido sin extraerlo y avisa de Zip Slip, enlaces, bombas de descompresion, cifrado, ejecutables y setuid |
 | Analizar PDF Sospechoso | Cuenta JavaScript, OpenAction, Launch, archivos incrustados (tambien ofuscados con `#xx`) y extrae URLs, sin abrir el PDF |
 | Visor Hexadecimal | Volcado al estilo `hexdump -C` desde cualquier desplazamiento, por paginas |
@@ -208,7 +209,7 @@ redirigen a `/descargas/`.
   y en Traceroute y Analizar Macros (lanzan un proceso de hasta un minuto), y 2 al actualizar la aplicacion, para evitar abusos desde la red. Solo cuentan las llamadas a las
   herramientas: navegar por el catalogo no gasta cupo. Al alcanzarlo, la respuesta dice en JSON
   cuantos segundos faltan y lo repite en la cabecera `Retry-After`.
-- 📦 **Archivos en un proceso aislado** — las 17 herramientas de Analisis de Archivos leen lo que
+- 📦 **Archivos en un proceso aislado** — las 18 herramientas de Analisis de Archivos leen lo que
   subes en un proceso de un solo uso, con plazo, topes de memoria, CPU y disco, y un entorno sin
   los secretos de la app. En Linux el kernel le impide ademas usar la red, leer el `.env` o
   `data/` y escribir fuera de su directorio temporal (Landlock y seccomp), sin root ni
@@ -313,6 +314,32 @@ cd WebsTools
 > ❌ No ejecutes `docker compose up` directamente: sin las variables que exporta el script el
 > arranque falla a proposito, para no levantar el servicio con una clave insegura o un puerto
 > descoordinado.
+
+#### Con la imagen ya construida, sin clonar el repositorio
+
+Cada [release](https://github.com/FranciscoFdez05/WebsTools/releases) publica la imagen con todo
+el codigo y sus dependencias dentro. Hace falta un servidor x86-64 (amd64) con Docker Compose
+2.24.4 o superior:
+
+```bash
+curl -fsSLO https://github.com/FranciscoFdez05/WebsTools/releases/download/v2.3.0/webstools-docker-2.3.0.tar.gz
+tar -xzf webstools-docker-2.3.0.tar.gz
+cd webstools
+./webstools.sh
+```
+
+El primer arranque crea el `.env` con su `SECRET_KEY`, genera la contrasena de Ajustes y la
+muestra. La configuracion queda en `config.ini` y los datos en `data/`; tras editar `config.ini`
+o `.env`, vuelve a ejecutar `./webstools.sh`.
+
+```bash
+./webstools.sh --actualizar          # pasa a la ultima release
+./webstools.sh --actualizar 2.3.0    # pasa a una version concreta
+```
+
+Al actualizar no se tocan `config.ini`, `.env` ni `data/`, y si la version nueva no responde se
+vuelve sola a la anterior. Para actualizar tambien desde la web, instala el vigilante una vez:
+`sudo ./tools/actualizador/instalar-vigilante.sh`.
 
 ### Opcion B — Ubuntu Server sin Docker (servicio de systemd)
 
@@ -548,7 +575,7 @@ Por el camino resuelve lo que hacia incomoda la actualizacion a mano:
 Con `--sin-pull` reconstruye y comprueba sin descargar nada, util para aplicar un cambio local.
 
 **Desde la web** hay ademas dos atajos en `/ajustes` (icono ⚙️), que compara la version
-instalada con la publicada en la rama de GitHub y, si hay una nueva, muestra:
+instalada con la ultima release de GitHub y, si hay una nueva, muestra:
 
 - **Traer cambios ahora**: hace el `git pull` sin entrar por SSH. Rapido, pero solo trae
   codigo — no reconstruye la imagen ni reinicia nada, asi que si la version nueva trae una
@@ -956,30 +983,39 @@ existente.
 Para publicar:
 
 1. Sube `VERSION` en [`version.py`](version.py).
-2. Actualiza el badge de version de la cabecera de este README.
-3. Anade la entrada correspondiente al [CHANGELOG](CHANGELOG.md).
-4. Confirma los cambios y etiqueta el commit con el **mismo numero** precedido de `v`:
+2. Actualiza el badge de version de la cabecera de este README y el numero de la descarga en la
+   guia de instalacion.
+3. Anade la seccion `## [x.y.z] - fecha` al [CHANGELOG](CHANGELOG.md): sera el texto de la release
+   y el "Que trae" de la ventana de actualizacion.
+4. Confirma los cambios, subelos y espera a que la CI de `main` pase.
+5. Sube la etiqueta con el **mismo numero** precedido de `v`:
 
    ```bash
-   git commit -am "Release 1.3.0"
-   git tag -a v1.3.0 -m "WebsTools 1.3.0"
-   git push origin main --follow-tags
+   git tag -a v2.3.0 -m "WebsTools 2.3.0"
+   git push origin v2.3.0
    ```
 
-5. Opcional: crea la **release** en GitHub para que quede en la pagina del repositorio:
+   O desde la web de GitHub: **Releases > Draft a new release**, etiqueta nueva `v2.3.0` sobre
+   `main`, marca **Set as a pre-release** y publica. El workflow la completa y le quita la marca.
 
-   ```bash
-   gh release create v1.3.0 --title "WebsTools 1.3.0" --notes-file CHANGELOG.md
-   ```
+No hay que adjuntar nada a mano. La etiqueta lanza
+[`release.yml`](.github/workflows/release.yml), que repite la CI, comprueba que la etiqueta,
+`version.py` y el badge coinciden y, si todo pasa, publica:
 
-> ℹ️ La app no consulta releases ni etiquetas: lee `version.py` de la rama configurada
-> (`[actualizaciones] rama`). En cuanto el commit con la version nueva esta en `main`, los
-> servidores la ven (como mucho tras `cacheSegundos`, o al pulsar "Comprobar versiones").
-> Las novedades de "Que trae" salen de las secciones `## [x.y.z]` del CHANGELOG.
+| | |
+| --- | --- |
+| `ghcr.io/franciscofdez05/webstools:<version>` y `:latest` | La imagen con el codigo y las dependencias |
+| `webstools-docker-<version>.tar.gz` | El paquete para instalarla sin clonar |
+| Codigo fuente (zip y tar.gz) | Lo anade GitHub solo |
 
-La CI comprueba en cada etiqueta que el numero de la etiqueta, el de `version.py` y el del
-badge coinciden, para que no se publique una release cuyo numero no sea el que la aplicacion
-muestra ni el que anuncia el README.
+> ⚠️ La primera vez, GitHub crea el paquete de la imagen como **privado** y nadie podria
+> descargarlo. Hazlo publico una sola vez en tu perfil de GitHub > Packages > webstools >
+> Package settings > Change visibility.
+
+> ℹ️ Los servidores avisan de la version nueva cuando la release esta publicada (como mucho tras
+> `cacheSegundos`, o al pulsar "Comprobar versiones"). Las instalaciones con clon de git se
+> actualizan con lo que haya en `main`, asi que no subas ahi trabajo a medias. Con
+> `[actualizaciones] canal = rama` el aviso sale del `version.py` de la rama, sin mirar releases.
 
 ## 🤝 Contribuciones 🤝
 

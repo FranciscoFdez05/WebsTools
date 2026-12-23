@@ -1275,6 +1275,60 @@ body.paginaHerramienta .cabeceraHerramienta {
     font-size: 1.15rem;
 }
 
+/* plegada solo se ve el boton, sin la tarjeta alrededor */
+.documentacionHerramienta:has(> .desplegableDocumentacion:not([open])) {
+    padding: 0;
+    background-color: transparent;
+    border-color: transparent;
+}
+
+.desplegableDocumentacion summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.5rem 1rem;
+    background-color: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer;
+    list-style: none;
+}
+
+.desplegableDocumentacion summary::-webkit-details-marker {
+    display: none;
+}
+
+.desplegableDocumentacion summary::after {
+    content: "";
+    width: 0.45rem;
+    height: 0.45rem;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: translateY(-25%) rotate(45deg);
+}
+
+.desplegableDocumentacion[open] summary::after {
+    transform: translateY(25%) rotate(225deg);
+}
+
+.desplegableDocumentacion[open] summary {
+    margin-bottom: 0.8rem;
+}
+
+.desplegableDocumentacion summary:hover {
+    border-color: var(--accent);
+}
+
+.desplegableDocumentacion summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.desplegableDocumentacion summary h2 {
+    margin: 0;
+    font-size: 0.92rem;
+}
+
 .documentacionHerramienta h4 {
     margin: 1.2rem 0 0.4rem;
     font-size: 0.95rem;

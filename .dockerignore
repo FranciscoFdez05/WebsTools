@@ -7,6 +7,15 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
+# el historial no hace falta para ejecutar la app y la imagen se publica: en GitHub Actions
+# .git/config puede llevar ademas las credenciales del checkout
+.git/
+.gitignore
+.gitattributes
+tests/
+perf/
+despliegue/
+
 # secretos y configuracion local: la SECRET_KEY entra por variable de entorno desde
 # docker-compose, nunca copiada dentro de la imagen
 .env

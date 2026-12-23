@@ -6,9 +6,10 @@ name: CI
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
     branches: [main]
+  # las etiquetas v* las recoge release.yml, que ejecuta esta misma CI antes de publicar
+  workflow_call:
 
 jobs:
   tests:
@@ -53,7 +54,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # no se publica en ningun registro: solo comprueba que el Dockerfile sigue construyendo,
+      # aqui no se publica (eso es cosa de release.yml): solo comprueba que el Dockerfile sigue construyendo,
       # que es lo que rompe al anadir una dependencia nueva a requirements.txt
       - name: Construir la imagen
         run: docker build -t webstools:ci .
@@ -70,6 +71,23 @@ jobs:
             sleep 2
           done
           echo "La aplicacion no respondio a /healthz:" && docker logs webstools-ci && exit 1
+
+      - name: Comprobar que la imagen no lleva el repositorio dentro
+        run: docker run --rm --entrypoint sh webstools:ci -c '! test -e /app/.git'
+
+      # el adjunto de la release, instalado como lo haria un usuario pero con la imagen de aqui
+      - name: Instalar desde el paquete de la release
+        run: |
+          version="$(sed -n 's/^VERSION = "\(.*\)"/\1/p' version.py)"
+          docker tag webstools:ci "ghcr.io/franciscofdez05/webstools:$version"
+          sh tools/empaquetar_release.sh "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP" && tar -xzf "webstools-docker-$version.tar.gz" && cd webstools
+          ./webstools.sh || { docker compose logs; exit 1; }
+          curl -fsS http://127.0.0.1:8580/healthz | grep -F "\"$version\""
+          grep -Eq '^AJUSTES_PASSWORD=.+' .env
+          # data/ tiene que seguir siendo del usuario que lo lanza, o el vigilante no podria escribir
+          test "$(stat -c %u data/tmp)" = "$(id -u)"
+          docker compose down
 
   instalacion:
     name: Instalar en Ubuntu Server con install.sh

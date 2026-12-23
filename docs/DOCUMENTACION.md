@@ -22,6 +22,7 @@ herramienta muestra su apartado debajo del formulario.
 - [Analizar Firma Digital](#archivos-analizar-firma)
 - [Ocultar Archivo en Imagen](#archivos-ocultar-en-imagen)
 - [Extraer Archivo de Imagen](#archivos-extraer-de-imagen)
+- [Cifrar / Descifrar Archivo](#archivos-cifrar-archivo)
 - [Inspeccionar ZIP / TAR](#archivos-inspeccionar-comprimido)
 - [Analizar PDF Sospechoso](#archivos-analizar-pdf)
 - [Visor Hexadecimal](#archivos-visor-hexadecimal)
@@ -479,6 +480,35 @@ Se recupera informe.txt, escondido en el ejemplo de Ocultar Archivo en Imagen, c
 - Resolver retos de esteganografia LSB
 
 > **Ten en cuenta:** Solo lee imagenes creadas con Ocultar Archivo en Imagen: otros programas de esteganografia usan formatos distintos.
+
+<a id="archivos-cifrar-archivo"></a>
+
+### Cifrar / Descifrar Archivo
+
+Protege cualquier archivo con una contrasena y descarga una copia terminada en .cifrado. Para recuperarlo, elige Descifrar y usa la misma contrasena: el archivo vuelve con su nombre original. Usa AES-256-GCM, que tambien detecta si alguien ha modificado el archivo, y deriva la clave de la contrasena con scrypt.
+
+#### Datos que pide
+
+| Campo | Detalles |
+| --- | --- |
+| Operacion | Obligatorio. Opciones: `Cifrar`, `Descifrar` |
+| Archivo | Obligatorio. El original para cifrar, o el .cifrado para descifrar |
+| Contrasena | Obligatorio. Si la pierdes, el archivo no se puede recuperar |
+| Repite la contrasena | Obligatorio al cifrar. Al descifrar no hace falta |
+
+#### Ejemplo
+
+Se cifra informe.txt con una contrasena. El resultado, informe.txt.cifrado, se descarga solo.
+
+![Cifrar / Descifrar Archivo en funcionamiento](../static/img/documentacion/archivos/cifrar-archivo.webp)
+
+#### Casos de uso
+
+- Proteger un documento antes de enviarlo por correo o subirlo a la nube
+- Guardar copias de seguridad con datos sensibles
+- Recuperar un archivo .cifrado recibido de otra persona
+
+> **Ten en cuenta:** Solo descifra archivos creados con esta herramienta. El archivo y la contrasena pasan por el servidor: usa HTTPS y envia la contrasena por un canal distinto al del archivo. El original no se borra de tu equipo.
 
 <a id="archivos-inspeccionar-comprimido"></a>
 

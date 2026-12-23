@@ -1,0 +1,14 @@
+# Instalacion desde la release: se combina con docker-compose.yml (COMPOSE_FILE en .env).
+# Alli el codigo sale del clon montado sobre la imagen; aqui va dentro de la imagen publicada y
+# del host solo entran config.ini y data/. Necesita Docker Compose 2.24.4 o superior (!override).
+services:
+  webtools:
+    build: !reset null
+    image: ghcr.io/franciscofdez05/webstools:${WEBSTOOLS_VERSION:-latest}
+    volumes: !override
+      - ./config.ini:/app/config.ini:ro
+      - ./data:/app/data
+    environment:
+      # sin clon montado, el entrypoint no puede deducir de quien es data/
+      - WEBTOOLS_UID=${WEBTOOLS_UID:-1000}
+      - WEBTOOLS_GID=${WEBTOOLS_GID:-1000}

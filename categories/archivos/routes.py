@@ -176,6 +176,23 @@ TOOLS = {
             {"nombre": "contrasena", "tipo": "password", "etiqueta": "Contrasena (si se uso al ocultarlo)"},
         ],
     },
+    "cifrar-archivo": {
+        "nombre": "Cifrar / Descifrar Archivo",
+        "descripcion": "Protege cualquier archivo con una contrasena y recuperalo despues con su nombre original",
+        "detalle": "Cifra el archivo con AES-256-GCM y una clave derivada de tu contrasena con scrypt, y descarga un .cifrado. Al descifrarlo recupera el nombre original y comprueba que nadie lo ha modificado.",
+        "casosUso": [
+            "Proteger un documento antes de enviarlo por correo o subirlo a la nube",
+            "Guardar copias de seguridad con datos sensibles",
+            "Recuperar un archivo .cifrado recibido de otra persona",
+        ],
+        "icono": '<path d="M12 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h4"/><path d="M12 3l5 5v2"/><path d="M12 3v5h5"/><rect x="13" y="15.5" width="8" height="5.5" rx="1"/><path d="M14.8 15.5v-1.3a2.2 2.2 0 0 1 4.4 0v1.3"/>',
+        "campos": [
+            {"nombre": "operacion", "tipo": "select", "etiqueta": "Operacion", "opciones": ["Cifrar", "Descifrar"]},
+            {"nombre": "archivo", "tipo": "file", "etiqueta": "Archivo (el original para cifrar, o el .cifrado para descifrar)"},
+            {"nombre": "contrasena", "tipo": "password", "etiqueta": "Contrasena (si la pierdes, el archivo no se puede recuperar)", "requerido": True},
+            {"nombre": "confirmacion", "tipo": "password", "etiqueta": "Repite la contrasena (solo para cifrar)", "sensible": True},
+        ],
+    },
     "inspeccionar-comprimido": {
         "nombre": "Inspeccionar ZIP / TAR",
         "descripcion": "Lista el contenido de un ZIP o TAR sin extraerlo y avisa de rutas peligrosas, enlaces y bombas",
@@ -434,6 +451,27 @@ def apiExtraerDeImagen():
         return jsonify({"error": str(error)}), 400
     # con el tipo real la pagina previsualiza el archivo si es una imagen
     return _respuestaDescarga(datos, nombre, mimetypes.guess_type(nombre)[0] or "application/octet-stream")
+
+
+@archivosBp.route("/api/cifrar-archivo", methods=["POST"])
+def apiCifrarArchivo():
+    archivo = request.files.get("archivo")
+    if archivo is None:
+        return jsonify({"error": "Falta el archivo"}), 400
+    operacion = request.form.get("operacion", "Cifrar")
+    contrasena = request.form.get("contrasena", "")
+    try:
+        if operacion == "Cifrar":
+            nombre, datos = sandbox.ejecutar(
+                "cifrarArchivo", archivo.read(), archivo.filename or "", contrasena, request.form.get("confirmacion", ""),
+            )
+            return _respuestaDescarga(datos, nombre)
+        if operacion == "Descifrar":
+            nombre, datos = sandbox.ejecutar("descifrarArchivo", archivo.read(), contrasena)
+            return _respuestaDescarga(datos, nombre, mimetypes.guess_type(nombre)[0] or "application/octet-stream")
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+    return jsonify({"error": "Operacion no valida: elige Cifrar o Descifrar"}), 400
 
 
 def _ejecutarSobreArchivo(nombreFuncion, *argumentos):

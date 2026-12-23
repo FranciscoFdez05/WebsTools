@@ -1,7 +1,7 @@
 """Comprobacion y aplicacion de actualizaciones de WebsTools desde GitHub.
 
-La comprobacion lee el version.py de la rama configurada en GitHub (ver version_remota.py)
-y lo compara con la version local. Aplicarla es un "git pull --ff-only" sobre
+La comprobacion lee la ultima release de GitHub (ver version_remota.py) y la compara con la
+version local. Aplicarla es un "git pull --ff-only" sobre
 el propio arbol de trabajo desde el que corre la app: por eso solo funciona si el despliegue
 es un clon de git (en Docker, con el repo montado en /app, ver docker-compose.yml; con
 install.sh, el propio clon desde el que corre el servicio) y nunca acepta remoto ni rama de
@@ -141,7 +141,7 @@ def _notasComoTexto(novedades):
 
 
 def comprobarActualizacion(forzar=False, consultor=None):
-    """Compara la version instalada con la declarada en version.py de la rama de GitHub.
+    """Compara la version instalada con la publicada en GitHub.
 
     Args:
         forzar: Saltar la cache de la consulta (boton "Comprobar versiones").
@@ -160,7 +160,7 @@ def comprobarActualizacion(forzar=False, consultor=None):
         "versionInstalada": VERSION,
         "versionDisponible": publicada,
         "hayActualizacion": esMasNueva(publicada, VERSION) if publicada else False,
-        "url": f"https://github.com/{Config.repoGithub}/blob/{Config.ramaGithub}/CHANGELOG.md",
+        "url": remota.get("url") or f"https://github.com/{Config.repoGithub}/blob/{Config.ramaGithub}/CHANGELOG.md",
         "publicada": novedades[0].get("fecha") if novedades else None,
         "notas": _notasComoTexto(novedades),
         "novedades": novedades,

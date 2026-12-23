@@ -131,7 +131,12 @@ modo_despliegue() {
 MODO=$(modo_despliegue)
 case "$MODO" in
     docker)
-        salida=$(WT_FASE_ARCHIVO="$FASE" ./docker-update.sh 2>&1) && resultado=ok || resultado=fallo
+        # webstools.sh solo existe si se instalo desde la release, sin clon que reconstruir
+        if [ -f webstools.sh ]; then
+            salida=$(WT_FASE_ARCHIVO="$FASE" sh ./webstools.sh --actualizar 2>&1) && resultado=ok || resultado=fallo
+        else
+            salida=$(WT_FASE_ARCHIVO="$FASE" ./docker-update.sh 2>&1) && resultado=ok || resultado=fallo
+        fi
         ;;
     systemd)
         salida=$(WT_FASE_ARCHIVO="$FASE" ./install.sh --actualizar 2>&1) && resultado=ok || resultado=fallo

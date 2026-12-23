@@ -1,5 +1,6 @@
 """Tests de la consulta de la version publicada en la rama de GitHub."""
 
+import json
 import urllib.error
 from datetime import datetime, timedelta
 
@@ -45,18 +46,26 @@ class Reloj:
 
 
 class GithubFalso:
-    """Descarga simulada: sirve version.py y CHANGELOG.md y cuenta las peticiones."""
+    """Descarga simulada: sirve la ultima release y el CHANGELOG.md y cuenta las peticiones.
 
-    def __init__(self, version="99.1.0", changelog=CHANGELOG, error=None):
+    Con etiqueta=None el repositorio no tiene releases y la version sale de version.py.
+    """
+
+    def __init__(self, version="99.1.0", changelog=CHANGELOG, error=None, etiqueta="v{version}"):
         self.version = version
         self.changelog = changelog
         self.error = error
+        self.etiqueta = etiqueta
         self.urls = []
 
     def __call__(self, url, maximoBytes):
         self.urls.append(url)
         if self.error:
             raise self.error
+        if url.endswith("/releases/latest"):
+            if self.etiqueta is None:
+                raise urllib.error.HTTPError(url, 404, "x", {}, None)
+            return json.dumps({"tag_name": self.etiqueta.format(version=self.version), "body": "notas"})
         if "/contents/version.py" in url:
             return f'"""doc"""\n\nVERSION = "{self.version}"\n'
         return self.changelog
@@ -118,6 +127,41 @@ def test_consultar_versionNuevaTraeNovedades(tmp_path, reloj):
     assert resultado["error"] is None
     assert [n["version"] for n in resultado["novedades"]] == ["99.1.0", "99.0.0"]
     assert resultado["instalada"] == VERSION
+
+
+def test_consultar_conReleaseNoMiraLaRama(tmp_path, reloj):
+    github = GithubFalso()
+
+    resultado = crear(tmp_path, github, reloj).consultar()
+
+    assert resultado["url"].endswith("/releases/tag/v99.1.0")
+    assert not any("/contents/version.py" in url for url in github.urls)
+    # las novedades son las de la release, no las de lo que haya ahora en la rama
+    assert github.urls[-1].endswith("/contents/CHANGELOG.md?ref=v99.1.0")
+
+
+@pytest.mark.parametrize("etiqueta", [None, "nightly"])
+def test_consultar_sinReleaseUtilizableUsaLaRama(tmp_path, reloj, etiqueta):
+    github = GithubFalso(etiqueta=etiqueta)
+
+    resultado = crear(tmp_path, github, reloj).consultar()
+
+    assert resultado["publicada"] == "99.1.0"
+    assert resultado["url"] is None
+    assert github.urls[-1].endswith("/contents/CHANGELOG.md?ref=main")
+
+
+def test_consultar_canalRamaNoPreguntaPorReleases(tmp_path, reloj, monkeypatch):
+    monkeypatch.setattr(version_remota.Config, "canalActualizaciones", "rama")
+    github = GithubFalso()
+
+    assert crear(tmp_path, github, reloj).consultar()["publicada"] == "99.1.0"
+    assert not any("/releases/" in url for url in github.urls)
+
+
+@pytest.mark.parametrize("texto", [None, "", "[]", "{}", '{"tag_name": 3}', '{"tag_name": "v1.0.0-beta"}'])
+def test_extraerEtiqueta_descartaLoQueNoEsUnaVersion(texto):
+    assert version_remota.extraerEtiqueta(texto) is None
 
 
 def test_consultar_alDiaNoDescargaElChangelog(tmp_path, reloj):

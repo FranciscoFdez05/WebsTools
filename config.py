@@ -189,7 +189,9 @@ class Config:
     # actualizaciones: repositorio contra el que se compara la version instalada y si la app
     # puede aplicarlas ella misma con git pull (desactivalo si el servidor no debe tocar el codigo)
     repoGithub = _leerStr("actualizaciones", "repoGithub", "FranciscoFdez05/WebsTools")
-    # rama de la que se lee la version publicada: la misma que trae git pull al actualizar
+    # "release" (la ultima publicada en GitHub) o "rama" (el version.py de ramaGithub)
+    canalActualizaciones = _leerStr("actualizaciones", "canal", "release").strip().lower()
+    # rama de la que se lee la version si el canal es "rama" o el repositorio no tiene releases
     ramaGithub = _leerStr("actualizaciones", "rama", "main")
     actualizacionesCacheSegundos = _leerInt("actualizaciones", "cacheSegundos", 3600, 0)
     actualizacionesTimeoutSegundos = _leerInt("actualizaciones", "timeoutSegundos", 5, 1)

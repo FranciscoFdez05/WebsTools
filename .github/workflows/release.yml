@@ -1,0 +1,71 @@
+# Publica una version al subir su etiqueta (git push origin v2.3.0): repite la CI entera y, solo
+# si pasa, sube la imagen a ghcr.io y crea la release con las notas del CHANGELOG. La release es
+# lo ultimo porque es lo que miran los servidores para avisar de una version nueva.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  publicar:
+    name: Publicar la imagen y la release
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # crear la release
+      packages: write   # subir la imagen a ghcr.io
+    env:
+      IMAGEN: ghcr.io/franciscofdez05/webstools
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Preparar las notas y el paquete
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          awk -v cabecera="## [$version]" '/^## \[/{dentro = index($0, cabecera) == 1; next} dentro' CHANGELOG.md > notas.md
+          if ! grep -q '[^[:space:]]' notas.md; then
+            echo "::error::El CHANGELOG no tiene la seccion [$version]"
+            exit 1
+          fi
+          sh tools/empaquetar_release.sh dist
+
+      - name: Subir la imagen
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          # la etiqueta source enlaza el paquete con el repositorio
+          docker build \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --label "org.opencontainers.image.licenses=MIT" \
+            -t "$IMAGEN:$VERSION" -t "$IMAGEN:latest" .
+          docker push "$IMAGEN:$VERSION"
+          docker push "$IMAGEN:latest"
+
+      - name: Crear la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          export GH_REPO="$GITHUB_REPOSITORY"
+          paquete="dist/webstools-docker-$VERSION.tar.gz"
+          # creada antes desde la web de GitHub (como pre-release, para que los servidores no la
+          # vean todavia): se completa y se marca como la ultima
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$paquete" --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "WebsTools $VERSION" --notes-file notas.md \
+              --draft=false --prerelease=false --latest
+          else
+            gh release create "$GITHUB_REF_NAME" --verify-tag --latest \
+              --title "WebsTools $VERSION" --notes-file notas.md "$paquete"
+          fi

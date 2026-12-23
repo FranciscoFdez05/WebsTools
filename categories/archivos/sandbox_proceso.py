@@ -71,6 +71,8 @@ HERRAMIENTAS = {
     "analizarFirmaDigital": Herramienta("logic", "analizarFirmaDigital"),
     "ocultarArchivoEnImagen": Herramienta("logic", "ocultarArchivoEnImagen"),
     "extraerArchivoDeImagen": Herramienta("logic", "extraerArchivoDeImagen"),
+    "cifrarArchivo": Herramienta("cifrado", "cifrarArchivo"),
+    "descifrarArchivo": Herramienta("cifrado", "descifrarArchivo"),
     "inspeccionarComprimido": Herramienta("comprimidos", "inspeccionarComprimido"),
     "analizarPdf": Herramienta("inspeccion", "analizarPdf"),
     "volcadoHexadecimal": Herramienta("inspeccion", "volcadoHexadecimal"),
