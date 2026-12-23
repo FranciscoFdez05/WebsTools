@@ -3,11 +3,11 @@
 ---
 
 [![CI](https://github.com/FranciscoFdez05/WebsTools/actions/workflows/ci.yml/badge.svg)](https://github.com/FranciscoFdez05/WebsTools/actions/workflows/ci.yml)
-[![versión](https://img.shields.io/badge/versi%C3%B3n-2.3.0-blue)](https://github.com/FranciscoFdez05/WebsTools/releases)
+[![versión](https://img.shields.io/badge/versi%C3%B3n-2.4.0-blue)](https://github.com/FranciscoFdez05/WebsTools/releases)
 [![python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue)](https://www.python.org/)
 [![licencia](https://img.shields.io/badge/licencia-MIT-green)](LICENSE)
 
-Navaja suiza web para ciberseguridad y administracion de sistemas: **124 herramientas** de
+Navaja suiza web para ciberseguridad y administracion de sistemas: **130 herramientas** de
 analisis de archivos, criptografia, OSINT, redes, texto, utilidades y descargas, reunidas en una sola
 interfaz. Se despliega con un unico comando en un servidor de la red local —con Docker o como
 servicio de systemd en Ubuntu Server— y queda accesible desde el navegador de cualquier
@@ -21,7 +21,7 @@ dispositivo de la LAN, sin instalar nada en los clientes.
 
 ---
 
-### 📁 Analisis de Archivos (18)
+### 📁 Analisis de Archivos (20)
 
 | Herramienta | Descripcion |
 | --- | --- |
@@ -43,6 +43,8 @@ dispositivo de la LAN, sin instalar nada en los clientes.
 | Visor Hexadecimal | Volcado al estilo `hexdump -C` desde cualquier desplazamiento, por paginas |
 | Analizar Ejecutable (PE / ELF) | Secciones con entropia, imports, APIs sospechosas, empaquetadores, imphash y protecciones (ASLR, DEP/NX, CFG, PIE, RELRO) |
 | Analizar Macros de Office | Extrae con olevba las macros VBA y XLM y senala autoejecucion, shell, descargas, ofuscacion e IoCs (en un proceso aparte con plazo) |
+| Analizar Captura de Red (PCAP) | Conversaciones, consultas DNS, servidores TLS (SNI), peticiones HTTP y credenciales en claro de un pcap o pcapng, con aviso de barridos de puertos y suplantacion ARP |
+| Escaner YARA | Busca patrones de malware y claves expuestas con las reglas incluidas o con las tuyas, pegadas o en un `.yar` |
 
 ### 🔐 Criptografia (18)
 
@@ -67,7 +69,7 @@ dispositivo de la LAN, sin instalar nada en los clientes.
 | Claves Poscuanticas (ML-KEM / ML-DSA) | Pares ML-KEM-768/1024 y ML-DSA-44/65/87 en PEM compatible con OpenSSL 3.5; encapsula y desencapsula secretos, firma y verifica |
 | Cifrados Clasicos (CTF) | Cesar, ROT13, ROT47, Atbash, Vigenere y XOR, con fuerza bruta para Cesar y XOR de un byte |
 
-### 🔎 OSINT (25)
+### 🔎 OSINT (27)
 
 | Herramienta | Descripcion |
 | --- | --- |
@@ -96,6 +98,8 @@ dispositivo de la LAN, sin instalar nada en los clientes.
 | Listas Negras (DNSBL) | Una IPv4 o un dominio (y sus IPs) en Spamhaus, SpamCop, Barracuda, SURBL y otras, con el motivo |
 | Detector de Typosquatting | Variantes de un dominio (omisiones, teclas vecinas, homoglifos, otras extensiones) que estan registradas y si tienen MX |
 | Politicas de Seguridad del Dominio | CAA, DNSSEC, MTA-STS, TLS-RPT, BIMI y `security.txt`, con puntuacion |
+| Buscador de CVE | Ficha de la NVD con CVSS, versiones afectadas, probabilidad de explotacion (EPSS) y si ya se explota (KEV de la CISA); tambien busca por producto |
+| Reputacion de Hash, IP o Dominio | VirusTotal y AbuseIPDB con tu clave de API o la del servidor; solo sale el dato consultado, nunca un archivo |
 
 ### 🌐 Redes (20)
 
@@ -138,7 +142,7 @@ dispositivo de la LAN, sin instalar nada en los clientes.
 | Probador de Regex | Coincidencias, grupos, reemplazo y division, en un proceso aparte que corta las expresiones con retroceso catastrofico |
 | Texto a ASCII Art | Dibuja un texto con letras grandes en mas de 500 fuentes FIGlet (ANSI Shadow, Doom, Slant...), con ancho y alineacion |
 
-### 🛠️ Utilidades (15)
+### 🛠️ Utilidades (17)
 
 | Herramienta | Descripcion |
 | --- | --- |
@@ -157,6 +161,8 @@ dispositivo de la LAN, sin instalar nada en los clientes.
 | docker run a Compose | Convierte un `docker run` en un servicio de `docker-compose.yml` y lista lo que no se pudo traducir |
 | Generador de .htpasswd | Linea `usuario:hash` bcrypt con ejemplos para Apache, nginx y Caddy |
 | Analizador de auth.log | Fallos de SSH por IP y usuario, accesos, sudo e IPs que fallaron y luego entraron |
+| Analizador de Logs Web | Trafico, ataques (SQLi, XSS, Log4Shell, rutas sensibles), escaneres y fuerza bruta en un log de nginx, Apache o Caddy, y que ataques recibieron un 200 |
+| Auditor de Configuraciones | Fallos de seguridad por gravedad en `sshd_config`, Dockerfile, docker-compose y nginx, con la linea y como arreglarlos |
 
 ### Descargas (5)
 
@@ -209,12 +215,12 @@ redirigen a `/descargas/`.
   y en Traceroute y Analizar Macros (lanzan un proceso de hasta un minuto), y 2 al actualizar la aplicacion, para evitar abusos desde la red. Solo cuentan las llamadas a las
   herramientas: navegar por el catalogo no gasta cupo. Al alcanzarlo, la respuesta dice en JSON
   cuantos segundos faltan y lo repite en la cabecera `Retry-After`.
-- 📦 **Archivos en un proceso aislado** — las 18 herramientas de Analisis de Archivos leen lo que
+- 📦 **Archivos en un proceso aislado** — las 20 herramientas de Analisis de Archivos leen lo que
   subes en un proceso de un solo uso, con plazo, topes de memoria, CPU y disco, y un entorno sin
   los secretos de la app. En Linux el kernel le impide ademas usar la red, leer el `.env` o
   `data/` y escribir fuera de su directorio temporal (Landlock y seccomp), sin root ni
   privilegios extra para el contenedor. Solo las tres herramientas de metadatos pueden lanzar
-  otro programa (exiftool). Leer QR (Utilidades) y el Probador de regex (Texto) usan el mismo
+  otro programa (exiftool). Leer QR y el Analizador de Logs Web (Utilidades) y el Probador de regex (Texto) usan el mismo
   proceso aislado. En Linux un proceso auxiliar con las bibliotecas ya cargadas crea cada analisis
   con `fork` en vez de arrancar Python (de ~300 ms a pocos ms por peticion), y como mucho
   `[sandbox] maxSimultaneos` corren a la vez: el resto espera su turno por orden de llegada o recibe un 503.
@@ -322,8 +328,8 @@ el codigo y sus dependencias dentro. Hace falta un servidor x86-64 (amd64) con D
 2.24.4 o superior:
 
 ```bash
-curl -fsSLO https://github.com/FranciscoFdez05/WebsTools/releases/download/v2.3.0/webstools-docker-2.3.0.tar.gz
-tar -xzf webstools-docker-2.3.0.tar.gz
+curl -fsSLO https://github.com/FranciscoFdez05/WebsTools/releases/download/v2.4.0/webstools-docker-2.4.0.tar.gz
+tar -xzf webstools-docker-2.4.0.tar.gz
 cd webstools
 ./webstools.sh
 ```
@@ -334,7 +340,7 @@ o `.env`, vuelve a ejecutar `./webstools.sh`.
 
 ```bash
 ./webstools.sh --actualizar          # pasa a la ultima release
-./webstools.sh --actualizar 2.3.0    # pasa a una version concreta
+./webstools.sh --actualizar 2.4.0    # pasa a una version concreta
 ```
 
 Al actualizar no se tocan `config.ini`, `.env` ni `data/`, y si la version nueva no responde se
@@ -352,7 +358,7 @@ cd WebsTools
 Se ejecuta como tu usuario normal (pide `sudo` cuando lo necesita) y deja **todas** las
 herramientas funcionando, no solo las que no dependen de nada:
 
-1. Instala con `apt` los cinco paquetes nativos de la tabla de requisitos, mas `git`,
+1. Instala con `apt` los ocho paquetes nativos de la tabla de requisitos, mas `git`,
    `python3-venv` y `python3-pip`.
 2. Crea el entorno virtual `.venv` con Python 3.11+ e instala `requirements.txt`. En Ubuntu
    22.04, que trae 3.10, se para y explica como traer un Python mas nuevo del PPA deadsnakes.
@@ -915,6 +921,7 @@ archivo elimina todas las cuentas y vuelve a abrir la web.
 | `[osint] timeoutSegundos` | Timeout de las consultas WHOIS/DNS |
 | `[osint] geolocalizacionUrl` | Servicio de geolocalizacion por IP |
 | `[osint] sherlockSitiosUrl` | De donde refresca Buscar Usuario la lista de sitios de Sherlock (una vez al dia). Vacia = usar solo la copia del repositorio |
+| `[osint] virusTotalClave` / `abuseIpdbClave` | Claves de API de Reputacion para quien no escriba la suya: quien use la app consulta con tu cuota, sin ver la clave. Vacias por defecto. Mejor en el `.env`, con `VIRUSTOTAL_API_KEY` y `ABUSEIPDB_API_KEY`, que tienen prioridad |
 | `[proxy] confiarXForwardedFor` | Usar `X-Forwarded-For` como IP real del cliente. Ponlo en `true` **solo** si hay un proxy inverso delante; si no, cualquiera puede falsear la cabecera y saltarse el rate limit. Por eso viene en `false` |
 | `[actualizaciones] repoGithub` | Repositorio con el que se compara la version instalada |
 | `[actualizaciones] rama` | Rama de la que se lee `version.py` (y el CHANGELOG para "Que trae"). Debe ser la misma que sigue el servidor con `git pull`. Por defecto `main` |
@@ -991,11 +998,11 @@ Para publicar:
 5. Sube la etiqueta con el **mismo numero** precedido de `v`:
 
    ```bash
-   git tag -a v2.3.0 -m "WebsTools 2.3.0"
-   git push origin v2.3.0
+   git tag -a v2.4.0 -m "WebsTools 2.4.0"
+   git push origin v2.4.0
    ```
 
-   O desde la web de GitHub: **Releases > Draft a new release**, etiqueta nueva `v2.3.0` sobre
+   O desde la web de GitHub: **Releases > Draft a new release**, etiqueta nueva `v2.4.0` sobre
    `main`, marca **Set as a pre-release** y publica. El workflow la completa y le quita la marca.
 
 No hay que adjuntar nada a mano. La etiqueta lanza

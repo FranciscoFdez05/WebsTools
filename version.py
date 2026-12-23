@@ -6,4 +6,4 @@ version_remota.py). Publicar una version nueva es cambiar este valor y subir una
 el mismo numero precedido de "v" (por ejemplo, v1.0.0): release.yml hace el resto.
 """
 
-VERSION = "2.3.0"
+VERSION = "2.4.0"

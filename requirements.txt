@@ -41,3 +41,5 @@ pyfiglet==1.0.4
 # oletools 0.60 usa su API antigua (camelCase), que una 4.x podria retirar
 oletools==0.60.2
 pyparsing==3.3.3
+# Escaner YARA (Archivos): motor de reglas YARA, con libyara incluida en sus ruedas
+yara-python==4.5.4

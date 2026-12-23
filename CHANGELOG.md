@@ -4,6 +4,34 @@ Todos los cambios reseñables de WebsTools. El formato sigue
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa
 [versionado semantico](https://semver.org/lang/es/).
 
+## [2.4.0] - 2026-12-23
+
+Seis herramientas nuevas para analizar capturas, malware, vulnerabilidades, logs y configuraciones.
+
+**Al actualizar desde la 2.3.0:** hay una dependencia nueva (`yara-python`). Usa la actualizacion completa,
+`./docker-update.sh` o `./install.sh --actualizar`: con "Traer cambios ahora" las rutas nuevas no
+funcionan hasta reiniciar y el Escaner YARA avisa de que le falta la biblioteca.
+
+### Anadido
+
+- **Analizar Captura de Red (PCAP)** en Analisis de Archivos: conversaciones, DNS, servidores TLS,
+  peticiones HTTP y credenciales en claro de un pcap o pcapng, con aviso de barridos de puertos y
+  suplantacion ARP.
+- **Escaner YARA** en Analisis de Archivos, con 13 reglas incluidas y las que quieras anadir.
+- **Buscador de CVE** en OSINT: CVSS, EPSS, si la CISA confirma que se explota, productos
+  afectados y las vulnerabilidades mas recientes de un producto.
+- **Reputacion de Hash, IP o Dominio** en OSINT: VirusTotal y AbuseIPDB, con la clave de cada uno
+  o la del servidor (`VIRUSTOTAL_API_KEY` y `ABUSEIPDB_API_KEY` en el `.env`).
+- **Analizador de Logs Web** en Utilidades: ataques, escaneres, fuerza bruta y trafico en logs de
+  nginx, Apache y Caddy.
+- **Auditor de Configuraciones** en Utilidades: fallos de seguridad en `sshd_config`, Dockerfile,
+  docker-compose y nginx.
+
+### Cambiado
+
+- El boton **Documentacion** de cada herramienta pasa a su cabecera, junto al enlace para volver, y
+  abre la guia encima del formulario.
+
 ## [2.3.0] - 2026-12-23
 
 Cifrado de archivos con contrasena e instalacion con la imagen Docker ya construida.

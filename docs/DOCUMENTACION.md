@@ -4,7 +4,7 @@ Que hace cada herramienta, que datos pide, un ejemplo con su captura y cuando us
 herramientas estan agrupadas por categoria y en el mismo orden en que aparecen en la aplicacion.
 
 En WebsTools, esta misma guia se abre con el boton **Documentacion** del pie de pagina, y cada
-herramienta muestra su apartado debajo del formulario.
+herramienta abre su apartado con el boton **Documentacion** de su cabecera.
 
 ## Indice
 
@@ -28,6 +28,8 @@ herramienta muestra su apartado debajo del formulario.
 - [Visor Hexadecimal](#archivos-visor-hexadecimal)
 - [Analizar Ejecutable (PE / ELF)](#archivos-analizar-ejecutable)
 - [Analizar Macros de Office](#archivos-analizar-macros)
+- [Analizar Captura de Red (PCAP)](#archivos-analizar-pcap)
+- [Escaner YARA](#archivos-escaner-yara)
 
 ### [Criptografia](#criptografia)
 
@@ -77,6 +79,8 @@ herramienta muestra su apartado debajo del formulario.
 - [Listas Negras (DNSBL)](#osint-listas-negras)
 - [Detector de Typosquatting](#osint-typosquatting)
 - [Politicas de Seguridad del Dominio](#osint-politicas-dominio)
+- [Buscador de CVE](#osint-buscar-cve)
+- [Reputacion de Hash, IP o Dominio](#osint-reputacion)
 
 ### [Redes](#redes)
 
@@ -118,6 +122,8 @@ herramienta muestra su apartado debajo del formulario.
 - [docker run a Compose](#utilidades-docker-run-compose)
 - [Generador de .htpasswd](#utilidades-htpasswd)
 - [Analizador de auth.log](#utilidades-analizar-auth-log)
+- [Analizador de Logs Web](#utilidades-analizar-log-web)
+- [Auditor de Configuraciones](#utilidades-auditar-configuracion)
 
 ### [Descargas](#descargas)
 
@@ -637,6 +643,86 @@ La macro de ejemplo se ejecuta sola al abrir el documento, descarga un archivo y
 - Extraer los indicadores (URLs, IPs) de un documento malicioso
 
 > **Ten en cuenta:** El documento no se abre ni se ejecuta. Un riesgo bajo no garantiza que sea inofensivo.
+
+<a id="archivos-analizar-pcap"></a>
+
+### Analizar Captura de Red (PCAP)
+
+Resume una captura de Wireshark o tcpdump sin instalar nada: equipos y puertos que hablan, nombres consultados por DNS, servidores a los que se conecta por TLS (SNI) y peticiones HTTP. Saca las credenciales que viajan sin cifrar (HTTP, FTP, POP3, IMAP, SMTP) y avisa de barridos de puertos y suplantacion ARP. Admite pcap y pcapng.
+
+#### Datos que pide
+
+| Campo | Detalles |
+| --- | --- |
+| Captura | Obligatorio. .pcap o .pcapng, por ejemplo de Wireshark o de `tcpdump -w red.pcap` |
+
+#### Como leer el resultado
+
+- **Avisos**: lo primero que conviene mirar, como credenciales en claro, barridos de puertos (100 o mas puertos de un mismo equipo) o varias MAC que dicen tener la misma IP.
+- **Conversaciones**: las 50 con mas trafico. El origen es quien envia el primer paquete.
+- **Servidores TLS**: el nombre que pide el cliente al conectar (SNI). El contenido cifrado no se puede leer.
+
+#### Ejemplo
+
+red.pcap recoge el trafico de un equipo que consulta dos dominios, se conecta por TLS y entra en un router por HTTP y en un FTP. Las dos contrasenas se leen en la captura porque viajan sin cifrar.
+
+![Analizar Captura de Red (PCAP) en funcionamiento](../static/img/documentacion/archivos/analizar-pcap.webp)
+
+#### Casos de uso
+
+- Ver a donde se conecta un dispositivo de tu red
+- Comprobar si una aplicacion envia contrasenas sin cifrar
+- Resolver un reto forense de un CTF
+
+> **Ten en cuenta:** Captura solo el trafico de redes y equipos tuyos o con permiso. El resultado muestra las contrasenas completas: no lo compartas sin revisarlo. De cada conexion se miran los primeros 16 KB, y como mucho un millon de paquetes.
+
+<a id="archivos-escaner-yara"></a>
+
+### Escaner YARA
+
+Escanea un archivo con reglas YARA y muestra las que coinciden, con las cadenas encontradas y su posicion. Incluye reglas para tecnicas habituales: empaquetado UPX, inyeccion de procesos, PowerShell que descarga y ejecuta, webshells, shells inversas, ransomware, mineros y claves expuestas. Puedes pegar o subir las tuyas.
+
+#### Datos que pide
+
+| Campo | Detalles |
+| --- | --- |
+| Archivo a escanear | Obligatorio |
+| Reglas incluidas | Opciones: `Usar`, `No usar` |
+| Tus reglas | Opcional. Archivo .yar |
+| O pega aqui tus reglas | Opcional. Se suman a las del archivo |
+
+#### Reglas incluidas
+
+| Regla | Que reconoce |
+| --- | --- |
+| `Prueba_Antivirus_EICAR` | El archivo de prueba de los antivirus, inofensivo |
+| `Empaquetado_UPX` | Ejecutables comprimidos con UPX |
+| `Inyeccion_De_Procesos_Windows` | Programas que pueden escribir y ejecutar codigo en otro proceso |
+| `Ejecutable_Incrustado` | Un ejecutable de Windows dentro de otro tipo de archivo |
+| `PowerShell_Descarga_Y_Ejecuta`, `PowerShell_Oculto` | PowerShell que descarga y ejecuta codigo, o que se esconde |
+| `Webshell_PHP`, `Shell_Inversa` | Puertas traseras web y consolas hacia otro equipo |
+| `Borrado_De_Copias_De_Seguridad` | Ordenes que borran las copias de Windows, tipicas del ransomware |
+| `Minero_De_Criptomonedas` | Conexion a un grupo de mineria |
+| `Persistencia_En_El_Registro` | Uso de las claves de arranque automatico de Windows |
+| `Clave_Privada_Expuesta`, `Credencial_De_Nube_O_Repositorio` | Claves privadas y tokens de AWS, GitHub, GitLab o Slack |
+
+#### Escribir una regla
+
+Una regla propia minima, que busca un texto sin distinguir mayusculas: `rule Mi_Regla { strings: $a = "factura" nocase condition: $a }`. Se pueden usar los modulos `pe`, `elf`, `math`, `hash`, `dotnet` y `time`, y las variables `filename` y `extension`. No se admite `include`.
+
+#### Ejemplo
+
+instalar.ps1 descarga un script y lo ejecuta en memoria. Coincide una regla incluida, con las cadenas que la han activado y su posicion en el archivo.
+
+![Escaner YARA en funcionamiento](../static/img/documentacion/archivos/escaner-yara.webp)
+
+#### Casos de uso
+
+- Triar un archivo sospechoso antes de abrirlo
+- Probar una regla propia contra una muestra
+- Buscar claves y tokens olvidados en un archivo
+
+> **Ten en cuenta:** Una coincidencia es un indicio, no una prueba, y que no haya ninguna no garantiza que el archivo sea seguro. Las reglas incluidas buscan tecnicas generales: para familias concretas de malware, usa una coleccion mantenida como YARA-Forge. El escaneo se corta a los 30 segundos.
 
 <a id="criptografia"></a>
 
@@ -1795,6 +1881,84 @@ Politicas que publica github.com y su puntuacion.
 - Encontrar a quien avisar de una vulnerabilidad (security.txt)
 - Comparar la madurez de seguridad de varios proveedores
 
+<a id="osint-buscar-cve"></a>
+
+### Buscador de CVE
+
+Busca un CVE en la NVD y muestra su descripcion, puntuacion CVSS, versiones afectadas y referencias, la probabilidad de que se explote en los proximos 30 dias (EPSS) y si la CISA confirma que ya se esta explotando (KEV). Con el nombre de un producto lista sus vulnerabilidades mas recientes.
+
+#### Datos que pide
+
+| Campo | Detalles |
+| --- | --- |
+| CVE o producto | Obligatorio. Hasta 5 CVE, tambien dentro de un texto, o el nombre de un producto. Ejemplo: `CVE-2021-44228` u `OpenSSH 8.2` |
+
+#### Como se calcula la prioridad
+
+| Prioridad | Cuando |
+| --- | --- |
+| Urgente | Esta en el catalogo KEV de la CISA: hay ataques confirmados |
+| Alta | EPSS del 10 % o mas, o CVSS de 9 o mas |
+| Media | CVSS entre 7 y 8,9 |
+| Normal | El resto de las puntuadas |
+
+CVSS mide lo grave que seria un ataque; EPSS, lo probable que es que ocurra en los proximos 30 dias. Un CVSS alto con un EPSS bajo suele poder esperar.
+
+#### Ejemplo
+
+Ficha de Log4Shell (CVE-2021-44228): gravedad maxima, probabilidad de explotacion cercana al 100 % y presente en el catalogo de vulnerabilidades explotadas.
+
+![Buscador de CVE en funcionamiento](../static/img/documentacion/osint/buscar-cve.webp)
+
+#### Casos de uso
+
+- Decidir que parches aplicar primero
+- Comprobar si te afecta una vulnerabilidad que sale en las noticias
+- Ver los fallos conocidos de la version que anuncia un servicio
+
+> **Ten en cuenta:** La busqueda por producto encuentra palabras en la descripcion: comprueba en la ficha si tu version esta afectada. La NVD admite pocas consultas seguidas (5 cada 30 segundos por servidor); si las agotas, espera un momento. Los CVE recien publicados pueden no tener puntuacion.
+
+<a id="osint-reputacion"></a>
+
+### Reputacion de Hash, IP o Dominio
+
+Pregunta a VirusTotal cuantos antivirus detectan un hash, una IP o un dominio y, para las IPs, a AbuseIPDB cuantas veces se ha denunciado. Solo se envia el dato que escribes, nunca un archivo. Necesita tu propia clave de API, gratuita en los dos servicios.
+
+#### Datos que pide
+
+| Campo | Detalles |
+| --- | --- |
+| Hash, IP o dominio | Obligatorio. MD5, SHA1 o SHA256; IP publica; o dominio |
+| Clave de VirusTotal | Vacia usa la del servidor, si la hay |
+| Clave de AbuseIPDB | Solo para IPs. Vacia usa la del servidor, si la hay |
+
+#### Conseguir las claves
+
+- **VirusTotal**: crea una cuenta en virustotal.com y copia la clave de tu perfil, en API key.
+- **AbuseIPDB**: crea una cuenta en abuseipdb.com y genera una clave en Account > API.
+
+El navegador no guarda las claves. Para no escribirlas cada vez, el administrador puede ponerlas en el `.env` del servidor (`VIRUSTOTAL_API_KEY` y `ABUSEIPDB_API_KEY`) y reiniciar; entonces cualquiera que use la aplicacion consulta con esa cuota, sin ver la clave.
+
+#### Como se decide el veredicto
+
+- **Malicioso**: lo detectan 5 motores o mas, o AbuseIPDB le da una confianza de abuso del 75 % o mas.
+- **Sospechoso**: lo detecta algun motor, o la confianza de abuso es del 25 % o mas.
+- **Sin detecciones** o **desconocido**: nadie lo senala, o ningun servicio lo conoce.
+
+#### Ejemplo
+
+Hash del archivo de prueba EICAR: lo detectan casi todos los motores. La captura usa datos de ejemplo.
+
+![Reputacion de Hash, IP o Dominio en funcionamiento](../static/img/documentacion/osint/reputacion.webp)
+
+#### Casos de uso
+
+- Saber si un archivo descargado es malware a partir de su SHA256
+- Comprobar una IP que aparece en los logs de tu servidor
+- Valorar un dominio que llega en un correo sospechoso
+
+> **Ten en cuenta:** Que un hash sea desconocido no significa que el archivo sea seguro. Solo se envia el dato que escribes, nunca un archivo. Para calcular el hash usa Generar Hashes. Las cuentas gratuitas tienen un limite de consultas y no permiten uso comercial.
+
 <a id="redes"></a>
 
 ## Redes
@@ -2712,6 +2876,76 @@ Cuenta los fallos de SSH por IP y por usuario, lista los accesos correctos y los
 - Ver quien esta intentando entrar por fuerza bruta en tu servidor
 - Comprobar si algun ataque llego a tener exito
 - Elegir que IPs bloquear o ajustar fail2ban
+
+<a id="utilidades-analizar-log-web"></a>
+
+### Analizador de Logs Web
+
+Resume un log de acceso: IPs, rutas, estados y horas con mas peticiones. Senala los intentos de inyeccion SQL, XSS, salto de directorio, ejecucion de comandos y Log4Shell, la busqueda de archivos sensibles y paneles, las herramientas de escaneo y la posible fuerza bruta, y destaca los ataques que recibieron un 200. Admite los formatos common y combined y el JSON de Caddy.
+
+#### Datos que pide
+
+| Campo | Detalles |
+| --- | --- |
+| access.log | Sin comprimir. Suele estar en /var/log/nginx o /var/log/apache2 |
+| O pega aqui las lineas del log | - |
+
+#### Como leer el resultado
+
+- **Avisos**: ataques que recibieron un 200, posible fuerza bruta (20 intentos o mas de una IP en la misma pagina de acceso) y busqueda de rutas (30 errores 404 o mas de una IP).
+- **Ataques**: una fila por IP y tipo. Empieza por las que tienen algo en Aceptadas: son las peticiones a las que el servidor respondio 200.
+- **Herramientas de escaneo**: programas como sqlmap, Nikto o Nuclei que se identifican en su User-Agent.
+
+#### Ejemplo
+
+203.0.113.45 prueba inyecciones y archivos sensibles, y el servidor le ha entregado /.env: es lo primero que hay que arreglar.
+
+![Analizador de Logs Web en funcionamiento](../static/img/documentacion/utilidades/analizar-log-web.webp)
+
+#### Casos de uso
+
+- Ver quien esta atacando tu web y si algo le ha funcionado
+- Encontrar los errores 404 y 5xx mas repetidos
+- Elegir que IPs bloquear en el cortafuegos
+
+> **Ten en cuenta:** Un 200 no confirma que el ataque funcionase: muchas webs responden 200 a todo. El log no guarda el cuerpo de las peticiones POST, asi que un ataque enviado ahi no se ve. Si hay un proxy delante, comprueba que el log guarda la IP del visitante y no la del proxy.
+
+<a id="utilidades-auditar-configuracion"></a>
+
+### Auditor de Configuraciones
+
+Revisa un archivo de configuracion y lista sus fallos de seguridad por gravedad, con la linea o el servicio y como arreglarlo: acceso de root por SSH, algoritmos debiles, contenedores privilegiados, secretos escritos en el archivo, bases de datos publicadas, TLS obsoleto o alias de nginx explotables.
+
+#### Datos que pide
+
+| Campo | Detalles |
+| --- | --- |
+| Tipo de archivo | Opciones: `Detectar automaticamente`, `sshd_config`, `Dockerfile`, `docker-compose`, `nginx` |
+| Archivo de configuracion | - |
+| O pega aqui su contenido | - |
+
+#### Que revisa
+
+| Archivo | Comprobaciones |
+| --- | --- |
+| `sshd_config` | Acceso de root y con contrasena, cuentas sin contrasena, algoritmos debiles, tuneles, registro y usuarios permitidos, tambien dentro de `Match` |
+| `Dockerfile` | Imagen sin version, usuario root, secretos en `ENV` y `ARG`, scripts descargados sin verificar y permisos 777 |
+| `docker-compose` | Contenedores privilegiados, `docker.sock`, carpetas del sistema, capacidades, secretos escritos y bases de datos publicadas |
+| `nginx` | TLS y cifrados obsoletos, `alias` que deja salir de la carpeta, inyeccion con `$uri`, SSRF, listados, HTTP sin redirigir y cabeceras de seguridad |
+
+#### Ejemplo
+
+Un docker-compose.yml con problemas habituales: docker.sock montado, una contrasena escrita y MySQL publicado en toda la red.
+
+![Auditor de Configuraciones en funcionamiento](../static/img/documentacion/utilidades/auditar-configuracion.webp)
+
+#### Casos de uso
+
+- Revisar un servidor antes de abrirlo a Internet
+- Comprobar un docker-compose.yml copiado de una guia
+- Repasar la configuracion despues de un cambio
+
+> **Ten en cuenta:** Solo revisa el archivo que le das, no el servidor: que no encuentre nada no garantiza que este bien configurado. En SSH, la salida de `sudo sshd -T` incluye los valores por defecto y los archivos incluidos. No cierres tu sesion de SSH hasta comprobar que puedes abrir otra.
 
 <a id="descargas"></a>
 

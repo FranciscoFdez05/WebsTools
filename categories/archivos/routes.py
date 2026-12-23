@@ -4,6 +4,8 @@ from urllib.parse import quote
 
 from flask import Blueprint, Response, jsonify, render_template, request
 
+from salida import jsonOrdenado
+
 from . import inspeccion, logic, macros, sandbox
 
 archivosBp = Blueprint("archivos", __name__, url_prefix="/archivos")
@@ -257,6 +259,35 @@ TOOLS = {
         "icono": '<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/><path d="M8 12l2 5 2-4 2 4 2-5"/>',
         "campos": [{"nombre": "archivo", "tipo": "file", "etiqueta": "Documento de Office"}],
     },
+    "analizar-pcap": {
+        "nombre": "Analizar Captura de Red (PCAP)",
+        "descripcion": "Conversaciones, DNS, servidores TLS, peticiones HTTP y credenciales en claro de una captura",
+        "detalle": "Resume una captura de Wireshark o tcpdump sin instalar nada: equipos y puertos que hablan, nombres consultados por DNS, servidores a los que se conecta por TLS (SNI) y peticiones HTTP. Saca las credenciales que viajan sin cifrar (HTTP, FTP, POP3, IMAP, SMTP) y avisa de barridos de puertos y suplantacion ARP. Admite pcap y pcapng.",
+        "casosUso": [
+            "Ver a donde se conecta un dispositivo de tu red",
+            "Comprobar si una aplicacion envia contrasenas sin cifrar",
+            "Resolver un reto forense de un CTF",
+        ],
+        "icono": '<path d="M2 12h4l2.5-7 4 14 3-9 1.5 4"/><circle cx="18.5" cy="16.5" r="2.7"/><path d="M20.5 18.5L23 21"/>',
+        "campos": [{"nombre": "archivo", "tipo": "file", "etiqueta": "Captura (.pcap, .pcapng)"}],
+    },
+    "escaner-yara": {
+        "nombre": "Escaner YARA",
+        "descripcion": "Busca en un archivo patrones de malware con reglas YARA incluidas o propias",
+        "detalle": "Escanea un archivo con reglas YARA y muestra las que coinciden, con las cadenas encontradas y su posicion. Incluye reglas para tecnicas habituales: empaquetado UPX, inyeccion de procesos, PowerShell que descarga y ejecuta, webshells, shells inversas, ransomware, mineros y claves expuestas. Puedes pegar o subir las tuyas.",
+        "casosUso": [
+            "Triar un archivo sospechoso antes de abrirlo",
+            "Probar una regla propia contra una muestra",
+            "Buscar claves y tokens olvidados en un archivo",
+        ],
+        "icono": '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8.5 7.5L12 12l3.5-4.5M12 12v5"/>',
+        "campos": [
+            {"nombre": "archivo", "tipo": "file", "etiqueta": "Archivo a escanear"},
+            {"nombre": "incluidas", "tipo": "select", "etiqueta": "Reglas incluidas", "opciones": ["Usar", "No usar"]},
+            {"nombre": "reglasArchivo", "tipo": "file", "etiqueta": "Tus reglas (.yar, opcional)", "requerido": False},
+            {"nombre": "reglas", "tipo": "textarea", "etiqueta": "O pega aqui tus reglas (opcional)"},
+        ],
+    },
 }
 
 
@@ -507,6 +538,33 @@ def apiVisorHexadecimal():
 @archivosBp.route("/api/analizar-ejecutable", methods=["POST"])
 def apiAnalizarEjecutable():
     return _ejecutarSobreArchivo("analizarEjecutable")
+
+
+@archivosBp.route("/api/analizar-pcap", methods=["POST"])
+def apiAnalizarPcap():
+    archivo = request.files.get("archivo")
+    if archivo is None:
+        return jsonify({"error": "Falta el archivo"}), 400
+    try:
+        return jsonOrdenado(sandbox.ejecutar("analizarPcap", archivo.read()))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@archivosBp.route("/api/escaner-yara", methods=["POST"])
+def apiEscanerYara():
+    archivo = request.files.get("archivo")
+    if archivo is None:
+        return jsonify({"error": "Falta el archivo"}), 400
+    reglas = request.form.get("reglas", "")
+    reglasArchivo = request.files.get("reglasArchivo")
+    if reglasArchivo is not None and reglasArchivo.filename:
+        reglas = f"{reglasArchivo.read().decode('utf-8', errors='replace')}\n{reglas}"
+    usarIncluidas = request.form.get("incluidas", "Usar") == "Usar"
+    try:
+        return jsonOrdenado(sandbox.ejecutar("escanearYara", archivo.read(), archivo.filename or "", reglas, usarIncluidas))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
 
 
 @archivosBp.route("/api/analizar-macros", methods=["POST"])

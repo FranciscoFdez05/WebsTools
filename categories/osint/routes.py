@@ -1,8 +1,9 @@
 from flask import Blueprint, jsonify, render_template, request
 
 from entrada import leerDatos
+from salida import jsonOrdenado
 
-from . import dominios, logic, recon
+from . import amenazas, dominios, logic, recon
 
 osintBp = Blueprint("osint", __name__, url_prefix="/osint")
 
@@ -328,6 +329,34 @@ TOOLS = {
         "icono": '<path d="M12 3l8 3v6c0 4.5-3.5 7.8-8 9-4.5-1.2-8-4.5-8-9V6z"/><path d="M8.5 10h7M8.5 13h7M8.5 16h4"/>',
         "campos": [{"nombre": "dominio", "tipo": "text", "etiqueta": "Dominio (ej. example.com)"}],
     },
+    "buscar-cve": {
+        "nombre": "Buscador de CVE",
+        "descripcion": "Gravedad, probabilidad de explotacion y productos afectados de una vulnerabilidad",
+        "detalle": "Busca un CVE en la NVD y muestra su descripcion, puntuacion CVSS, versiones afectadas y referencias, la probabilidad de que se explote en los proximos 30 dias (EPSS) y si la CISA confirma que ya se esta explotando (KEV). Con el nombre de un producto lista sus vulnerabilidades mas recientes.",
+        "casosUso": [
+            "Decidir que parches aplicar primero",
+            "Comprobar si te afecta una vulnerabilidad que sale en las noticias",
+            "Ver los fallos conocidos de la version que anuncia un servicio",
+        ],
+        "icono": '<path d="M8 9a4 4 0 0 1 8 0v5a4 4 0 0 1-8 0z"/><path d="M12 9v9M9 5.5L7.5 3.5M15 5.5l1.5-2M8 10L4 8M16 10l4-2M8 13H3.5M16 13h4.5M8.5 16L5 19M15.5 16l3.5 3"/>',
+        "campos": [{"nombre": "consulta", "tipo": "text", "etiqueta": "CVE o producto (ej. CVE-2021-44228 u OpenSSH 8.2)"}],
+    },
+    "reputacion": {
+        "nombre": "Reputacion de Hash, IP o Dominio",
+        "descripcion": "Consulta VirusTotal y AbuseIPDB para saber si un hash, una IP o un dominio es malicioso",
+        "detalle": "Pregunta a VirusTotal cuantos antivirus detectan un hash, una IP o un dominio y, para las IPs, a AbuseIPDB cuantas veces se ha denunciado. Solo se envia el dato que escribes, nunca un archivo. Necesita tu propia clave de API, gratuita en los dos servicios.",
+        "casosUso": [
+            "Saber si un archivo descargado es malware a partir de su SHA256",
+            "Comprobar una IP que aparece en los logs de tu servidor",
+            "Valorar un dominio que llega en un correo sospechoso",
+        ],
+        "icono": '<path d="M12 3l7 3v5c0 5-3.2 8.6-7 10-3.8-1.4-7-5-7-10V6z"/><path d="M8.5 15v-2M12 15V9M15.5 15v-4"/>',
+        "campos": [
+            {"nombre": "objetivo", "tipo": "text", "etiqueta": "Hash, IP o dominio", "requerido": True},
+            {"nombre": "claveVirusTotal", "tipo": "password", "etiqueta": "Clave de VirusTotal (vacia usa la del servidor, si la hay)"},
+            {"nombre": "claveAbuseIpdb", "tipo": "password", "etiqueta": "Clave de AbuseIPDB (solo para IPs; vacia usa la del servidor, si la hay)"},
+        ],
+    },
 }
 
 
@@ -566,6 +595,24 @@ def apiTyposquatting():
     datos = leerDatos()
     try:
         return jsonify(dominios.buscarTyposquatting(datos.get("dominio", "")))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@osintBp.route("/api/buscar-cve", methods=["POST"])
+def apiBuscarCve():
+    datos = leerDatos()
+    try:
+        return jsonOrdenado(amenazas.buscarCve(datos.get("consulta", "")))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@osintBp.route("/api/reputacion", methods=["POST"])
+def apiReputacion():
+    datos = leerDatos()
+    try:
+        return jsonOrdenado(amenazas.consultarReputacion(datos.get("objetivo", ""), datos.get("claveVirusTotal", ""), datos.get("claveAbuseIpdb", "")))
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
 

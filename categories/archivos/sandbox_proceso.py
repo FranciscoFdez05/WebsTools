@@ -78,6 +78,10 @@ HERRAMIENTAS = {
     "volcadoHexadecimal": Herramienta("inspeccion", "volcadoHexadecimal"),
     "analizarEjecutable": Herramienta("ejecutables", "analizarEjecutable"),
     "extraerMacros": Herramienta("macros_proceso", "analizar", precarga="oletools.olevba"),
+    "analizarPcap": Herramienta("pcap", "analizarPcap"),
+    "escanearYara": Herramienta("yara_proceso", "escanear"),
+    # un log de cientos de MB ocuparia el GIL de la app durante minutos
+    "analizarLogWeb": Herramienta("log_web", "analizar", paquete="categories.utilidades"),
     # Pillow y zbar son bibliotecas nativas leyendo una imagen subida
     "leerQr": Herramienta("qr_proceso", "leerQr", paquete="categories.utilidades"),
     # re no admite plazo: una expresion con retroceso catastrofico bloquearia el GIL de la app

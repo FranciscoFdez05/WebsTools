@@ -1,8 +1,10 @@
 from flask import Blueprint, Response, jsonify, redirect, render_template, request, url_for
 
+from categories.archivos import sandbox
 from entrada import leerDatos
+from salida import jsonOrdenado
 
-from . import logic, sysadmin
+from . import auditoria_config, logic, sysadmin
 
 utilidadesBp = Blueprint("utilidades", __name__, url_prefix="/utilidades")
 
@@ -239,6 +241,37 @@ TOOLS = {
             {"nombre": "texto", "tipo": "textarea", "etiqueta": "O pega aqui las lineas del log"},
         ],
     },
+    "analizar-log-web": {
+        "nombre": "Analizador de Logs Web",
+        "descripcion": "Trafico, ataques y escaneos en el log de acceso de nginx, Apache o Caddy",
+        "detalle": "Resume un log de acceso: IPs, rutas, estados y horas con mas peticiones. Senala los intentos de inyeccion SQL, XSS, salto de directorio, ejecucion de comandos y Log4Shell, la busqueda de archivos sensibles y paneles, las herramientas de escaneo y la posible fuerza bruta, y destaca los ataques que recibieron un 200. Admite los formatos common y combined y el JSON de Caddy.",
+        "casosUso": [
+            "Ver quien esta atacando tu web y si algo le ha funcionado",
+            "Encontrar los errores 404 y 5xx mas repetidos",
+            "Elegir que IPs bloquear en el cortafuegos",
+        ],
+        "icono": '<circle cx="9.5" cy="9.5" r="6.5"/><path d="M3 9.5h13M9.5 3c2.4 2 2.4 11 0 13M9.5 3c-2.4 2-2.4 11 0 13"/><path d="M13 20h8M16 17h5M19 14h2"/>',
+        "campos": [
+            {"nombre": "archivo", "tipo": "file", "etiqueta": "access.log", "requerido": False},
+            {"nombre": "texto", "tipo": "textarea", "etiqueta": "O pega aqui las lineas del log"},
+        ],
+    },
+    "auditar-configuracion": {
+        "nombre": "Auditor de Configuraciones",
+        "descripcion": "Fallos de seguridad en sshd_config, Dockerfile, docker-compose y nginx",
+        "detalle": "Revisa un archivo de configuracion y lista sus fallos de seguridad por gravedad, con la linea o el servicio y como arreglarlo: acceso de root por SSH, algoritmos debiles, contenedores privilegiados, secretos escritos en el archivo, bases de datos publicadas, TLS obsoleto o alias de nginx explotables.",
+        "casosUso": [
+            "Revisar un servidor antes de abrirlo a Internet",
+            "Comprobar un docker-compose.yml copiado de una guia",
+            "Repasar la configuracion despues de un cambio",
+        ],
+        "icono": '<rect x="4" y="4" width="13" height="17" rx="1.5"/><path d="M8 4V2.8h5V4"/><path d="M7 9.5l1.2 1.2L10.5 8.5M7 15.5l1.2 1.2 2.3-2.2M12.5 10h2M12.5 16h1"/><path d="M20 9v5M20 17v.5"/>',
+        "campos": [
+            {"nombre": "tipo", "tipo": "select", "etiqueta": "Tipo de archivo", "opciones": list(auditoria_config.TIPOS_CONFIGURACION)},
+            {"nombre": "archivo", "tipo": "file", "etiqueta": "Archivo de configuracion", "requerido": False},
+            {"nombre": "texto", "tipo": "textarea", "etiqueta": "O pega aqui su contenido"},
+        ],
+    },
 }
 
 
@@ -413,5 +446,30 @@ def apiAnalizarAuthLog():
         texto = leerDatos().get("texto", "")
     try:
         return jsonify(sysadmin.analizarAuthLog(texto))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+def _textoSubidoOPegado() -> bytes:
+    """El archivo subido o, si no se eligio ninguno, el texto pegado."""
+    archivo = request.files.get("archivo")
+    if archivo is not None and archivo.filename:
+        return archivo.read()
+    return leerDatos().get("texto", "").encode("utf-8")
+
+
+@utilidadesBp.route("/api/analizar-log-web", methods=["POST"])
+def apiAnalizarLogWeb():
+    try:
+        return jsonOrdenado(sandbox.ejecutar("analizarLogWeb", _textoSubidoOPegado()))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@utilidadesBp.route("/api/auditar-configuracion", methods=["POST"])
+def apiAuditarConfiguracion():
+    tipo = leerDatos().get("tipo") or auditoria_config.AUTODETECTAR
+    try:
+        return jsonOrdenado(auditoria_config.auditarConfiguracion(_textoSubidoOPegado().decode("utf-8", errors="replace"), tipo))
     except ValueError as error:
         return jsonify({"error": str(error)}), 400

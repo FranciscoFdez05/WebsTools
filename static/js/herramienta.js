@@ -19,6 +19,8 @@ const SIGLAS = {
     qr: "QR", pdf: "PDF", html: "HTML", css: "CSS", js: "JS", xml: "XML", json: "JSON",
     utc: "UTC", iso: "ISO", pe: "PE", sqlite: "SQLite", whois: "WHOIS",
     http: "HTTP", https: "HTTPS", urls: "URLs", axfr: "AXFR", nsfw: "NSFW", tcp: "TCP",
+    cve: "CVE", cvss: "CVSS", epss: "EPSS", kev: "KEV", tls: "TLS", ips: "IPs",
+    virustotal: "VirusTotal", abuseipdb: "AbuseIPDB",
 };
 
 document.addEventListener("DOMContentLoaded", () => {

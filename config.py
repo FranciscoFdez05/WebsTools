@@ -130,6 +130,11 @@ class Config:
         "https://raw.githubusercontent.com/sherlock-project/sherlock/master/sherlock_project/resources/data.json",
     )
 
+    # claves de la herramienta Reputacion para quien no ponga la suya. Vacias = cada uno la suya.
+    # "or" por lo mismo que ajustesPassword: docker-compose pasa la variable vacia si no se define
+    virusTotalClave = os.environ.get("VIRUSTOTAL_API_KEY", "").strip() or _leerStr("osint", "virusTotalClave", "").strip()
+    abuseIpdbClave = os.environ.get("ABUSEIPDB_API_KEY", "").strip() or _leerStr("osint", "abuseIpdbClave", "").strip()
+
     # por defecto NO: las herramientas OSINT que visitan una URL o un host ajeno rechazan IPs
     # privadas, de loopback y de enlace local (SSRF); true las permite, para una red de laboratorio
     osintPermitirRedesInternas = _leerBool("osint", "permitirRedesInternas", False)
