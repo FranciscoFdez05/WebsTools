@@ -43,15 +43,27 @@ jobs:
         env:
           TOKEN: ${{ github.token }}
         run: |
-          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          set -o pipefail
+          # el final de la salida va en el aviso de error, que se ve sin abrir el registro
+          log="$RUNNER_TEMP/imagen.log"
+          trap 'echo "::error::$(tail -n 8 "$log" | tr "\r\n" "  ")"' ERR
+          subir() {
+            for intento in 1 2 3; do
+              if docker push "$1" 2>&1 | tee "$log"; then return 0; fi
+              echo "Fallo al subir $1 (intento $intento de 3)"
+              sleep 15
+            done
+            return 1
+          }
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin 2>&1 | tee "$log"
           # la etiqueta source enlaza el paquete con el repositorio
           docker build \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.version=$VERSION" \
             --label "org.opencontainers.image.licenses=MIT" \
-            -t "$IMAGEN:$VERSION" -t "$IMAGEN:latest" .
-          docker push "$IMAGEN:$VERSION"
-          docker push "$IMAGEN:latest"
+            -t "$IMAGEN:$VERSION" -t "$IMAGEN:latest" . 2>&1 | tee "$log"
+          subir "$IMAGEN:$VERSION"
+          subir "$IMAGEN:latest"
 
       - name: Crear la release
         env:
