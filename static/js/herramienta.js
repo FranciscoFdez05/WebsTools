@@ -22,6 +22,15 @@ const SIGLAS = {
 };
 
 document.addEventListener("DOMContentLoaded", () => {
+    const botonDocumentacion = document.getElementById("botonDocumentacion");
+    const documentacion = document.getElementById("documentacion");
+    if (botonDocumentacion && documentacion) {
+        botonDocumentacion.addEventListener("click", () => {
+            documentacion.hidden = !documentacion.hidden;
+            botonDocumentacion.setAttribute("aria-expanded", String(!documentacion.hidden));
+        });
+    }
+
     const formulario = document.getElementById("formHerramienta");
     if (!formulario) {
         return;

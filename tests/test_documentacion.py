@@ -71,7 +71,10 @@ def test_paginaHerramientaMuestraSoloSuSeccion(cliente):
 
     assert "Como funciona y cuando usarla" not in html
     assert html.count('class="documentacionHerramienta"') == 1
-    assert '<details class="desplegableDocumentacion">' in html
+    cabecera = html[html.index('<header class="cabeceraHerramienta">'):]
+    cabecera = cabecera[:cabecera.index("</header>")]
+    assert cabecera.index('id="botonDocumentacion"') < cabecera.index('class="enlaceVolver"')
+    assert 'id="documentacion" aria-labelledby="botonDocumentacion" hidden>' in html
     assert "img/documentacion/archivos/verificar-hash.webp?v=" in html
     assert "img/documentacion/archivos/generar-hashes.webp" not in html
     assert 'href="/documentacion#archivos-verificar-hash"' in html

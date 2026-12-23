@@ -1235,7 +1235,7 @@ body.paginaHerramienta .cabeceraHerramienta {
     margin-bottom: 0;
 }
 
-/* en estrecho el enlace le quitaria el ancho al titulo: pasa a su propia linea, encima */
+/* en estrecho el enlace y el boton le quitarian el ancho al titulo: pasan a su propia linea, encima */
 @media (max-width: 760px) {
     body.paginaHerramienta .cabeceraHerramienta {
         flex-wrap: wrap;
@@ -1243,6 +1243,17 @@ body.paginaHerramienta .cabeceraHerramienta {
     }
 
     .cabeceraHerramienta .enlaceVolver {
+        order: -3;
+        flex: 1;
+    }
+
+    .cabeceraHerramienta .botonDocumentacion {
+        order: -2;
+    }
+
+    /* salto de linea: el icono y el titulo bajan juntos a la segunda fila */
+    body.paginaHerramienta .cabeceraHerramienta::before {
+        content: "";
         order: -1;
         flex-basis: 100%;
     }
@@ -1275,30 +1286,25 @@ body.paginaHerramienta .cabeceraHerramienta {
     font-size: 1.15rem;
 }
 
-/* plegada solo se ve el boton, sin la tarjeta alrededor */
-.documentacionHerramienta:has(> .desplegableDocumentacion:not([open])) {
-    padding: 0;
-    background-color: transparent;
-    border-color: transparent;
-}
-
-.desplegableDocumentacion summary {
+/* boton de la cabecera de la herramienta que despliega la seccion */
+.botonDocumentacion {
     display: inline-flex;
+    flex-shrink: 0;
     align-items: center;
     gap: 0.6rem;
-    padding: 0.5rem 1rem;
+    padding: 0.45rem 0.9rem;
     background-color: var(--bg-card);
     border: 1px solid var(--border);
     border-radius: 8px;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 0.88rem;
+    font-weight: 600;
     cursor: pointer;
-    list-style: none;
+    transition: border-color var(--transicion);
 }
 
-.desplegableDocumentacion summary::-webkit-details-marker {
-    display: none;
-}
-
-.desplegableDocumentacion summary::after {
+.botonDocumentacion::after {
     content: "";
     width: 0.45rem;
     height: 0.45rem;
@@ -1307,26 +1313,21 @@ body.paginaHerramienta .cabeceraHerramienta {
     transform: translateY(-25%) rotate(45deg);
 }
 
-.desplegableDocumentacion[open] summary::after {
+.botonDocumentacion[aria-expanded="true"]::after {
     transform: translateY(25%) rotate(225deg);
 }
 
-.desplegableDocumentacion[open] summary {
-    margin-bottom: 0.8rem;
-}
-
-.desplegableDocumentacion summary:hover {
+.botonDocumentacion:hover {
     border-color: var(--accent);
 }
 
-.desplegableDocumentacion summary:focus-visible {
+.botonDocumentacion:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
 }
 
-.desplegableDocumentacion summary h2 {
-    margin: 0;
-    font-size: 0.92rem;
+.paginaHerramienta .documentacionHerramienta {
+    margin: 0 0 1.25rem;
 }
 
 .documentacionHerramienta h4 {
