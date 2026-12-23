@@ -27,6 +27,11 @@ actualizacion completa, `./docker-update.sh` o `./install.sh --actualizar`.
   pasado todas las pruebas.
 - La documentacion de cada herramienta aparece plegada y se abre con el boton **Documentacion**.
 
+### Corregido
+
+- Una expresion regular que se colgaba podia dar "el proceso de analisis termino sin respuesta" en
+  vez del aviso de retroceso catastrofico.
+
 ## [2.2.0] - 2026-12-22
 
 Documentacion de las 123 herramientas, con capturas y casos de uso.

@@ -380,6 +380,8 @@ def test_linux_fork_servidorSinSecretosEnElEntorno(conServidorFork, monkeypatch)
 @soloLinux
 def test_linux_fork_variasPeticionesALaVez(conServidorFork, monkeypatch):
     monkeypatch.setattr(Config, "sandboxMaxSimultaneos", 4)
+    # las 8 caben: 4 en marcha y 4 en cola. Con el maximo por defecto alguna se rechaza (503)
+    monkeypatch.setattr(Config, "sandboxMaxEnEspera", 8)
     resultados = []
     hilos = [threading.Thread(target=lambda i=i: resultados.append(sandbox.ejecutar("generarHashes", bytes([i])))) for i in range(8)]
     for hilo in hilos:

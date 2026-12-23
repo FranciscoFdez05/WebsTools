@@ -45,6 +45,10 @@ logger = logging.getLogger(__name__)
 
 RUTA_PROCESO_SANDBOX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sandbox_proceso.py")
 MAX_BYTES_DIAGNOSTICO = 4096
+# el limite de CPU del kernel es la red de seguridad por si nadie corta el proceso. Igual al
+# plazo, a veces saltaba antes que el y el usuario veia "termino sin respuesta" en vez del aviso
+# de que se habia agotado el tiempo
+MARGEN_CPU_SEGUNDOS = 2
 # entrada del panel Dev de la peticion en curso. Por contexto y no por argumento: los tests
 # sustituyen _lanzar y _lanzarConFork con su firma actual
 _procesoActual: ContextVar["registro_procesos.ProcesoEnCurso | None"] = ContextVar("procesoSandbox", default=None)
@@ -292,7 +296,7 @@ def _lanzarConFork(nombreHerramienta: str, peticion: bytes, plazoSegundos: int) 
         tempfile.TemporaryFile() as diagnostico,
     ):
         orden = Orden(
-            nombreHerramienta, _memoriaPara(nombreHerramienta), plazoSegundos, bool(Config.sandboxExigirAislamiento),
+            nombreHerramienta, _memoriaPara(nombreHerramienta), plazoSegundos + MARGEN_CPU_SEGUNDOS, bool(Config.sandboxExigirAislamiento),
             directorioTemporal,
         )
         codigoSalida = _servidorFork.ejecutar(
@@ -346,7 +350,7 @@ def _lanzarProceso(nombreHerramienta: str, peticion: bytes, plazoSegundos: int) 
         proceso = subprocess.run(
             [
                 sys.executable, "-I", RUTA_PROCESO_SANDBOX, nombreHerramienta, str(_memoriaPara(nombreHerramienta)),
-                str(plazoSegundos), str(int(Config.sandboxExigirAislamiento)), str(descriptorPid),
+                str(plazoSegundos + MARGEN_CPU_SEGUNDOS), str(int(Config.sandboxExigirAislamiento)), str(descriptorPid),
             ],
             input=peticion, stdout=salida, stderr=diagnostico, check=False, timeout=plazoSegundos,
             cwd=directorioTemporal, env=_entornoMinimo(directorioTemporal), **opcionesGrupo,

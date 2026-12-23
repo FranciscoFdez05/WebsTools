@@ -195,7 +195,8 @@ def test_linux_noSobreviveNingunDescendiente(suplantarProceso):
                 # un zombi ya esta muerto: solo falta que lo recoja el init del contenedor
                 if estado.read().rsplit(")", 1)[1].split()[0] == "Z":
                     return
-        except FileNotFoundError:
+        # ProcessLookupError: desaparecio entre abrir el fichero y leerlo
+        except (FileNotFoundError, ProcessLookupError):
             return
         time.sleep(0.1)
     pytest.fail("el proceso hijo sigue vivo")
