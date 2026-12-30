@@ -27,6 +27,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
+# licencias de lo que lleva la imagen, con las versiones que se acaban de instalar
+RUN python tools/avisos_licencias.py THIRD-PARTY-NOTICES.txt
+
 EXPOSE 8500
 
 # arranca como root solo para dejar data/ a nombre del dueno del clon y baja a ese usuario

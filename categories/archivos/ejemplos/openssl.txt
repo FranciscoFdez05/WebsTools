@@ -1,0 +1,1 @@
+openssl enc -d -aes-@BITS_CLAVE@-cbc -pbkdf2 -md sha256 -iter @ITERACIONES@ -in archivo.enc -out salida

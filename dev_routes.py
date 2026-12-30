@@ -1,4 +1,4 @@
-"""Rutas de las pestanas Logs, Procesos y Sandbox del panel Dev. Sin logica propia.
+"""Rutas de las pestanas Logs, Procesos, Sandbox y Entorno del panel Dev. Sin logica propia.
 
     GET  /api/dev/logs                     lineas nuevas del log (?desde=, ?nivel=, ?texto=)
     POST /api/dev/logs/limpiar             vacia el buffer de logs
@@ -6,6 +6,9 @@
     POST /api/dev/procesos/<id>/matar      mata un proceso del registro
     POST /api/dev/streams/<id>/finalizar   corta un stream de VLC
     GET  /api/dev/sandbox                  ajustes vigentes, turnos y servidor de fork
+    GET  /api/dev/entorno                  estado de .venv y Pythons con los que se puede rehacer
+    GET  /api/dev/entorno/progreso         como va la reconstruccion
+    POST /api/dev/entorno/recrear          rehace .venv ({"version": "3.13.9"})
 
 Todas son del administrador: app.py las anade a VISTAS_PROTEGIDAS (VISTAS_DEV), igual que las
 de errores. Los logs pueden llevar IPs de clientes y el codigo de un solo uso de Ajustes.
@@ -15,6 +18,7 @@ import sys
 
 from flask import Blueprint, jsonify, request
 
+import entorno_python
 import registro_logs
 import registro_procesos
 
@@ -22,10 +26,11 @@ devBp = Blueprint("dev", __name__)
 
 VISTAS_DEV = frozenset({
     "dev.apiLogs", "dev.apiLimpiarLogs", "dev.apiProcesos", "dev.apiMatarProceso",
-    "dev.apiFinalizarStream", "dev.apiSandbox",
+    "dev.apiFinalizarStream", "dev.apiSandbox", "dev.apiEntorno", "dev.apiProgresoEntorno",
+    "dev.apiRecrearEntorno",
 })
 # el panel refresca logs y procesos cada pocos segundos: no deben gastar el cupo general
-VISTAS_DEV_SIN_LIMITE = ("dev.apiLogs", "dev.apiProcesos", "dev.apiSandbox")
+VISTAS_DEV_SIN_LIMITE = ("dev.apiLogs", "dev.apiProcesos", "dev.apiSandbox", "dev.apiProgresoEntorno")
 
 MODULO_STREAMS = "categories.utilidades.streams_vlc"
 MODULO_SANDBOX = "categories.archivos.sandbox"
@@ -90,3 +95,26 @@ def apiSandbox():
     if sandbox is None:
         return jsonify({"error": "Analisis de Archivos no esta cargado (ver la pestana Errores).", "codigo": 503}), 503
     return jsonify(sandbox.estadoPanel())
+
+
+@devBp.route("/api/dev/entorno")
+def apiEntorno():
+    return jsonify(entorno_python.estadoPanel())
+
+
+@devBp.route("/api/dev/entorno/progreso")
+def apiProgresoEntorno():
+    return jsonify(entorno_python.gestor.progreso())
+
+
+@devBp.route("/api/dev/entorno/recrear", methods=["POST"])
+def apiRecrearEntorno():
+    datos = request.get_json(silent=True)
+    version = datos.get("version") if isinstance(datos, dict) else None
+    if not isinstance(version, str) or not version:
+        return jsonify({"error": "Falta la version de Python.", "codigo": 400}), 400
+    try:
+        entorno_python.gestor.iniciar(version)
+    except entorno_python.ErrorEntornoPython as error:
+        return jsonify({"error": str(error), "codigo": 409}), 409
+    return jsonify({"mensaje": "Rehaciendo .venv."}), 202

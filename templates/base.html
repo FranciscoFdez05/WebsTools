@@ -81,10 +81,10 @@
             {% endif %}
             {% endif %}
             {% if panelDev %}
-            <!-- panel Dev (solo administrador): errores tolerados, logs, procesos y sandbox -->
+            <!-- panel Dev (solo administrador): errores tolerados, logs, procesos, sandbox y entorno -->
             <button type="button" class="botonDev{% if panelDev.errores %} botonDev--conErrores{% endif %}" id="botonDev"
                     aria-haspopup="dialog" aria-controls="ventanaDev"
-                    title="Panel Dev: errores, logs, procesos y sandbox" aria-label="Panel Dev">
+                    title="Panel Dev: errores, logs, procesos, sandbox y entorno" aria-label="Panel Dev">
                 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 7 5 5-5 5M12.5 18H19" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <span class="contadorDev" id="contadorDev"
                     {% if not panelDev.errores %}hidden{% endif %}>{{ panelDev.errores }}</span></button>
@@ -173,6 +173,9 @@
          data-limpiar-logs-url="{{ url_for('dev.apiLimpiarLogs') }}"
          data-procesos-url="{{ url_for('dev.apiProcesos') }}"
          data-sandbox-url="{{ url_for('dev.apiSandbox') }}"
+         data-entorno-url="{{ url_for('dev.apiEntorno') }}"
+         data-progreso-entorno-url="{{ url_for('dev.apiProgresoEntorno') }}"
+         data-recrear-entorno-url="{{ url_for('dev.apiRecrearEntorno') }}"
          data-matar-url="{{ url_for('dev.apiMatarProceso', idProceso=0) }}"
          data-finalizar-stream-url="{{ url_for('dev.apiFinalizarStream', idStream='__ID__') }}">
         <div class="ventanaActualizacion ventanaDev" role="dialog" aria-modal="true" aria-labelledby="tituloVentanaDev">
@@ -190,6 +193,8 @@
                         aria-selected="false" data-pestana="procesos">Procesos</button>
                 <button type="button" class="pestanaDev" role="tab" id="pestanaDevSandbox" aria-controls="panelDevSandbox"
                         aria-selected="false" data-pestana="sandbox">Sandbox</button>
+                <button type="button" class="pestanaDev" role="tab" id="pestanaDevEntorno" aria-controls="panelDevEntorno"
+                        aria-selected="false" data-pestana="entorno">Entorno</button>
             </div>
 
             <section class="panelDev" role="tabpanel" id="panelDevErrores" aria-labelledby="pestanaDevErrores" data-pestana="errores">
@@ -241,6 +246,19 @@
                 <dl class="datosDev" id="sandboxDevDatos"></dl>
                 <p class="notaVentana">Los ajustes del sandbox se cambian en
                     <a href="{{ url_for('ajustes') }}#limites">Ajustes &gt; Limites</a> y se aplican sin reiniciar.</p>
+            </section>
+
+            <section class="panelDev" role="tabpanel" id="panelDevEntorno" aria-labelledby="pestanaDevEntorno" data-pestana="entorno" hidden>
+                <p class="resumenActualizacion" id="entornoDevResumen" aria-live="polite"></p>
+                <dl class="datosDev" id="entornoDevDatos"></dl>
+                <p class="avisoVentana" id="entornoDevAviso" hidden></p>
+                <div class="filtrosLogsDev">
+                    <select id="entornoDevVersion" aria-label="Python con el que crear .venv" disabled></select>
+                    <button type="button" class="botonSecundario" id="entornoDevRecrear" disabled>Recrear .venv</button>
+                </div>
+                <pre class="trazaDev" id="entornoDevSalida" tabindex="0" aria-label="Salida de la instalacion" hidden></pre>
+                <p class="notaVentana">Si WebsTools no arranca porque .venv esta roto, haz lo mismo desde una terminal en la
+                    carpeta del proyecto: <code id="entornoDevComando"></code></p>
             </section>
 
             <div class="accionesVentana">

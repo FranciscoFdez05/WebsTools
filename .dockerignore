@@ -26,6 +26,7 @@ data/
 
 # material del repositorio que no hace falta para ejecutar la app
 img/
+assets/
 .github/
 *.md
 !README.md

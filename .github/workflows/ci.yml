@@ -83,6 +83,13 @@ jobs:
           done
           echo "La aplicacion no respondio a /healthz:" && docker logs webstools-ci && exit 1
 
+      - name: Comprobar que la imagen lleva los avisos de licencias
+        run: |
+          docker run --rm --entrypoint cat webstools:ci THIRD-PARTY-NOTICES.txt > avisos.txt
+          for texto in 'holehe [0-9]' 'pcodedmp [0-9]' 'yara-python [0-9]' ' *GNU GENERAL PUBLIC LICENSE'; do
+            grep -m1 -E "^$texto" avisos.txt
+          done
+
       - name: Comprobar que la imagen no lleva el repositorio dentro
         run: docker run --rm --entrypoint sh webstools:ci -c '! test -e /app/.git'
 
@@ -90,14 +97,49 @@ jobs:
       - name: Instalar desde el paquete de la release
         run: |
           version="$(sed -n 's/^VERSION = "\(.*\)"/\1/p' version.py)"
-          docker tag webstools:ci "ghcr.io/franciscofdez05/webstools:v$version"
+          docker tag webstools:ci "ghcr.io/franciscofdez05/webstools:$version"
           sh tools/empaquetar_release.sh "$RUNNER_TEMP"
-          cd "$RUNNER_TEMP" && tar -xzf "webstools-docker-v$version.tar.gz" && cd webstools
+          cd "$RUNNER_TEMP" && tar -xzf "webstools-docker-$version.tar.gz" && cd webstools
           ./webstools.sh || { docker compose logs; exit 1; }
           curl -fsS http://127.0.0.1:8580/healthz | grep -F "\"$version\""
           grep -Eq '^AJUSTES_PASSWORD=.+' .env
           # data/ tiene que seguir siendo del usuario que lo lanza, o el vigilante no podria escribir
           test "$(stat -c %u data/tmp)" = "$(id -u)"
+          docker compose down
+
+      # la release publicada, con ajustes y datos propios, pasa a la imagen y el paquete de aqui. Se
+      # simulan solo las dos descargas de la version nueva, que todavia no existe en GitHub
+      - name: Actualizar desde la ultima release publicada
+        run: |
+          version="$(sed -n 's/^VERSION = "\(.*\)"/\1/p' version.py)"
+          repositorio="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          anterior="$(curl -fsSL -o /dev/null -w '%{url_effective}' "$repositorio/releases/latest")"
+          anterior="${anterior##*/v}"
+          if [ "$anterior" = "$version" ]; then echo "La $version ya esta publicada."; exit 0; fi
+          mkdir "$RUNNER_TEMP/actualizar" && cd "$RUNNER_TEMP/actualizar"
+          for nombre in "$anterior" "v$anterior"; do
+            curl -fsSL -o anterior.tar.gz "$repositorio/releases/download/v$anterior/webstools-docker-$nombre.tar.gz" && break
+          done
+          tar -xzf anterior.tar.gz && cd webstools
+          ./webstools.sh
+          cp .env ../env.antes
+          sed -i 's/^maxUploadMb.*/maxUploadMb = 123/' config.ini && grep -x 'maxUploadMb = 123' config.ini
+          echo dato > data/tmp/dato.txt
+
+          mkdir ../bin
+          printf '#!/bin/sh\ncase "$*" in "pull "*:%s|"pull "*:v%s) exit 0 ;; esac\nexec %s "$@"\n' \
+            "$version" "$version" "$(command -v docker)" > ../bin/docker
+          printf '#!/bin/sh\ncase "$*" in *webstools-docker-%s.tar.gz|*webstools-docker-v%s.tar.gz) exec cp "%s" "$3" ;; esac\nexec %s "$@"\n' \
+            "$version" "$version" "$RUNNER_TEMP/webstools-docker-$version.tar.gz" "$(command -v curl)" > ../bin/curl
+          chmod +x ../bin/*
+          docker tag webstools:ci "ghcr.io/franciscofdez05/webstools:v$version"
+          PATH="$RUNNER_TEMP/actualizar/bin:$PATH" ./webstools.sh --actualizar "$version" || { docker compose logs; exit 1; }
+
+          curl -fsS http://127.0.0.1:8580/healthz | grep -F "\"$version\""
+          grep -x 'maxUploadMb = 123' config.ini && grep -x dato data/tmp/dato.txt && cmp .env ../env.antes
+          test "$(docker ps --filter name=webtools --format '{{.Names}}' | wc -l)" = 2
+          # con el script nuevo ya instalado se sigue pudiendo arrancar
+          ./webstools.sh && curl -fsS http://127.0.0.1:8580/healthz | grep -F "\"$version\""
           docker compose down
 
   instalacion:
@@ -157,7 +199,9 @@ jobs:
       - name: Comprobar el badge de version del README
         run: |
           declarada="$(python -c 'import version; print(version.VERSION)')"
-          if ! grep -q "badge/versi%C3%B3n-v$declarada-blue" README.md; then
-            echo "::error::El badge de version del README no dice v$declarada. Actualizalo antes de publicar."
-            exit 1
-          fi
+          for insignia in "README.md:versi%C3%B3n" "README.en.md:version"; do
+            if ! grep -q "badge/${insignia#*:}-$declarada-" "${insignia%%:*}"; then
+              echo "::error::El badge de version de ${insignia%%:*} no dice $declarada. Actualizalo antes de publicar."
+              exit 1
+            fi
+          done

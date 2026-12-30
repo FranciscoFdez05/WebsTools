@@ -1,6 +1,7 @@
-# Publica una version al subir su etiqueta (git push origin v2.5.0): repite la CI entera y, solo
+# Publica una version al subir su etiqueta (git push origin v2.6.0): repite la CI entera y, solo
 # si pasa, sube la imagen a ghcr.io (amd64 y arm64) y deja la release en borrador con las notas del
-# CHANGELOG. Los servidores no avisan de la version nueva hasta que se publica a mano el borrador.
+# CHANGELOG. Los servidores no avisan de la version nueva hasta que se publica a mano el borrador, que
+# es tambien cuando latest.yml mueve la etiqueta latest de la imagen.
 name: Release
 
 on:
@@ -32,12 +33,15 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           echo "VERSION=$version" >> "$GITHUB_ENV"
-          awk -v cabecera="## [v$version]" '/^## \[/{dentro = index($0, cabecera) == 1; next} dentro' CHANGELOG.md > notas.md
+          awk -v cabecera="## [$version]" '/^## \[/{dentro = index($0, cabecera) == 1; next} dentro' CHANGELOG.md > notas.md
           if ! grep -q '[^[:space:]]' notas.md; then
-            echo "::error::El CHANGELOG no tiene la seccion [v$version]"
+            echo "::error::El CHANGELOG no tiene la seccion [$version]"
             exit 1
           fi
+          sed "s/@VERSION@/$version/g" despliegue/notas_instalacion.md >> notas.md
           sh tools/empaquetar_release.sh dist
+          # el actualizador de la 2.5.0 solo busca los nombres con "v" (tambien el de la imagen)
+          cp "dist/webstools-docker-$version.tar.gz" "dist/webstools-docker-v$version.tar.gz"
           (cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
 
       # lo publicado no se sustituye: una version mala se corrige con otra nueva
@@ -71,11 +75,11 @@ jobs:
           construir() {
             docker buildx build --platform linux/amd64,linux/arm64 --provenance=false \
               --label "org.opencontainers.image.source=$fuente" \
-              --label "org.opencontainers.image.version=v$VERSION" \
-              --label "org.opencontainers.image.licenses=MIT" \
+              --label "org.opencontainers.image.version=$VERSION" \
+              --label "org.opencontainers.image.licenses=MIT AND GPL-3.0-only" \
               --annotation "index:org.opencontainers.image.source=$fuente" \
-              --annotation "index:org.opencontainers.image.version=v$VERSION" \
-              -t "$IMAGEN:v$VERSION" -t "$IMAGEN:latest" "$@" . 2>&1 | tee "$log"
+              --annotation "index:org.opencontainers.image.version=$VERSION" \
+              -t "$IMAGEN:$VERSION" -t "$IMAGEN:v$VERSION" "$@" . 2>&1 | tee "$log"
           }
           construir
           # lo ya construido sale de la cache: cada intento solo repite la subida
@@ -92,7 +96,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          titulo="WebsTools $GITHUB_REF_NAME"
+          titulo="WebsTools $VERSION"
           # el borrador puede existir de un intento anterior o creado desde la web
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" dist/* --clobber

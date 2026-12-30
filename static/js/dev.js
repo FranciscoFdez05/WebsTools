@@ -2,12 +2,14 @@
 // (categorias que no cargaron al arrancar, modulos que fallaron al recargarse y fallos de
 // herramientas). Solo se incluye en la pagina para el administrador; la API lo exige igual.
 // Las trazas vienen del servidor y se pintan siempre con textContent, nunca como HTML.
-// Pestanas Logs, Procesos y Sandbox: las ultimas lineas del log (solo pide las nuevas), los
-// procesos que la app tiene lanzados, con boton para matarlos, y el estado del sandbox. Logs y
+// Pestanas Logs, Procesos, Sandbox y Entorno: las ultimas lineas del log (solo pide las nuevas), los
+// procesos que la app tiene lanzados, con boton para matarlos, el estado del sandbox y el de
+// .venv, con boton para rehacerlo. Logs y
 // Procesos se refrescan solos solo mientras su pestana esta a la vista y el panel abierto.
 
 const INTERVALO_LOGS_MS = 2000;
 const INTERVALO_PROCESOS_MS = 3000;
+const INTERVALO_ENTORNO_MS = 2000;
 // lineas pintadas a la vez: el buffer del servidor puede tener miles y el DOM se resiente
 const MAX_LINEAS_PINTADAS = 1500;
 
@@ -166,6 +168,7 @@ function crearPestanas(ventana, { errores }) {
         logs: crearLogs(ventana),
         procesos: crearProcesos(ventana),
         sandbox: crearSandbox(ventana),
+        entorno: crearEntorno(ventana),
     };
     const lista = ventana.querySelector(".pestanasDev");
     const botones = Array.from(lista.querySelectorAll(".pestanaDev"));
@@ -510,15 +513,119 @@ function crearSandbox(ventana) {
             ["Plataforma", cuerpo.plataforma],
             ["Herramientas aisladas", cuerpo.herramientas.join(", ")],
         ];
-        datos.replaceChildren(...filas.flatMap(([etiqueta, valor]) => {
-            const termino = document.createElement("dt");
-            termino.textContent = etiqueta;
-            const definicion = document.createElement("dd");
-            definicion.textContent = String(valor);
-            return [termino, definicion];
-        }));
+        pintarDatos(datos, filas);
         resumen.textContent = "";
     }
 
     return { mostrar: pedir, parar() {} };
+}
+
+function pintarDatos(lista, filas) {
+    lista.replaceChildren(...filas.flatMap(([etiqueta, valor]) => {
+        const termino = document.createElement("dt");
+        termino.textContent = etiqueta;
+        const definicion = document.createElement("dd");
+        definicion.textContent = String(valor);
+        return [termino, definicion];
+    }));
+}
+
+/* --- entorno ---------------------------------------------------------------------------- */
+
+function crearEntorno(ventana) {
+    const resumen = document.getElementById("entornoDevResumen");
+    const datos = document.getElementById("entornoDevDatos");
+    const aviso = document.getElementById("entornoDevAviso");
+    const selector = document.getElementById("entornoDevVersion");
+    const boton = document.getElementById("entornoDevRecrear");
+    const salida = document.getElementById("entornoDevSalida");
+    const comando = document.getElementById("entornoDevComando");
+    let bloqueado = true;
+    let enMarcha = false;
+
+    function pintarProgreso(progreso) {
+        enMarcha = progreso.enMarcha;
+        boton.disabled = selector.disabled = enMarcha || bloqueado;
+        const pegadoAbajo = salida.scrollHeight - salida.scrollTop - salida.clientHeight < 30;
+        salida.hidden = !progreso.salida;
+        salida.textContent = progreso.salida;
+        if (pegadoAbajo) {
+            salida.scrollTop = salida.scrollHeight;
+        }
+        resumen.textContent = enMarcha ? "Rehaciendo .venv: puede tardar varios minutos..."
+            : progreso.correcta === true ? ".venv rehecho. Reinicia WebsTools para usarlo."
+            : progreso.correcta === false ? "No se pudo rehacer .venv. El motivo esta al final de la salida." : "";
+    }
+
+    function describirVenv(venv) {
+        if (venv.funciona) {
+            return `Funciona (Python ${venv.version})`;
+        }
+        return venv.existe ? `Roto: ${venv.error}` : "No existe";
+    }
+
+    async function cargar() {
+        resumen.textContent = "Cargando...";
+        const { cuerpo, error } = await pedirJson(ventana.dataset.entornoUrl);
+        if (!cuerpo || error || !cuerpo.venv) {
+            resumen.textContent = error || "No se pudo leer el entorno.";
+            return;
+        }
+        const { venv, enUso, interpretes, motivoBloqueo } = cuerpo;
+        pintarDatos(datos, [
+            [".venv", describirVenv(venv)],
+            ["WebsTools corre con", `Python ${enUso.version} (${enUso.ruta})`],
+        ]);
+        const previa = selector.value;
+        selector.replaceChildren(...interpretes.map(({ version, probado }) => (
+            new Option(`Python ${version}${probado ? "" : " (sin probar)"}`, version)
+        )));
+        if (interpretes.some(({ version }) => version === previa)) {
+            selector.value = previa;
+        }
+        bloqueado = Boolean(motivoBloqueo) || interpretes.length === 0;
+        aviso.textContent = motivoBloqueo
+            || (interpretes.some(({ probado }) => probado) ? ""
+                : `No hay ningun Python de los probados. Instala Python ${cuerpo.recomendado}: con uno mas nuevo puede fallar algun paquete.`);
+        aviso.hidden = !aviso.textContent;
+        comando.textContent = cuerpo.comando;
+        pintarProgreso(cuerpo.progreso);
+        if (enMarcha) {
+            sondeo.iniciar();
+        }
+    }
+
+    const sondeo = crearSondeo(async () => {
+        const { cuerpo, error } = await pedirJson(ventana.dataset.progresoEntornoUrl);
+        if (!cuerpo || error) {
+            // puede ser un corte pasajero: se sigue preguntando
+            resumen.textContent = error || "No se pudo leer el progreso.";
+            return;
+        }
+        pintarProgreso(cuerpo);
+        if (!enMarcha) {
+            sondeo.parar();
+            cargar();
+        }
+    }, INTERVALO_ENTORNO_MS);
+
+    boton.addEventListener("click", async () => {
+        if (!window.confirm(`Rehacer .venv con Python ${selector.value} e instalar requirements.txt? Se descargan paquetes de internet. El .venv actual se guarda en data/entorno/anterior, en lugar del que hubiera alli.`)) {
+            return;
+        }
+        boton.disabled = true;
+        const { error } = await pedirJson(ventana.dataset.recrearEntornoUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ version: selector.value }),
+        });
+        if (error) {
+            resumen.textContent = error;
+            boton.disabled = bloqueado;
+            return;
+        }
+        sondeo.iniciar();
+    });
+
+    return { mostrar: cargar, parar: () => sondeo.parar() };
 }

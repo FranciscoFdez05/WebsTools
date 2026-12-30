@@ -1,0 +1,1 @@
+age --decrypt --output salida archivo.age

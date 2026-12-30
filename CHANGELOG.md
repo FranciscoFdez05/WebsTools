@@ -4,6 +4,38 @@ Todos los cambios reseñables de WebsTools. El formato sigue
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa
 [versionado semantico](https://semver.org/lang/es/).
 
+## [2.6.0] - 2026-12-30
+
+### Cambiado
+
+- La imagen y el paquete de instalación pierden la «v» de la versión: ahora son
+  `ghcr.io/franciscofdez05/webstools:2.6.0` y `webstools-docker-2.6.0.tar.gz`. En la 2.5.0 eran `:v2.5.0` y
+  `webstools-docker-v2.5.0.tar.gz`. No hay que hacer nada: `./webstools.sh --actualizar` y el botón de la web
+  funcionan desde la 2.5.0, porque esta versión se publica también con los nombres anteriores.
+- Los paquetes 2.3.0 y 2.4.0 vuelven a actualizarse solos con `./webstools.sh --actualizar`. Ya no hace falta
+  pasar antes a la 2.5.0 a mano.
+- La etiqueta `:latest` de la imagen cambia cuando se publica la release. Antes cambiaba al terminar de
+  construir la imagen, con la release todavía en borrador.
+
+### Añadido
+
+- **Cifrar / Descifrar Archivo** deja elegir el formato. Además del propio (`.cifrado`, que sigue siendo el de
+  siempre), cifra y descifra OpenPGP (`.gpg`), age (`.age`), ZIP con AES-256 (`.zip`) y OpenSSL AES-256-CBC o
+  AES-128-CBC (`.enc`). Así puedes intercambiar archivos con quien usa GnuPG, Kleopatra, age, 7-Zip, WinRAR u
+  `openssl`. Al descifrar, el formato se reconoce solo.
+- La misma herramienta tiene la operación **Ver codigo**: da el programa para descifrar cada formato desde
+  Python, Node.js, PHP, Java, C#, Go, Ruby o la terminal. No todos los formatos tienen todos los lenguajes.
+- El panel Dev tiene la pestaña **Entorno**: muestra si `.venv` funciona y lo rehace con el Python que elijas,
+  salvo en Docker, donde no se usa. Si la aplicación no arranca porque está roto, `tools/recrear_venv.py` hace
+  lo mismo desde la terminal (`py -3.13 tools/recrear_venv.py` en Windows). Si algo falla, se queda el `.venv`
+  anterior.
+- README y documentación técnica en español y en inglés.
+- La imagen Docker incluye `THIRD-PARTY-NOTICES.txt`, con las licencias de sus componentes. Dos de ellos
+  (holehe y pcodedmp) usan la GPLv3, así que la imagen en conjunto se distribuye con esa licencia. El código de
+  WebsTools sigue siendo MIT.
+
+No hay dependencias nuevas respecto a la 2.5.0.
+
 ## [v2.5.0] - 2026-12-23
 
 ### Cambiado

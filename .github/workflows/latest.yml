@@ -1,0 +1,33 @@
+# Mueve la etiqueta latest de la imagen a una version cuando su release deja de ser un borrador.
+# release.yml no la toca: hasta entonces, latest sigue siendo la ultima version publicada.
+name: Latest
+
+on:
+  release:
+    types: [released]
+
+jobs:
+  latest:
+    name: Mover latest a la version publicada
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGEN: ghcr.io/franciscofdez05/webstools
+      TOKEN: ${{ github.token }}
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Mover latest
+        run: |
+          ultima="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          if [ "$ultima" != "$GITHUB_REF_NAME" ]; then
+            echo "La ultima release es $ultima, no $GITHUB_REF_NAME: latest no cambia."
+            exit 0
+          fi
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools create -t "$IMAGEN:latest" "$IMAGEN:${GITHUB_REF_NAME#v}"
+          docker buildx imagetools inspect "$IMAGEN:latest"

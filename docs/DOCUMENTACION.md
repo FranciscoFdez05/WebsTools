@@ -491,20 +491,43 @@ Se recupera informe.txt, escondido en el ejemplo de Ocultar Archivo en Imagen, c
 
 ### Cifrar / Descifrar Archivo
 
-Protege cualquier archivo con una contrasena y descarga una copia terminada en .cifrado. Para recuperarlo, elige Descifrar y usa la misma contrasena: el archivo vuelve con su nombre original. Usa AES-256-GCM, que tambien detecta si alguien ha modificado el archivo, y deriva la clave de la contrasena con scrypt.
+Protege cualquier archivo con una contrasena. Para recuperarlo, elige Descifrar y usa la misma contrasena. El campo Formato decide con que programas se podra abrir:
+
+| Formato | Con que se descifra | Detecta cambios | Nombre original |
+| --- | --- | --- | --- |
+| WebsTools (.cifrado) | WebsTools, o el codigo de Ver codigo. AES-256-GCM y scrypt | Si | Cifrado dentro |
+| OpenPGP / GnuPG (.gpg) | gpg, Kleopatra (Gpg4win), GPG Suite, OpenPGP.js | Si | Cifrado dentro |
+| age (.age) | age, rage | Si | No se guarda |
+| ZIP AES-256 (.zip) | 7-Zip, WinRAR, WinZip, Keka. No el Explorador de Windows | Si | A la vista |
+| OpenSSL AES-CBC (.enc) | openssl y la biblioteca criptografica de casi cualquier lenguaje | No | No se guarda |
+
+Al descifrar, el formato se reconoce solo y se admiten archivos creados con esos programas. Los de OpenSSL no guardan ni el tamano de clave ni las iteraciones: elige el mismo formato (128 o 256) y escribe las mismas iteraciones.
+
+**Ver codigo** no pide archivo: devuelve un programa listo para descifrar ese formato por tu cuenta.
+
+| Formato | Lenguajes |
+| --- | --- |
+| WebsTools | Python, Node.js, Go, Ruby |
+| OpenPGP | Node.js, Go, Terminal |
+| age | Python, Node.js, Go, Terminal |
+| ZIP | Python, PHP, Terminal |
+| OpenSSL | Python, Node.js, PHP, Java, C#, Go, Ruby, Terminal |
 
 #### Datos que pide
 
 | Campo | Detalles |
 | --- | --- |
-| Operacion | Obligatorio. Opciones: `Cifrar`, `Descifrar` |
-| Archivo | Obligatorio. El original para cifrar, o el .cifrado para descifrar |
-| Contrasena | Obligatorio. Si la pierdes, el archivo no se puede recuperar |
+| Operacion | Obligatorio. Opciones: `Cifrar`, `Descifrar`, `Ver codigo` |
+| Formato | Por defecto, WebsTools. Al descifrar solo importa en los archivos de OpenSSL |
+| Archivo | Obligatorio para cifrar y descifrar. El original para cifrar, o el cifrado para descifrar |
+| Contrasena | Obligatorio para cifrar y descifrar. Si la pierdes, el archivo no se puede recuperar |
 | Repite la contrasena | Obligatorio al cifrar. Al descifrar no hace falta |
+| Iteraciones PBKDF2 | Solo OpenSSL. Por defecto 600000; entre 1000 y 10000000. Si se cifro sin `-iter`, son 10000 |
+| Lenguaje | Solo para Ver codigo |
 
 #### Ejemplo
 
-Se cifra informe.txt con una contrasena. El resultado, informe.txt.cifrado, se descarga solo.
+Se cifra informe.txt en formato ZIP AES-256. El resultado, informe.txt.zip, se descarga solo y se abre con 7-Zip y la misma contrasena.
 
 ![Cifrar / Descifrar Archivo en funcionamiento](../static/img/documentacion/archivos/cifrar-archivo.webp)
 
@@ -512,9 +535,11 @@ Se cifra informe.txt con una contrasena. El resultado, informe.txt.cifrado, se d
 
 - Proteger un documento antes de enviarlo por correo o subirlo a la nube
 - Guardar copias de seguridad con datos sensibles
-- Recuperar un archivo .cifrado recibido de otra persona
+- Enviar un archivo cifrado a alguien que usa GnuPG, age, 7-Zip u OpenSSL
+- Recuperar un archivo cifrado recibido de otra persona
+- Descifrar archivos desde tu propio programa
 
-> **Ten en cuenta:** Solo descifra archivos creados con esta herramienta. El archivo y la contrasena pasan por el servidor: usa HTTPS y envia la contrasena por un canal distinto al del archivo. El original no se borra de tu equipo.
+> **Ten en cuenta:** Solo descifra archivos protegidos con contrasena, no los cifrados para una clave publica. En los ZIP con varios archivos devuelve otro ZIP sin cifrar. Fuera de WebsTools, una contrasena con tildes o enes puede no coincidir segun el programa: usa solo letras sin acentos, numeros y simbolos. El archivo y la contrasena pasan por el servidor: usa HTTPS y envia la contrasena por un canal distinto al del archivo. El original no se borra de tu equipo.
 
 <a id="archivos-inspeccionar-comprimido"></a>
 

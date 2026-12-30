@@ -3,7 +3,7 @@
 #
 # Uso: ./webstools.sh                        arranca (y aplica cambios de config.ini o .env)
 #      ./webstools.sh --actualizar           pasa a la ultima release
-#      ./webstools.sh --actualizar v2.5.0    pasa a esa version, tambien si es anterior
+#      ./webstools.sh --actualizar 2.6.0     pasa a esa version, tambien si es anterior
 #
 # La version instalada esta en el fichero VERSION. Si al actualizar la nueva no responde, se
 # vuelve sola a la anterior. config.ini, .env y data/ no se tocan nunca al actualizar.
@@ -31,11 +31,11 @@ fase() {
     return 0
 }
 
-# La imagen y el paquete llevan la "v" delante desde la 2.5.0; las anteriores se publicaron sin ella
+# La imagen y el paquete de la 2.5.x llevan una "v" delante; los de las demas versiones, no
 etiqueta() {
     case "$1" in
-        2.[34].*) echo "$1" ;;
-        *) echo "v$1" ;;
+        2.5.*) echo "v$1" ;;
+        *) echo "$1" ;;
     esac
 }
 

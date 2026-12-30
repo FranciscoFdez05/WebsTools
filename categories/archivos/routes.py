@@ -6,7 +6,7 @@ from flask import Blueprint, Response, jsonify, render_template, request
 
 from salida import jsonOrdenado
 
-from . import inspeccion, logic, macros, sandbox
+from . import cifrado_comun, ejemplos_cifrado, inspeccion, logic, macros, sandbox
 
 archivosBp = Blueprint("archivos", __name__, url_prefix="/archivos")
 
@@ -180,19 +180,24 @@ TOOLS = {
     },
     "cifrar-archivo": {
         "nombre": "Cifrar / Descifrar Archivo",
-        "descripcion": "Protege cualquier archivo con una contrasena y recuperalo despues con su nombre original",
-        "detalle": "Cifra el archivo con AES-256-GCM y una clave derivada de tu contrasena con scrypt, y descarga un .cifrado. Al descifrarlo recupera el nombre original y comprueba que nadie lo ha modificado.",
+        "descripcion": "Protege cualquier archivo con una contrasena, tambien en formatos que abren otros programas",
+        "detalle": "Cifra el archivo con tu contrasena en el formato que elijas: el propio (AES-256-GCM) o uno que abren otros programas, como GnuPG, age, 7-Zip u OpenSSL. Al descifrar reconoce el formato solo. Ver codigo da el programa para descifrarlo desde Python, Node.js, PHP, Java, C#, Go, Ruby o la terminal.",
         "casosUso": [
             "Proteger un documento antes de enviarlo por correo o subirlo a la nube",
             "Guardar copias de seguridad con datos sensibles",
-            "Recuperar un archivo .cifrado recibido de otra persona",
+            "Enviar un archivo cifrado a alguien que usa GnuPG, age, 7-Zip u OpenSSL",
+            "Recuperar un archivo cifrado recibido de otra persona",
+            "Descifrar archivos desde tu propio programa",
         ],
         "icono": '<path d="M12 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h4"/><path d="M12 3l5 5v2"/><path d="M12 3v5h5"/><rect x="13" y="15.5" width="8" height="5.5" rx="1"/><path d="M14.8 15.5v-1.3a2.2 2.2 0 0 1 4.4 0v1.3"/>',
         "campos": [
-            {"nombre": "operacion", "tipo": "select", "etiqueta": "Operacion", "opciones": ["Cifrar", "Descifrar"]},
-            {"nombre": "archivo", "tipo": "file", "etiqueta": "Archivo (el original para cifrar, o el .cifrado para descifrar)"},
+            {"nombre": "operacion", "tipo": "select", "etiqueta": "Operacion", "opciones": ["Cifrar", "Descifrar", "Ver codigo"]},
+            {"nombre": "formato", "tipo": "select", "etiqueta": "Formato", "opciones": list(cifrado_comun.FORMATOS), "ayuda": "Al descifrar se detecta solo; en los archivos de OpenSSL elige el mismo con el que se cifro"},
+            {"nombre": "archivo", "tipo": "file", "etiqueta": "Archivo (el original para cifrar, o el cifrado para descifrar)"},
             {"nombre": "contrasena", "tipo": "password", "etiqueta": "Contrasena (si la pierdes, el archivo no se puede recuperar)", "requerido": True},
             {"nombre": "confirmacion", "tipo": "password", "etiqueta": "Repite la contrasena (solo para cifrar)", "sensible": True},
+            {"nombre": "iteraciones", "tipo": "number", "etiqueta": "Iteraciones PBKDF2 (solo OpenSSL)", "defecto": str(cifrado_comun.ITERACIONES_OPENSSL), "ayuda": "Solo OpenSSL. Quien descifre debe usar las mismas (-iter); si se cifro sin -iter, son 10000"},
+            {"nombre": "lenguaje", "tipo": "select", "etiqueta": "Lenguaje (solo para Ver codigo)", "opciones": list(ejemplos_cifrado.LENGUAJES)},
         ],
     },
     "inspeccionar-comprimido": {
@@ -486,23 +491,31 @@ def apiExtraerDeImagen():
 
 @archivosBp.route("/api/cifrar-archivo", methods=["POST"])
 def apiCifrarArchivo():
+    operacion = request.form.get("operacion", "Cifrar")
+    formato = request.form.get("formato", cifrado_comun.FORMATO_WEBSTOOLS)
+    iteraciones = request.form.get("iteraciones", cifrado_comun.ITERACIONES_OPENSSL)
+    if operacion == "Ver codigo":
+        try:
+            return jsonOrdenado(ejemplos_cifrado.obtenerEjemplo(formato, request.form.get("lenguaje", ejemplos_cifrado.PYTHON), iteraciones))
+        except ValueError as error:
+            return jsonify({"error": str(error)}), 400
     archivo = request.files.get("archivo")
     if archivo is None:
         return jsonify({"error": "Falta el archivo"}), 400
-    operacion = request.form.get("operacion", "Cifrar")
     contrasena = request.form.get("contrasena", "")
     try:
         if operacion == "Cifrar":
             nombre, datos = sandbox.ejecutar(
                 "cifrarArchivo", archivo.read(), archivo.filename or "", contrasena, request.form.get("confirmacion", ""),
+                formato, iteraciones,
             )
             return _respuestaDescarga(datos, nombre)
         if operacion == "Descifrar":
-            nombre, datos = sandbox.ejecutar("descifrarArchivo", archivo.read(), contrasena)
+            nombre, datos = sandbox.ejecutar("descifrarArchivo", archivo.read(), contrasena, archivo.filename or "", formato, iteraciones)
             return _respuestaDescarga(datos, nombre, mimetypes.guess_type(nombre)[0] or "application/octet-stream")
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
-    return jsonify({"error": "Operacion no valida: elige Cifrar o Descifrar"}), 400
+    return jsonify({"error": "Operacion no valida: elige Cifrar, Descifrar o Ver codigo"}), 400
 
 
 def _ejecutarSobreArchivo(nombreFuncion, *argumentos):
